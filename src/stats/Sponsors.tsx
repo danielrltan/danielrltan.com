@@ -513,7 +513,8 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
   if (au === "off") return <div className="list-empty adm-pad">The auctions are off on Poddle</div>;
   if (!au) return <div className="adm-pad"><div className="spinner" /></div>;
   const post = (b: Record<string, unknown>) => spPost(keyVal, "auctions", b);
-  if (!au.reviews.length && !au.toCheck.length) return <div className="list-empty adm-pad">Nothing waiting</div>;
+  const live = (au.live ?? []).filter((a) => a.bids.length);
+  if (!au.reviews.length && !au.toCheck.length && !live.length) return <div className="list-empty adm-pad">Nothing waiting, no bids open</div>;
   return (
     <>
       {au.reviews.length > 0 && (
@@ -572,8 +573,30 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
                 />
               </div>
               <div className="spn-acts">
-                <Act id={`aulogo${b.id}`} st={st} run={run} go label="Logo is fine: show it" fn={() => post({ op: "logook", id: b.id })} ok={`${b.company}’s logo is showing on ${panelName(b.panel)}`} />
+                <Act id={`aulogo${b.id}`} st={st} run={run} go label="Logo is fine: show it while bidding" fn={() => post({ op: "logook", id: b.id })} ok={`${b.company}’s logo now shows as the top bid on ${panelName(b.panel)}`} />
               </div>
+              <div className="spn-hint">Only lets the sponsor page show this logo as the top bid instead of the company name. The auction keeps running until it ends; nothing is charged until you approve the winner.</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {live.length > 0 && (
+        <div className="spn-group">
+          <div className="spn-group-head">Open auctions</div>
+          {live.map((a) => (
+            <div className="spn-item" key={a.id} data-kind="open" data-id={a.id}>
+              <div className="spn-item-head">
+                <b>{panelName(a.panel)}</b>
+              </div>
+              <Meta rows={[["Ends", a.endsAt ? whenUtc(a.endsAt) : "No clock yet"], ["Buy now", usd(a.buyNow)], ["Bidders", String(a.bids.length)]]} />
+              {a.bids.map((b, i) => (
+                <div className="spn-bidder" key={b.id}>
+                  <Meta rows={[[i === 0 ? "Top bid" : "Bid", usd(b.amount)], ["Company", b.company], ["Email", mail(b.email)], ["Card", b.card], ["Bid at", whenUtc(b.at)]]} />
+                  <div className="spn-acts">
+                    <Act id={`aucx${b.id}`} st={st} run={run} danger label="Cancel this bidder" ask={`Cancel ${b.company}'s bids on ${panelName(a.panel)}? Nothing is charged.${a.bids.length === 1 ? " It is the only bidder: the auction closes and the panel is free again." : " The next highest bid leads."}`} fn={() => post({ op: "cancel", id: b.id })} ok="Cancelled" />
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
         </div>

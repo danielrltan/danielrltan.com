@@ -34,7 +34,9 @@ export type BbData = {
 };
 export type AuBid = { id: number; amount: number; company: string; logo_ok: boolean; w: number; h: number; v: number; fit: SpRow["fit"]; email: string | null; card: string | null; board?: string | null };
 export type AuCheck = { id: number; auction: number; amount: number; company: string; logo_w: number; logo_h: number; logo_v: number; fit: SpRow["fit"]; panel: number; ends_at: number; board?: string | null };
-export type AuData = { now: number; toCheck: AuCheck[]; reviews: { id: number; panel: number; startsAt: number; bid: AuBid | null }[] };
+/** An open auction and its bidders (poddle NOTES 1121): one row per bidder, their top bid; `live` is absent on an older Poddle server. */
+export type AuLive = { id: number; panel: number; endsAt: number | null; buyNow: number; bids: { id: number; amount: number; at: number; company: string; logo_ok: boolean; email: string | null; card: string | null }[] };
+export type AuData = { now: number; toCheck: AuCheck[]; reviews: { id: number; panel: number; startsAt: number; bid: AuBid | null }[]; live?: AuLive[] };
 
 /** The buyer's board colour ('#rrggbb') from a row: its `board`, or an older server's colour in `mode`; null: the panel's own fill. */
 export const boardOfRow = (r: { board?: string | null; mode?: string }) => boardOf(r.board) ?? boardOf(r.mode);

@@ -119,12 +119,12 @@ export function Hint({ text, children }: { text: string; children: ReactNode }) 
   );
 }
 
-export function Tiles({ items }: { items: { label: string; value: string; hint?: string; sub?: string }[] }) {
+export function Tiles({ items }: { items: { label: string; value: string; hint?: string; sub?: string; live?: boolean }[] }) {
   return (
     <div className="ins-tiles" style={{ ["--n" as string]: items.length }}>
       {items.map((t) => (
         <div className="tile" key={t.label}>
-          <div className="total-label">{t.hint ? <Hint text={t.hint}>{t.label}</Hint> : t.label}</div>
+          <div className="total-label">{t.live !== undefined && <span className={t.live ? "live-dot on" : "live-dot"} aria-hidden="true" />}{t.hint ? <Hint text={t.hint}>{t.label}</Hint> : t.label}</div>
           <div className="tile-value">{t.value}</div>
           {t.sub && <div className="tile-sub">{t.sub}</div>}
         </div>
@@ -322,7 +322,7 @@ function LiveTab({ data }: { data: Live }) {
     <>
       <Tiles
         items={[
-          { label: "Online", value: n0(data.online) },
+          { label: "Online", value: n0(data.online), live: (data.online ?? 0) > 0 },
           { label: "In a menu", value: n0(data.menu) },
           { label: "On court", value: n0(data.court) },
           { label: "Watching", value: n0(data.watching) },
