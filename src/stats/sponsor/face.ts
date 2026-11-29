@@ -3,7 +3,7 @@
 // uploaded, and the small "sponsored" tag (ink on a light board, white on a dark one; the panel's mark tone on its own fill).
 // Drawn 512 px wide at the panel's aspect.
 import { PANELS } from "./boards";
-import { place, type Fit } from "./logoFit";
+import { place, type Fit, clipOuter } from "./logoFit";
 
 const aspect = 27.8 / 5 / 2.4, endAspect = 16.5 / 3 / 2.4, beltAspect = 40.86 / 5 / 2.4, endBeltAspect = 28.78 / 3 / 2.4;
 const panelById = (id: number) => PANELS.find((p) => p.id === id) ?? PANELS[3];
@@ -34,7 +34,10 @@ export function drawFace(c: HTMLCanvasElement, img: CanvasImageSource & { width:
   const bh = end ? 0.36 : 0.56, cy = end ? 0.74 : 0.5;
   const outer = end ? { x: W * 0.04, y: H * 0.4, w: W * 0.92, h: H * 0.55 } : { x: W * 0.04, y: H * 0.05, w: W * 0.92, h: H * 0.9 };
   const L = place({ x: W * 0.1, y: H * cy - (H * bh) / 2, w: W * 0.8, h: H * bh }, img.width, img.height, fit, outer);
+  g.save();
+  clipOuter(g, outer);
   g.drawImage(img, L.x, L.y, L.w, L.h); // as uploaded
+  g.restore();
   g.globalAlpha = 0.75;
   g.fillStyle = word;
   g.font = `600 ${Math.round(H * 0.075)}px Arial, sans-serif`;
