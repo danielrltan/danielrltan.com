@@ -1,0 +1,16 @@
+Page URL: https://devpost.com/software/seeker-q2dzso
+
+Image URLs found in page HTML:
+  og:image:            https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/medium.png
+  twitter:image:       https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/medium.png
+  software thumbnail:  https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/medium.png (only software_thumbnail_photos URL present; no software_photos URL found)
+
+Variants probed:
+  https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/original.png  -> HTTP 200, image/png, 525871 bytes
+  https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/large.png     -> HTTP 403 (not available)
+  https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/medium.png    -> HTTP 200, image/png, 60087 bytes
+
+Downloaded: https://d112y698adiu2z.cloudfront.net/photos/production/software_thumbnail_photos/005/983/667/datas/original.png (largest available variant of the og:image thumbnail), saved unmodified.
+
+file output:
+public/images/projects/firewatch-devpost.png: PNG image data, 1500 x 900, 8-bit/color RGBA, non-interlaced
