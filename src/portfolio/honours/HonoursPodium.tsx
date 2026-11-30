@@ -6,26 +6,11 @@ export interface HonoursEntry extends PodiumEntry {
   blurb?: string;
 }
 
-/**
- * The scroll build's shared state: the section's seam writes `p` (and pushes
- * it to `scene` when one is live); a scene that mounts late (fonts, the idle
- * gate, a low-tier remount) picks the stored p up on creation.
- */
 export interface PodiumBuild {
   p: number;
   scene: PodiumScene | null;
 }
 
-/**
- * The trophy wall's 3D podium (desktop): the canvas stage plus the HTML card
- * for the hovered / selected entry. The scene is built once fonts are ready
- * (its labels are canvas textures in Offbit + Geist). It is scroll-built: the
- * section's play -> honours seam drives it through `build` (the old "start the
- * entrance when a third is on screen" observer is gone; the build IS the
- * entrance now). Reduced motion: the settled wall and its card at once.
- * `active` is the section's canvas-mount gate (useSectionCanvasMount + idle):
- * the stage box is always laid out, the WebGL context only exists while active.
- */
 export function HonoursPodium({
   entries,
   active,
@@ -51,8 +36,6 @@ export function HonoursPodium({
       const reduced = reducedMotion.value;
       scene = createPodiumScene(host, entries, { reduced, onFocus: setFocus });
       build.scene = scene;
-      // Reduced motion: the settled wall and its card, no build. Otherwise the
-      // stored scroll progress, applied on the scene's first frame.
       if (reduced) scene.start();
       else scene.setProgress(build.p);
     });

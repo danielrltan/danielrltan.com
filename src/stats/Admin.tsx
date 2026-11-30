@@ -13,8 +13,6 @@ import {
 } from "./data";
 import { Block, DayChart, Hist, Tiles, dur } from "./Insights";
 
-// The owner's Poddle admin tools (contract: Poddle docs/ADMIN.md). Same key as the rest of the panel.
-
 const TABS = ["Players", "Codes", "Log"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -32,11 +30,9 @@ function lsSet(k: string, v: string) {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* not remembered */
   }
 }
 
-/** Times arrive as unix ms (seconds also tolerated) or ISO strings. */
 function when(t: number | string | null | undefined): string {
   if (t == null || t === 0 || t === "") return "never";
   const ms = typeof t === "number" ? (t < 1e12 ? t * 1000 : t) : Date.parse(t);
@@ -48,7 +44,6 @@ function whenDay(t: number | null | undefined): string {
   const ms = t < 1e12 ? t * 1000 : t;
   return new Date(ms).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
 }
-/** "5 min ago", "3 d ago". */
 function ago(t: number | string | null | undefined): string {
   if (t == null || t === 0 || t === "") return "Never";
   const ms = typeof t === "number" ? (t < 1e12 ? t * 1000 : t) : Date.parse(t);
@@ -73,8 +68,6 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
     </div>
   );
 }
-
-// ---- inline action state: busy on the button, result next to it, no toasts ----------
 
 type St = { busy?: boolean; msg?: string; err?: boolean };
 
@@ -126,19 +119,15 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
   );
 }
 
-// ---- item picker --------------------------------------------------------------------
-
 const RARITY_ORDER = ["common", "rare", "epic", "legendary", "mythic", "exclusive"];
 const rarityRank = (r: string) => {
   const i = RARITY_ORDER.indexOf(r.toLowerCase());
   return i < 0 ? 99 : i;
 };
 
-// The picker's groups, named as the game names them: the rackets (rank rackets, then the Win Streak and Matt styles) and their masteries
-// (Gold II Chrome) under their own headings, in the ladder's order (their ids sort Bronze I up to Pro); everything else by its kind, by rarity, then name.
 const GROUP: Record<string, string> = { racket: "Rackets", finish: "Masteries" };
 const LADDER = new Set(["racket", "finish"]);
-const FIN_ORDER: Record<string, string> = { chrome: "1", pearl: "2", obsidian: "3" };      // the masteries' own order (25, 50, 100 wins)
+const FIN_ORDER: Record<string, string> = { chrome: "1", pearl: "2", obsidian: "3" };
 const ladderKey = (id: string) => id.replace(/:(chrome|pearl|obsidian)$/, (_, f: string) => ":" + FIN_ORDER[f]);
 function groupItems(items: AdminItem[], q: string) {
   const needle = q.trim().toLowerCase();
@@ -153,7 +142,6 @@ function groupItems(items: AdminItem[], q: string) {
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([kind, list]) => ({ kind, list: list.sort(cmp) }));
 }
 
-/** Several items at once (a code's bundle): picked ones as chips, the list stays open while you tick rows. */
 function MultiItemPicker({ items, value, onChange }: { items: AdminItem[]; value: string[]; onChange: (ids: string[]) => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -218,9 +206,6 @@ function MultiItemPicker({ items, value, onChange }: { items: AdminItem[]; value
   );
 }
 
-// ---- Players ------------------------------------------------------------------------
-
-// The country of the player's latest game connection (Poddle accounts.last_cc): its flag, the country's name on hover.
 const regionName = (() => {
   try {
     return new Intl.DisplayNames(["en"], { type: "region" });
@@ -235,7 +220,6 @@ function Flag({ cc }: { cc: string | null | undefined }) {
   try {
     title = regionName?.of(cc) ?? cc;
   } catch {
-    /* an unknown code: the code itself */
   }
   return (
     <span className="adm-flag" title={title} aria-label={title} role="img">
@@ -312,7 +296,6 @@ function PlayPanel({ s }: { s: AdminStats }) {
   );
 }
 
-/** Ghost button that asks for a second click before it fires. */
 function Confirm({ id, st, label, onConfirm }: { id: string; st: Record<string, St>; label: string; onConfirm: () => void }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -356,7 +339,6 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
   const [sub, setSub] = useState<Sub>("Overview");
   const [actOpen, setActOpen] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
-  // Reloads keep the old profile on screen (no unmount, no scroll jump) and show a thin bar.
   const reload = useCallback(async () => {
     setLoading(true);
     try {
@@ -373,7 +355,6 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
   }, [reload]);
   const { st, run } = useRuns(reload);
 
-  // action form state
   const [amount, setAmount] = useState("");
   const [coinNote, setCoinNote] = useState("");
   const [coinGift, setCoinGift] = useState(true);
@@ -829,9 +810,7 @@ function PlayersTab({ keyVal, items }: { keyVal: string; items: AdminItem[] }) {
   );
 }
 
-// ---- Codes --------------------------------------------------------------------------
-
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no I L O 0 1
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const randomCode = () => {
   const b = new Uint32Array(8);
   crypto.getRandomValues(b);
@@ -991,8 +970,6 @@ function CodesTab({ keyVal, items }: { keyVal: string; items: AdminItem[] }) {
   );
 }
 
-// ---- Log ----------------------------------------------------------------------------
-
 function detailText(d: unknown): string {
   if (d == null || d === "") return "";
   if (typeof d !== "object") return String(d);
@@ -1029,8 +1006,6 @@ function LogTab({ keyVal }: { keyVal: string }) {
     </div>
   );
 }
-
-// ---- Card ---------------------------------------------------------------------------
 
 export function Admin({ keyName, onKeys }: { keyName: string; onKeys: () => void; tick?: number }) {
   const keyVal = lsGet(keyName);

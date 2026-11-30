@@ -1,7 +1,3 @@
-// The stadium's 32 sponsor panels and the end mats' word box, ported from Poddle's web/scenery/stadium-boards.js
-// (PANELS, THEMES, sideTheme, END_MARK, END_BELT_MARK, FLOOR_WORD; poddle NOTES 351, 388, 401, 406). Pure data: keep it in
-// step with that file if the panels ever change (ids 1..32, each panel's fill and mark tone).
-
 const THEMES = {
   far: { a: ["#0f7cb8", "#2a8dc5"], b: ["#1f69d7", "#3d80e0"], mark: "#549ad2" },
   warm: { a: ["#ff7a4d", "#ffa77e"], b: ["#ff9a3c", "#ffc48a"], mark: "#ffe6cf" },
@@ -43,5 +39,4 @@ for (const [w, s] of [["North", -1], ["South", 1]] as const)
 
 export const panelName = (id: number) => PANELS.find((p) => p.id === id)?.name ?? `Panel ${id}`;
 
-/** A mat's word: its colour, and its size in metres (the King of the Court logo box's shape). */
 export const FLOOR_WORD = { col: "#ffe6cf", w: 3.75, d: 1.08 };

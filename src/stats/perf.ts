@@ -1,12 +1,3 @@
-// Page-load diagnostics for the stats panel: what public/rum.js (and Poddle's web/rum.js) sent to Poddle's
-// collector (poddle NOTES 232), read back with the same Poddle key as the traffic card.
-//  - GET /api/perf?site=&days=          the loads, newest first, with their headline timings
-//  - GET /api/perf/view?id=             one load: waterfall data (load part) + interactions (fin part)
-//  - GET /api/perf/profile?id=          its JS Self-Profiling trace, if it was sampled
-//  - GET /api/perf/profiles?site=&page= the newest profiled loads of a page, for the merged flame graph
-//  - GET /api/perf/clicks?site=&days=   click targets and interaction latency over the range
-//  - GET /api/perf/sourcemap?file=      a danielrltan.com chunk's source map, uploaded privately by the build (poddle NOTES 234):
-//                                       symbolicate() turns minified frames back into real names and files
 import { KeyError } from "./data";
 import { PODDLE } from "./poddle";
 
@@ -29,11 +20,8 @@ export type LoadRow = {
   block: number | null;
   prof: number;
 };
-// [url, initiator, start, duration, transfer, encoded, responseStart, renderBlocking, status]
 export type Res = [string, string, number, number, number | null, number | null, number | null, string, number | null];
-// [url, function, invoker, invokerType, start, duration, forcedLayout, charPos]
 export type LoafScript = [string, string, string, string, number, number, number | null, number | null];
-// [start, duration, blocking, renderStart, styleLayoutStart, scripts]
 export type Loaf = [number, number, number | null, number | null, number | null, LoafScript[]];
 export type Nav = Record<"rs" | "ws" | "fs" | "ds" | "de" | "cs" | "ss" | "ce" | "qs" | "ps" | "pe" | "di" | "dc" | "dl" | "ls" | "le", number | null> & {
   ty: string;
@@ -58,7 +46,7 @@ export type View = LoadRow & {
     cls: number | null;
     inp: number | null;
     dur: number | null;
-    ev: [string, string, number, number, number, number, number][]; // [event, target, start, duration, inputDelay, processing, presentation]
+    ev: [string, string, number, number, number, number, number][];
     loaf: Loaf[];
     clicks: [string, number][];
   };
@@ -91,8 +79,6 @@ export function pct(values: (number | null)[], p: number): number | null {
   return v[Math.min(v.length - 1, Math.floor(p * v.length))];
 }
 
-// ---- profiles -> flame trees ----------------------------------------------------
-
 export type Frame = { name: string; file: string; line: number | null; col: number | null };
 export type FlameNode = { key: string; frame: Frame; total: number; self: number; children: Map<string, FlameNode> };
 export const ROOT_FRAME: Frame = { name: "all", file: "", line: null, col: null };
@@ -104,7 +90,6 @@ const frameOf = (t: Trace, id: number): Frame => {
 };
 const frameKey = (f: Frame) => `${f.name}|${f.file}|${f.line ?? ""}|${f.col ?? ""}`;
 
-/** Each sample's stack, root first, and how long it stood for (ms): the gap to the next sample, capped. */
 export function sampleStacks(t: Trace): { at: number; ms: number; stack: Frame[] }[] {
   const memo = new Map<number, Frame[]>();
   const stackOf = (sid: number | undefined): Frame[] => {
@@ -121,7 +106,6 @@ export function sampleStacks(t: Trace): { at: number; ms: number; stack: Frame[]
   return xs.map((s, i) => ({ at: s.timestamp, ms: i + 1 < xs.length ? Math.min(50, Math.max(0, xs[i + 1].timestamp - s.timestamp)) : 10, stack: stackOf(s.stackId) }));
 }
 
-/** A flame graph (icicle) tree: identical stacks merged, widths in ms. Idle samples are left out. */
 export function mergeTraces(traces: Trace[]): FlameNode {
   const root = newNode("root", ROOT_FRAME);
   for (const t of traces)
@@ -141,7 +125,6 @@ export function mergeTraces(traces: Trace[]): FlameNode {
   return root;
 }
 
-/** A flame chart for one load: per depth, runs of the same frame over time. */
 export type ChartBlock = { depth: number; start: number; end: number; frame: Frame };
 export function flameChart(t: Trace): { blocks: ChartBlock[]; start: number; end: number; depth: number } {
   const ss = sampleStacks(t);
@@ -165,7 +148,6 @@ export function flameChart(t: Trace): { blocks: ChartBlock[]; start: number; end
   return { blocks, start: ss.length ? ss[0].at : 0, end: ss.length ? ss[ss.length - 1].at + ss[ss.length - 1].ms : 0, depth };
 }
 
-/** Chrome DevTools' .cpuprofile, so a load can be opened in the Performance panel. */
 export function toCpuProfile(t: Trace) {
   type N = { id: number; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number; scriptId: string }; children: number[] };
   const nodes: N[] = [{ id: 1, callFrame: { functionName: "(root)", url: "", lineNumber: -1, columnNumber: -1, scriptId: "0" }, children: [] }];
@@ -193,7 +175,6 @@ export function toCpuProfile(t: Trace) {
   return { nodes, startTime: us[0] ?? 0, endTime: us[us.length - 1] ?? 0, samples, timeDeltas };
 }
 
-/** A short label for a script URL: the file name, or the host for another site's. */
 export function fileLabel(u: string) {
   if (!u) return "";
   if (u.startsWith("/")) return u.split("/").pop() || u;
@@ -205,9 +186,6 @@ export function fileLabel(u: string) {
   }
 }
 
-// ---- source maps: minified frames -> real names and files -----------------------
-
-// A decoded map: per generated line, segments flattened as [genCol, src, srcLine, srcCol, name (-1 = none)] * n, sorted by genCol.
 type Decoded = { sources: string[]; names: string[]; lines: Int32Array[] };
 const B64 = new Int8Array(128).fill(-1);
 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("").forEach((c, i) => (B64[c.charCodeAt(0)] = i));
@@ -228,14 +206,14 @@ function decode(map: { sources: string[]; names?: string[]; mappings: string; so
   };
   while (i <= m.length) {
     const c = m.charCodeAt(i);
-    if (i === m.length || c === 59 /* ; */) {
+    if (i === m.length || c === 59 ) {
       lines.push(Int32Array.from(cur));
       cur = [];
       gc = 0;
       i++;
       continue;
     }
-    if (c === 44 /* , */) {
+    if (c === 44 ) {
       i++;
       continue;
     }
@@ -250,13 +228,11 @@ function decode(map: { sources: string[]; names?: string[]; mappings: string; so
   }
   return { sources: map.sources.map(cleanSource), names: map.names ?? [], lines };
 }
-/** "../../src/hero/heroWipe.ts" -> "src/hero/heroWipe.ts"; "../../node_modules/three/build/x.js" -> "three/build/x.js" */
 function cleanSource(s: string) {
   const nm = s.lastIndexOf("node_modules/");
   if (nm >= 0) return s.slice(nm + 13);
   return s.replace(/^(\.\.\/|\.\/|\/)+/, "");
 }
-/** The segment covering (line0, col0), or the one exactly there when `exact`. */
 function seg(d: Decoded, line0: number, col0: number, exact = false) {
   const L = d.lines[line0];
   if (!L || !L.length) return null;
@@ -283,12 +259,6 @@ function mapFor(key: string, file: string) {
   return p;
 }
 
-/**
- * A trace with its minified frames replaced by what the source maps say: the real name (a renamed `function x(` carries it at the
- * frame's position; for `x=(...)=>` it sits on the identifier before the `=`), and the original file, line and column. The profiler's
- * line/column are 1-based and point at the function's `(` (measured, poddle NOTES 234). Frames with no map (another site's files,
- * an unminified file, a map that was never uploaded) are left as they were.
- */
 export async function symbolicate(key: string, t: Trace): Promise<Trace> {
   const files = [...new Set(t.resources.filter((u) => /^\/assets\/[A-Za-z0-9_-]+\.js$/.test(u)))];
   const maps = new Map<string, Decoded>();
@@ -307,7 +277,6 @@ export async function symbolicate(key: string, t: Trace): Promise<Trace> {
   return { resources, frames, stacks: t.stacks, samples: t.samples };
 }
 
-/** What a frame belongs to, for colour and the legend: "src" for the site's own code, else its npm package; "" = the browser. */
 export function packageOf(file: string) {
   if (!file) return "";
   if (file.startsWith("src/")) return "src";

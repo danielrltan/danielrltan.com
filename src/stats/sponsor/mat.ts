@@ -1,6 +1,3 @@
-// King of the Court's logo on the end mat, ported from Poddle's web/billboard-mat.js (drawMat; poddle NOTES 358, 388, 510). Here
-// always `flat` (the mat seen from straight above, as the old sponsor admin showed it): transparent but for the logo, always in its
-// own colours as uploaded (NOTES 1061), and the "sponsored" tag in the word's cream. 1024 px wide at the mat's 3.75 x 1.08 m shape.
 import { FLOOR_WORD } from "./boards";
 import { clipOuter, place, type Fit } from "./logoFit";
 
@@ -16,7 +13,7 @@ export function drawMat(c: HTMLCanvasElement, img: CanvasImageSource & { width: 
   g.save();
   g.translate(TW / 2, TH / 2);
   clipOuter(g, outer);
-  g.drawImage(img, P.x, P.y, P.w, P.h); // as uploaded
+  g.drawImage(img, P.x, P.y, P.w, P.h);
   g.restore();
   g.globalAlpha = 0.8;
   g.fillStyle = col;

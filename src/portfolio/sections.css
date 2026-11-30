@@ -1,82 +1,18 @@
-/* Portfolio sections: editorial structure shared by every content
-   section (markers, indices, columns). Section-specific styling lives
-   in {about,macintosh,work-timeline,other,bits-and-pieces,footer}.css. */
-
-/* ----------------------------------------------------------------------
-   COHESIVE CORNER-HEADER SCALE (sitewide, load-bearing)
-   ----------------------------------------------------------------------
-   ONE type scale shared by every section's big corner header so the
-   two-digit number + the UPPERCASE wordmark read as ONE system across
-   the whole site. Each section anchors the pair in whichever corner
-   suits its layout (About bottom-left, Mac top-right, Work top-left,
-   Play bottom-left, Photos top-left, Contact bottom-left), but the SIZE
-   is identical everywhere via these two vars.
-
-   These are ADDITIVE new vars only — they do not override any existing
-   token, so the shared cascade is untouched. Per-section CSS references
-   var(--hdr-num) / var(--hdr-title) (with the same literal clamp() as a
-   fallback) so the system stays cohesive even if this file loads after
-   a section's own sheet.
-
-   SCALE FLIP (reference-match): the title is now the HERO — a huge
-   wordmark that nearly fills the content width — and the number is a
-   SMALL tag sitting beside it (tiny "01"), inverting the old near-equal
-   pair. Per the owner's reference: TINY number + GIANT title.
-
-   Sizing is bold but bounded: the title floor (48px) + tight 0.9
-   line-height keep the longest wordmark ("EXPERIENCE", "THE TROPHY
-   WALL") off horizontal scroll at 360px (multi-word titles wrap to
-   stacked huge lines, the single long word "EXPERIENCE" rides a
-   slightly reduced local step in work-timeline.css so it spans the
-   stage without overflowing). The @media (max-height:780px) guards in
-   work-timeline.css / other.css ease it down so the Work ledger + Play
-   reel stages never clip under the much taller header. */
 :root {
-  /* SMALL number tag (was clamp(72px, 8.5vw, 128px) — nearly title-
-     sized). Now a tiny dot-face tag beside the giant wordmark. */
   --hdr-num: clamp(13px, 1.4vw, 22px);
-  /* GIANT title wordmark (was clamp(44px, 6vw, 104px) — the "miniature"
-     the owner flagged). A single word like EXPERIENCE now spans most of
-     the content width on desktop. */
   --hdr-title: clamp(48px, 13vw, 190px);
-  /* MOBILE header pair (compact / narrow stacked layouts). ONE wordmark size
-     and ONE number-tag size for every section's mobile header, so About,
-     Projects, Work (and the rest) read as one system on a phone. The 40px
-     floor keeps the longest single word ("EXPERIENCE") on one line at 320px;
-     the 64px cap keeps a sideways phone's header from eating its short
-     viewport. */
   --hdr-title-mobile: clamp(40px, 12.5vw, 64px);
   --hdr-num-mobile: clamp(13px, 3.4vw, 18px);
-  /* Mobile entrance (stacked layouts): shorter + subtler than the desktop
-     --reveal-dur (--t-slow) / --reveal-lift (16px). */
   --reveal-dur-mobile: var(--t-med);
   --reveal-lift-mobile: 12px;
 
-  /* HEADER COLOUR SYSTEM (sitewide).
-     COOL palette (white + cool ink + one orange). The big section titles use
-     the primary cool near-black ink (--ink #0d0e10): the old WARM CHARCOAL
-     (#241e1a) read brown against the cool surfaces — the design system's
-     banned warm-ink habit. The section NUMBER is the orange moment (deep
-     orange, readable at display size); the eyebrow index sits on the cool
-     muted-ink stack. One system, every section. */
-  --hdr-ink: var(--ink);             /* cool near-black title (was warm #241e1a) */
-  --hdr-num-color: var(--accent-deep, #c23d00); /* orange section numbers */
-  --hdr-eyebrow: var(--ink-muted);   /* cool muted eyebrow (was warm #6c6660) */
-  /* Consistent header rhythm, shared by every section's corner header. */
-  --hdr-gap-title: clamp(40px, 5vw, 64px); /* title → content breathing room */
-  /* Section number → title gap, line box to line box (the pixel faces add
-     ~3-5px of their own). ONE value for every corner header: owner
-     2026-10-05 found the "0X" tags congested, with gaps anywhere from 2px
-     (Recents) to 20px (Play). */
+  --hdr-ink: var(--ink);
+  --hdr-num-color: var(--accent-deep, #c23d00);
+  --hdr-eyebrow: var(--ink-muted);
+  --hdr-gap-title: clamp(40px, 5vw, 64px);
   --hdr-num-gap: clamp(16px, 1.5vw, 24px);
   --hdr-num-gap-mobile: 14px;
 
-  /* TOP-STRIP CLEARANCE. The fixed brand tile (RoomHUD, top-left: 20px top +
-     54px tall) and the SectionDial (top-right) own the first ~74px of the
-     viewport. Any PINNED stage that parks a corner header top-left at rest
-     must start below this line, or the header sits under the tile for the
-     whole pin (the About "01 — danielrltan.com" crumb + wordmark did). 12px
-     of air under the tile. Mobile tile: 14px top + 44px tall → 58px + gap. */
   --top-strip-clear: 86px;
   --top-strip-clear-mobile: calc(72px + env(safe-area-inset-top, 0px));
 }
@@ -87,25 +23,18 @@
   display: flex;
   align-items: center;
   position: relative;
-  /* More breathing room around every section's header/content (was 120px). */
   padding: 140px 0;
 }
 
-/* Hero is intentionally bare: no padding, just a viewport of space. */
 .portfolio-section--hero {
   padding: 0;
   min-height: 100vh;
   min-height: 100svh;
 }
 
-/* Right-column gutter (Macintosh). Fully opaque: the old --content-opacity
-   consumer (a root var App.tsx wrote every scroll frame during the hero dive)
-   is gone; the hero owns its own clear now (motion spec §5 O7). */
 .portfolio-col {
   margin-left: 50vw;
   width: 50vw;
-  /* Balanced left/right padding leaves the card a clean ~8vw gutter
-     from the right-edge ScrollRail. */
   padding: 0 8vw;
   max-width: 880px;
   pointer-events: auto;
@@ -113,19 +42,12 @@
   position: relative;
 }
 
-/* Section number: TE-style "03" tag. Sits on the shared corner-header
-   number scale (--hdr-num) — now a SMALL tag beside the giant wordmark
-   (reference: tiny number + huge title). line-height 0.9 + 0.01em
-   tracking per the cohesive-header spec (Offbit Dot glyphs collide under
-   tight tracking). */
 .section-marker {
-  /* Numbers use the solid pixel face now (swapped with the headers). */
   font-family: var(--font-pixel);
   font-weight: 700;
   font-size: var(--hdr-num, clamp(13px, 1.4vw, 22px));
   line-height: 0.9;
   letter-spacing: 0.01em;
-  /* The section number is the header's orange moment (deep orange reads). */
   color: var(--hdr-num-color, var(--accent-deep));
   margin: 0;
   display: inline-flex;
@@ -138,8 +60,6 @@
   content: "↓";
   color: var(--accent);
   font-family: var(--font-body, system-ui);
-  /* Larger em ratio than before (0.32 → 0.7): the number is now a small
-     tag, so the arrow needs more of the glyph height to stay visible. */
   font-size: 0.7em;
   font-weight: 500;
   align-self: center;
@@ -152,35 +72,18 @@
   text-transform: lowercase;
   color: var(--hdr-eyebrow, var(--ink-muted));
   font-weight: 700;
-  /* 18px → 10px → 16px: the first tightening (for the pixel face's
-     internal headroom) overshot — the eyebrow sat cramped against the
-     title's cap (user: "a bit tight, balance that out"). 16px reads
-     attached but breathing. */
   margin-bottom: 16px;
   display: block;
   line-height: 1;
 }
 
-/* Section heading: OffBit pixel display. The playful counterweight to
-   the Geist body: big titles read as retro hardware silkscreen. OffBit
-   ships 400/700 only (500 would synthesize), and pixel glyphs collide
-   under the old -0.045em display tracking, so spacing sits near zero. */
 .portfolio-section h2 {
-  /* Headers use the DOTTED face now (swapped with the numbers) — the dots
-     read clearly at the giant header size. */
   font-family: var(--font-dot);
   font-weight: 700;
-  /* Shared corner-header wordmark scale (--hdr-title): the OffBit title
-     reads at the SAME (now GIANT) size as every section's wordmark.
-     UPPERCASE + tight 0.9 line-height per the cohesive-header spec.
-     overflow-wrap/word-break let multi-word titles stack to huge lines
-     (editorial, like the reference) instead of forcing horizontal
-     scroll; min-width:0 lets the heading shrink inside flex/grid tracks. */
   font-size: var(--hdr-title, clamp(48px, 13vw, 190px));
   line-height: 0.9;
   letter-spacing: 0.01em;
   text-transform: none;
-  /* Cool near-black ink (cool palette). */
   color: var(--hdr-ink, var(--ink));
   margin: 0 0 var(--hdr-gap-title, 48px);
   overflow-wrap: break-word;
@@ -188,7 +91,6 @@
   min-width: 0;
 }
 
-/* Body type: Geist, comfortable line-height. */
 .portfolio-section p {
   font-family: var(--font-body);
   font-size: 17px;
@@ -215,24 +117,6 @@
   }
 }
 
-/* ----------------------------------------------------------------------
-   SHARED REVEAL PRIMITIVE (motion spec W5.1-2)
-   ----------------------------------------------------------------------
-   One entrance language for the back half: an element marked
-   [data-reveal] rises --reveal-lift and fades in over --reveal-dur on
-   --reveal-ease once useReveal() (src/portfolio/useReveal.ts) latches
-   .is-revealed. --i is the element's index within its reveal BATCH, so
-   each row that crosses the line together starts at 0 ms; the stagger is
-   capped at --stagger-max steps. Rise only: no filter, no scale, no side
-   sweep (filters re-raster per frame).
-   MOBILE: the same primitive runs on phones, shorter and subtler
-   (--reveal-dur-mobile / --reveal-lift-mobile, swapped in by the narrow
-   block at the end of this file). Transform + opacity only, once, never a pin. */
-/* The hidden pose applies only under a root useReveal has ARMED
-   (data-reveal-armed, set before paint whenever motion is allowed), so
-   a marked node that no hook is watching still renders. The hide carries
-   no transition (arming can never fade a painted node out); the reveal
-   transition lives on .is-revealed, the after-change style. */
 [data-reveal-armed] [data-reveal]:not(.is-revealed) {
   opacity: 0;
   transform: translateY(var(--reveal-lift));
@@ -254,23 +138,9 @@
   }
 }
 
-/* ----------------------------------------------------------------------
-   MOBILE (compact: phone width OR a phone on its side; mirrors MQ.compact
-   in src/motion.ts). The one phone block for this file: section rhythm and
-   the shared header pair on the mobile scale.
-   ---------------------------------------------------------------------- */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
-  /* One consistent inter-section rhythm on mobile. Was 88px; trimmed to 64px
-     because the flow sections (About, Honours) stack this base padding ON TOP
-     of their own inner-wrapper padding, which compounded into the uneven
-     "huge gaps" between sections (owner). 64px keeps clear separation without
-     the void. Pinned sections (Play, Recents) absorb this under their own
-     min-height + HUD-cleared headers, so they're unaffected. */
   .portfolio-section {
     padding: 64px 0;
-    /* A menu jump lands a flow section this far down (scroll.ts honours
-       scroll-margin-top), so its number tag clears the fixed top strip
-       instead of sitting 6px under the logo tile. */
     scroll-margin-top: 16px;
   }
   .portfolio-section--hero {
@@ -290,13 +160,6 @@
     font-size: var(--fs-mono);
     letter-spacing: 0.2em;
   }
-  /* The shared header pair on the MOBILE scale (--hdr-num-mobile /
-     --hdr-title-mobile, :root above). MOBILE INDEX RULE: a section shows ONE
-     index on a phone, the small orange pixel number tag ("02") directly
-     above its wordmark; the long mono eyebrow ("02 / 07 · PROJECTS") is
-     desktop-only (the SectionDial already names the section on a phone).
-     Sections with their own header classes follow the same rule in their
-     own sheets (about.css, macintosh.css, work-timeline.css). */
   .section-marker {
     margin: 0;
     font-size: var(--hdr-num-mobile);
@@ -308,9 +171,6 @@
   }
 }
 
-/* Stacked layouts (narrow: <=900px or a phone on its side; MQ.narrow) run
-   the entrance primitive shorter and subtler: 400ms, 12px. Scoped to the
-   sections that stack at this cut-over plus any root useReveal has armed. */
 @media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
   [data-reveal-armed],
   .portfolio-about,

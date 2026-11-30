@@ -9,20 +9,11 @@ import { SOCIALS } from "../socials";
 import { track } from "../analytics";
 import type { StageCtx, StageState, StationImpl, StationKey } from "./stage";
 
-/*
- * The phone stage's stations after the hero: the room render on a card, the
- * Mac, the ten hobby props, a voxel podium and the keypad. Each one is built
- * well before its window arrives (never a stand-in), after the hero has
- * composed so the opening never shares the network or the GPU.
- */
-
 type Mount = (key: StationKey, impl: StationImpl) => void;
 interface Spring {
   x: number;
   v: number;
 }
-// Semi-implicit Euler in <= 1/120 s substeps (stable for the stiff ring even
-// on a throttled 50 ms frame); snaps to rest so it can report it has stopped.
 const spring = (s: Spring, target: number, dt: number, k = 120, c = 12) => {
   const n = Math.min(8, Math.ceil(dt * 120));
   for (let i = 0; i < n; i++) {
@@ -35,7 +26,6 @@ const spring = (s: Spring, target: number, dt: number, k = 120, c = 12) => {
   }
   return s.x;
 };
-/** Still moving (not yet snapped to rest at its target)? */
 const busy = (s: Spring, target: number) => s.v !== 0 || s.x !== target;
 const EMAIL = "hello@danielrltan.com";
 
@@ -47,8 +37,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
   const loadGLB = (url: string) => loader.loadAsync(url) as Promise<GLTF>;
   const loadTex = (url: string) => new THREE.TextureLoader().loadAsync(url);
 
-  // Shared light rig: white key, cool fill (neutral: no coloured kicker, and
-  // the key is low enough that no lit face clips past white).
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
@@ -61,7 +49,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
   fill.position.set(-5, 3, 2);
   scene.add(key, fill);
 
-  // Soft contact shadow (a blurred ellipse on its own plane).
   function shadowTex(rgb = "13,14,16", a = 0.34) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -83,7 +70,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     m.renderOrder = -1;
     return m;
   }
-  // Normalise a gltf scene to a bounding sphere of radius r, centred.
   function normalise(obj: THREE.Object3D, r = 1) {
     const box = new THREE.Box3().setFromObject(obj);
     const sph = box.getBoundingSphere(new THREE.Sphere());
@@ -98,7 +84,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
   const win = (sel: string) => root.querySelector<HTMLElement>(sel)!;
   const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
 
-  // Builders run once each, once the hero has composed (or a failsafe).
   const built: Partial<Record<StationKey, boolean>> = {};
   const builders = {} as Record<StationKey, () => Promise<void>>;
   const want = (k: StationKey) => {
@@ -128,7 +113,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     scan();
     window.addEventListener("scroll", scan, { passive: true });
     offs.push(() => window.removeEventListener("scroll", scan));
-    // Warm the Mac while the reader is still on the hero/about.
     const t = setTimeout(() => want("mac"), 900);
     offs.push(() => clearTimeout(t));
   });
@@ -136,12 +120,9 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     if (alive) mount(k, impl);
   };
 
-  // ── 01 Room: the isometric render on a card that faces the camera, with a
-  // soft contact shadow on the floor under it.
   builders.room = async () => {
     const tex = await loadTex("/render.webp");
     tex.colorSpace = THREE.SRGBColorSpace;
-    // Crop to the room itself (the render has wide transparent margins).
     const U0 = 0.175;
     const U1 = 0.815;
     const V0 = 0.0;
@@ -166,7 +147,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     mountIf("room", {
       object: group,
       update(dt, t) {
-        // Billboard (yaw + a little pitch) so the render always reads square-on.
         tmp.copy(camera.position);
         group.worldToLocal(tmp);
         lift.rotation.y = Math.atan2(tmp.x, tmp.z);
@@ -186,9 +166,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     });
   };
 
-  // ── 02 Mac: the classic CRT; each Mac window shows ITS OWN project (set
-  // before that window's draw), scanlines + barrel; a glitch band plays once
-  // as that window's arrival settles, and on a tap.
   builders.mac = async () => {
     const [gltf, texs] = await Promise.all([loadGLB("/mac.glb"), Promise.all(MAC_PROJECTS.map((p) => loadTex(p.image!)))]);
     texs.forEach((t) => {
@@ -208,14 +185,12 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       if (m.name === "screen") screen = m;
       else if ((m.material as THREE.MeshStandardMaterial)?.isMeshStandardMaterial) {
         const mt = m.material as THREE.MeshStandardMaterial;
-        // The case and bezel ship warm cream: recolour them to the palette's
-        // cool page white (the slot stays ink).
         if (mt.name === "MacBody" || mt.name === "MacBezel") {
           mt.color.set("#eef0f3");
           mt.roughness = 0.6;
         }
         mt.roughness = Math.max(0.35, mt.roughness ?? 0.5);
-        mt.envMapIntensity = 1.0; // no face clips past white
+        mt.envMapIntensity = 1.0;
       }
     });
     if (!screen) throw new Error("mac.glb has no screen mesh");
@@ -233,7 +208,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       },
       vertexShader: `uniform vec2 uMin; uniform vec2 uSize; varying vec2 vUv;
         void main(){ vUv = (position.xy - uMin) / uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      // Neutral grade: no warm offset or gain (whites stay white), a light red split.
       fragmentShader: `uniform sampler2D uA; uniform float uAspA;
         uniform float uTime; uniform float uGlitch; uniform vec2 uSize; varying vec2 vUv;
         float h(float n){ return fract(sin(n * 91.345) * 43758.5453); }
@@ -262,11 +236,9 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     const spin = new THREE.Group();
     spin.add(mac);
     group.add(spin);
-    // On the grey ground the Mac sits on a soft ink contact shadow (the desktop look).
     const glow = contactShadow(2.3, 1.3, shadowTex("13,14,16", 0.5));
     glow.position.y = -0.16;
     group.add(glow);
-    // Each Mac window's own screen: its project (data-ch) and its glitch.
     const screens = new Map<HTMLElement, { ch: number; glitch: number; played: boolean }>();
     root.querySelectorAll<HTMLElement>(".ph-mac").forEach((el, i) => {
       const ch = THREE.MathUtils.clamp(Number(el.dataset.ch ?? i) || 0, 0, texs.length - 1);
@@ -279,7 +251,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       object: group,
       warm: texs,
       update(dt, t, st) {
-        // A window's glitch plays once, as its arrival (or orbit) settles.
         for (const { el, p } of st.wins) {
           const s = screens.get(el);
           if (s && !s.played && p >= 1) {
@@ -319,8 +290,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     });
   };
 
-  // ── 04 Play: the ten props on a slow carousel; scroll through the tall
-  // window turns the ring one interest at a time, a horizontal drag spins it.
   builders.props = async () => {
     const gltfs = await Promise.all(HOBBIES.map((h) => loadGLB(`/hobbies/${h.file}`)));
     const group = new THREE.Group();
@@ -340,7 +309,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       });
       const body = normalise(g.scene, 0.5);
       body.rotation.set(0.25 * Math.sin(i * 2.1), i * 0.9, 0.2 * Math.cos(i * 1.3));
-      // Its lowest point at scale 1 (a spin about y never changes it).
       const bot = new THREE.Box3().setFromObject(body).min.y;
       const pivot = new THREE.Group();
       pivot.add(body);
@@ -367,10 +335,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     measure(window.innerWidth, window.innerHeight);
     const ringRot = { x: 0, v: 0 };
     let lastRot = NaN;
-    // Scroll -> ring position u (in slots): each slot holds through the middle
-    // of its stretch of scroll and turns between. When scrolling stops between
-    // two slots, the ring settles on the nearer one (held until the scroll
-    // passes it, so resuming never turns the ring backwards).
     const slotOf = (p: number) => {
       const v = p * (N - 1);
       const k = Math.min(N - 2, Math.floor(v));
@@ -393,7 +357,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       measure,
       update(dt: number, t: number, st: StageState) {
         const p = THREE.MathUtils.clamp((st.y - top) / span, 0, 1);
-        // The name shows once the pin has stuck (above that it rides under the dock).
         const pin = st.y >= top - 1;
         if (pin !== pinned) {
           pinned = pin;
@@ -407,27 +370,21 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
           if (held !== null && !((dy > 0 && held > u) || (dy < 0 && held < u))) held = null;
         } else still += dt;
         lastY = st.y;
-        // Scroll at rest between slots: settle on the nearer one.
         const waiting = held === null && Math.abs(u - Math.round(u)) > 1e-3;
         if (waiting && still > 0.15) held = Math.round(u);
         dragRot += dragV * dt;
         dragV *= Math.exp(-dt * 3);
-        // Ease toward the nearest whole slot when nobody is dragging.
         if (Math.abs(dragV) < 0.05) {
           dragV = 0;
           const slot = Math.round(dragRot / STEP) * STEP;
           dragRot += (slot - dragRot) * (1 - Math.exp(-dt * 4));
           if (Math.abs(slot - dragRot) < 1e-4) dragRot = slot;
         }
-        // The scroll turns the ring almost directly (a stiff, critically damped
-        // spring), so it stops when the finger does.
         const target = -(held ?? u) * STEP + dragRot;
         const rot = REDUCED ? target : spring(ringRot, target, dt, 200, 28);
         const turned = rot !== lastRot;
         lastRot = rot;
         ring.rotation.y = rot;
-        // The camera's yaw about the ring (it is posed for this window before
-        // update): the slot facing it is the front one, drawn biggest.
         group.updateWorldMatrix(true, false);
         group.getWorldPosition(_g);
         _c.copy(camera.position).sub(_g);
@@ -445,14 +402,12 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
           it.pivot.rotation.y += (REDUCED ? 0 : 0.35) * st.amb + it.extra * dt - (rot - it.lastRing);
           it.lastRing = rot;
           const bob = REDUCED ? 0 : Math.sin(t * 1.2 + i * 1.7) * 0.05;
-          // Front-ness: the slot facing the camera reads big, the back row small.
           const a = i * STEP + rot - yaw;
           const fr = Math.pow((Math.cos(a) + 1) / 2, 4);
           const s = spring(it.pop, 1, dt, 160, 10) * (0.46 + 0.54 * fr);
           if (it.extra || busy(it.pop, 1)) popping = true;
           it.pivot.position.y = bob;
           it.pivot.scale.setScalar(s);
-          // The shadow sits just under the scaled prop; only the front ones cast one.
           it.sh.position.y = bob + it.bot * s - 0.01;
           it.sh.scale.setScalar(s);
           (it.sh.material as THREE.MeshBasicMaterial).opacity = fr;
@@ -476,8 +431,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     });
   };
 
-  // ── 05 Honours: a voxel podium of three plinths (#25 / Finalist / Top 50)
-  // that builds itself layer by layer as the camera dollies in.
   builders.podium = async () => {
     await document.fonts.load('700 80px "Offbit"').catch(() => {});
     const VX = 0.13;
@@ -502,7 +455,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
             if (!shell) continue;
             cells[pl.color].push({ pi, s: VX, p: new THREE.Vector3(pl.x + (x - (N - 1) / 2) * VX, (y + 0.5) * VX, (z - (N - 1) / 2) * VX), layer: y });
           }
-      // A little voxel trophy on top (cup on a stem on a base).
       const tv = 0.045;
       const ty = pl.h * VX;
       const tc = pl.color === "orange" ? "white" : "orange";
@@ -522,8 +474,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     const geo = new THREE.BoxGeometry(1, 1, 1);
     const mats: Record<string, THREE.Material> = {
       white: new THREE.MeshStandardMaterial({ color: "#f4f5f7", roughness: 0.55 }),
-      // No specular sheen (it greyed the orange) and a touch of self-light, so
-      // the lit front face reads as the palette #ff4f00 and the sides go darker.
       orange: new THREE.MeshPhysicalMaterial({ color: "#ff4f00", roughness: 0.5, specularIntensity: 0, emissive: "#ff4f00", emissiveIntensity: 0.2 }),
     };
     const group = new THREE.Group();
@@ -534,7 +484,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       meshes[k] = m;
       group.add(m);
     }
-    // Front labels, drawn after Offbit has loaded.
     PL.forEach((pl) => {
       const c = document.createElement("canvas");
       c.width = 256;
@@ -548,7 +497,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       g.font = "700 30px Offbit";
       g.fillStyle = pl.color === "orange" ? "rgba(255,255,255,.85)" : "rgba(13,14,16,.6)";
       g.fillText(pl.small.toLowerCase(), 128, 166);
-      // Each placement's context lives here, not in a card that repeats the podium.
       g.font = "700 24px Offbit";
       g.fillText(pl.note, 128, 202);
       const t = new THREE.CanvasTexture(c);
@@ -574,7 +522,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     mountIf("podium", {
       object: group,
       update(dt, t, st) {
-        // Its window's arrival: 0 as the window enters -> 1 once the camera has settled.
         const prog = st.arrive.podium;
         const lv = REDUCED ? maxLayer + 1 : prog * (maxLayer + 2);
         const hy = hops.map((h) => Math.max(0, spring(h, 0, dt, 110, 9)));
@@ -584,7 +531,7 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
             const m = meshes[k];
             (m.userData.cells as Cell[]).forEach((c, i) => {
               const f = THREE.MathUtils.clamp(lv - c.layer, 0, 1);
-              const stepped = Math.floor(f * 4) / 4; // chrome-stepped drop
+              const stepped = Math.floor(f * 4) / 4;
               pos.copy(c.p);
               pos.y += (1 - stepped) * 0.9 + hy[c.pi];
               sc.setScalar(c.s * 0.94 * (f > 0 ? 1 : 0));
@@ -593,7 +540,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
             m.instanceMatrix.needsUpdate = true;
           }
           PL.forEach((pl, i) => {
-            // Only once its plinth is complete (never over a half-built one).
             pl.label!.visible = lv >= pl.h + 0.5;
             pl.label!.position.y = Math.min(pl.h * VX - (N * VX) / 2 - 0.02, 0.62) + hy[i];
           });
@@ -617,8 +563,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     });
   };
 
-  // ── 07 Contact: the keypad upright on the orange wall. Keys press and open
-  // the real links; the OLED opens mail; the dial spins.
   builders.keypad = async () => {
     const gltf = await loadGLB(keypadUrl);
     const pad = gltf.scene;
@@ -637,7 +581,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       parts[k].userData.press = { x: 0, v: 0 };
     }
     const group = new THREE.Group();
-    // Stood up against a wall, keys facing the camera (the OLED on top).
     const stand = new THREE.Group();
     stand.add(pad);
     stand.rotation.x = Math.PI / 2;
@@ -645,13 +588,10 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
     body.add(stand);
     body.scale.setScalar(0.68);
     group.add(body);
-    // Centred on the station, its back flat on the wall plane (z = 0).
     const box = new THREE.Box3().setFromObject(body);
     const size = box.getSize(new THREE.Vector3());
     const mid = box.getCenter(new THREE.Vector3());
     body.position.set(-mid.x, -mid.y, -box.min.z);
-    // No wall of its own: the window's CSS orange shows through the
-    // transparent canvas; an ink contact shadow on the wall seats it.
     const sh = contactShadow(size.x * 1.2, size.y * 1.2, shadowTex("13,14,16", 0.32));
     sh.rotation.x = 0;
     sh.position.set(0.18, -0.28, 0.005);
@@ -672,7 +612,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         knobV *= Math.exp(-dt * 1.5);
         if (Math.abs(knobV) < 0.01) knobV = 0;
         if (parts.knob) parts.knob.rotation.y += (REDUCED ? 0 : 0.25) * st.amb + knobV * dt;
-        // A press rocks it back on the wall; otherwise a slight sway.
         body.rotation.y = spring(tilt, 0, dt, 60, 7) + (REDUCED ? 0 : Math.sin(t * 0.5) * 0.02);
         body.rotation.x = REDUCED ? 0 : Math.sin(t * 0.37) * 0.015;
         return pressing || knobV !== 0 || busy(tilt, 0);

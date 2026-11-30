@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * optimize-assets.mjs
- *
- * Repeatable, idempotent GLB optimizer for this project's three.js assets.
- *
- * For each target GLB it:
- *   1. Keeps a pristine backup (public/<name>.original.glb) the FIRST time it runs.
- *      Subsequent runs ALWAYS read from that backup, so re-running never compounds
- *      (lossy textures / quantization are not stacked).
- *   2. Cleans geometry: dedup() -> weld() -> prune().
- *   3. Resizes + re-encodes every texture to WebP via sharp:
- *        - color/photographic maps  -> lossy  WebP (quality ~80)
- *        - data maps (metalRough/normal/occlusion) -> lossless WebP
- *        - longest edge clamped to 1024px (512px for small props/vinyl covers)
- *   4. Applies meshopt compression: reorder() + quantize() + EXT_meshopt_compression.
- *      Position quantization is conservative (14-bit) to preserve visual fidelity.
- *
- * Decoder requirements (EXT_meshopt_compression is set REQUIRED):
- *   - drei v10 useGLTF auto-registers MeshoptDecoder (mac/keypad — not touched here)
- *   - the Hobbies cluster uses a RAW GLTFLoader, so HobbiesScene.tsx calls
- *     loader.setMeshoptDecoder(MeshoptDecoder) explicitly. Keep them in sync.
- *   - three's GLTFLoader natively decodes EXT_texture_webp
- *
- * Backups: public/<name>.original.glb is gitignored (local-only, for idempotent
- * re-runs). The pristine pre-compression GLBs also live in git history.
- *
- * Usage: npm run optimize:assets   (or: node scripts/optimize-assets.mjs)
- */
 
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -48,14 +20,6 @@ import sharp from 'sharp';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(__dirname, '..', 'public');
 
-// --- Per-asset config -------------------------------------------------------
-
-// The Hobbies cluster GLBs (~2.3 MB total, luggage + gpu are the heavy ones).
-// They're viewed at cluster DISTANCE (the Play reel), so position+normal
-// quantization is invisible — exactly the case meshopt is for. The old room.glb
-// target is gone (the 3D room was retired). keypad.glb / mac.glb stay EXCLUDED:
-// they're close-up hero models whose smooth shading matters — normal
-// quantization made the keypad caps read harsh up close, a saving not worth it.
 const TARGETS = [
   { name: 'hobbies/boot.glb' },
   { name: 'hobbies/car.glb' },
@@ -69,20 +33,13 @@ const TARGETS = [
   { name: 'hobbies/ski.glb' },
 ];
 
-// Textures whose longest edge should be clamped to 512px (small props / covers).
-// Matched case-insensitively against the texture name.
 const SMALL_TEXTURE_PATTERNS = [/vinyl/i, /vinylcover/i, /display/i];
 
-// Texture names that are data maps and must stay lossless (no lossy artifacts).
-// We also detect data maps structurally (normal / metalRough / occlusion slots),
-// but this is a name-based safety net.
 const DATA_TEXTURE_PATTERNS = [/normal/i, /_nrm/i, /rough/i, /metal/i, /_orm/i, /_arm/i];
 
 const MAX_EDGE_DEFAULT = 1024;
 const MAX_EDGE_SMALL = 512;
 const WEBP_QUALITY = 80;
-
-// --- Helpers ----------------------------------------------------------------
 
 function fmtBytes(n) {
   if (n < 1024) return `${n} B`;
@@ -94,10 +51,6 @@ function isSmall(name) {
   return SMALL_TEXTURE_PATTERNS.some((re) => re.test(name || ''));
 }
 
-/**
- * Build the set of textures that are used in a data slot (normal / metalRough /
- * occlusion) anywhere in the document. Those must be encoded losslessly.
- */
 function collectDataTextures(doc) {
   const dataTextures = new Set();
   for (const mat of doc.getRoot().listMaterials()) {
@@ -109,7 +62,6 @@ function collectDataTextures(doc) {
       if (tex) dataTextures.add(tex);
     }
   }
-  // Name-based safety net.
   for (const tex of doc.getRoot().listTextures()) {
     if (DATA_TEXTURE_PATTERNS.some((re) => re.test(tex.getName() || ''))) {
       dataTextures.add(tex);
@@ -125,7 +77,7 @@ function textureStats(doc) {
     try {
       const s = tex.getSize();
       if (s) dim = `${s[0]}x${s[1]}`;
-    } catch { /* ignore */ }
+    } catch { }
     const img = tex.getImage();
     out.push({
       name: tex.getName(),
@@ -146,7 +98,6 @@ async function optimizeOne(io, name) {
     return null;
   }
 
-  // First run: snapshot the pristine asset. Always read from the backup after.
   if (!existsSync(backup)) {
     copyFileSync(dest, backup);
     console.log(`  [backup] created ${name.replace(/\.glb$/, '.original.glb')}`);
@@ -155,29 +106,20 @@ async function optimizeOne(io, name) {
   const beforeBytes = statSync(backup).size;
   const doc = await io.read(backup);
 
-  // --- Pre-optimization stats ---
   const root = doc.getRoot();
   const beforeTex = textureStats(doc);
   const beforeMeshes = root.listMeshes().length;
   const beforeMats = root.listMaterials().length;
   const beforeNodes = root.listNodes().length;
 
-  // --- Geometry cleanup ---
   await doc.transform(
     dedup(),
     weld(),
     prune({ keepLeaves: false }),
   );
 
-  // --- Texture pipeline ---
-  // Data maps stay lossless; clamp size based on the texture name.
   const dataTextures = collectDataTextures(doc);
 
-  // Decide per-texture target edge by inspecting names. textureCompress takes a
-  // single resize for the whole pass, so we run two passes: one for "small"
-  // textures (512) and one for the rest (1024). We separate by temporarily
-  // tagging which textures each pass should touch via the `pattern` option is
-  // not flexible enough, so we resize manually per texture instead.
   for (const tex of root.listTextures()) {
     const image = tex.getImage();
     if (!image) continue;
@@ -205,7 +147,6 @@ async function optimizeOne(io, name) {
     tex.setMimeType('image/webp');
   }
 
-  // --- Meshopt compression ---
   await MeshoptEncoder.ready;
   try {
     await doc.transform(
@@ -221,7 +162,6 @@ async function optimizeOne(io, name) {
     );
   } catch (err) {
     console.warn(`  [warn] quantize failed (${err.message}); retrying without quantization.`);
-    // Reload from backup-derived state would be heavy; instead just skip quantize.
     await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
   }
 
@@ -233,7 +173,6 @@ async function optimizeOne(io, name) {
 
   const afterBytes = statSync(dest).size;
 
-  // Re-read the written file for honest "after" texture stats.
   const afterDoc = await io.read(dest);
   const afterTex = textureStats(afterDoc);
   const afterRoot = afterDoc.getRoot();
@@ -255,7 +194,6 @@ async function optimizeOne(io, name) {
 
 async function main() {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-  // EXT_meshopt_compression needs the encoder/decoder dependencies registered.
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
   io.registerDependencies({

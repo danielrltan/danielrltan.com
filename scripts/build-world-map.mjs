@@ -1,11 +1,3 @@
-// Builds src/stats/world.json: the /stats country map, pre-projected so the page
-// needs no map library. Natural Earth 110m shapes (world-atlas, public domain),
-// Natural Earth I projection, Antarctica dropped, paths keyed by ISO alpha-2.
-// Countries too small for 110m become dots (50m centroids, plus a few overseas
-// regions that sit inside France's shape).
-// Run once from a scratch dir that has the tools (not repo deps):
-//   npm i world-atlas@2.0.2 d3-geo@3.1.1 topojson-client@3.1.0
-//   NODE_PATH=$PWD/node_modules node <repo>/scripts/build-world-map.mjs <repo>/src/stats/world.json
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -16,7 +8,6 @@ const { feature } = require("topojson-client");
 const t110 = require("world-atlas/countries-110m.json");
 const t50 = require("world-atlas/countries-50m.json");
 
-// ISO 3166 numeric -> alpha-2. Features without an id are matched by name.
 const NUM = {
   "004": "AF", "008": "AL", "010": "AQ", "012": "DZ", "016": "AS", "020": "AD", "024": "AO", "028": "AG", "031": "AZ", "032": "AR",
   "036": "AU", "040": "AT", "044": "BS", "048": "BH", "050": "BD", "051": "AM", "052": "BB", "056": "BE", "060": "BM", "064": "BT",
@@ -44,13 +35,10 @@ const NUM = {
   "862": "VE", "876": "WF", "882": "WS", "887": "YE", "894": "ZM",
 };
 const BY_NAME = { "N. Cyprus": "CY", Somaliland: "SO", Kosovo: "XK" };
-// [cc, lon, lat]: regions DB-IP reports on their own but world-atlas folds into France.
 const EXTRA = [["GF", -53.1, 3.9], ["GP", -61.55, 16.25], ["MQ", -61.0, 14.65], ["RE", 55.5, -21.1], ["YT", 45.15, -12.8], ["GI", -5.35, 36.14]];
 
 const code = (f) => (f.id ? NUM[f.id] : BY_NAME[f.properties.name]);
 const land = feature(t110, t110.objects.countries).features.filter((f) => code(f) && code(f) !== "AQ");
-// Integer units in a 1600-wide box, written as relative moves: about a third of
-// the bytes of d3's absolute decimals, same look at card size.
 const W = 1600;
 const proj = geoNaturalEarth1().fitWidth(W, { type: "FeatureCollection", features: land });
 const pathGen = geoPath(proj);

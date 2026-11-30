@@ -1,18 +1,3 @@
-/**
- * Hobby props over the hero: the Play section's ten GLBs (src/other/hobbies.ts)
- * drifting in zero-g, on their own transparent canvas ABOVE the hero words. Screen-space circle physics: slow wander, bounce off the
- * edges and each other, grab + throw with the hand's real release velocity, a
- * small springy pop on hover (the custom cursor pops too: body cursor
- * "pointer", the same signal the Mac / keypad canvases use). Hits throw a few
- * tapered sparks (the keypad knob's spark shape); a hard throw leaves a faint
- * glyph wake in the field via the fluid.
- *
- * Owner tuning (2026-10-09): hover kept small (no ripple, pop 1.08); light
- * flicks must stay light: a held body's velocity is its SMOOTHED motion (a
- * per-frame displacement made hand twitches register as thousands of px/s and
- * blast neighbours), and the release is a least-squares fit of the last
- * 100 ms of the hand, 1:1, then plain air drag.
- */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -20,16 +5,11 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { HOBBIES } from "../../other/hobbies";
 import type { Fluid } from "./fluid";
 
-const DRIFT = 16; // px/s the wander settles to
-const MAX_SPEED = 2200; // px/s: about the fastest flick a hand makes; also the per-frame ceiling
+const DRIFT = 16;
+const MAX_SPEED = 2200;
 const RESTITUTION = 0.6;
 const HOVER_POP = 1.08;
-const SPARK_MIN = 140; // px/s of impact before anything sparks
-/** Props whose underside is a plain slab (the piano and the computer keyboard:
- *  local -Y, found by rendering each face head-on). That face may turn toward
- *  the camera only this far (its normal's z, 0 = edge-on, 1 = head-on), so a
- *  sliver of it shows as they tumble but never mostly the back (owner
- *  2026-10-11: "it just looks like a square / rectangle"). */
+const SPARK_MIN = 140;
 const SLAB_BACKS: Record<string, THREE.Vector3> = {
   "piano.glb": new THREE.Vector3(0, -1, 0),
   "keyboard.glb": new THREE.Vector3(0, -1, 0),
@@ -85,9 +65,6 @@ function seeded(seed: number): () => number {
   return () => (s = (s * 9301 + 49297) % 233280) / 233280;
 }
 
-/** The car GLB is an open shell (no floor), which shows when it tumbles. Close
- *  it with a floor pan in the mesh's own frame (+z = down there): the paint's
- *  lowest edge sits at z ~0.25, the tyres reach 0.29. */
 function addCarFloor(obj: THREE.Object3D): void {
   const mesh = obj.getObjectByProperty("isMesh", true);
   if (!mesh?.parent) return;
@@ -102,7 +79,6 @@ function addCarFloor(obj: THREE.Object3D): void {
   mat.side = THREE.DoubleSide;
   const pan = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.86, 0.02), mat);
   pan.position.set(0, 0, 0.245);
-  // A darker centre tunnel so the floor reads as a chassis, not a lid.
   const tunnelMat = mat.clone();
   tunnelMat.color.set(0x171717);
   const tunnel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.03), tunnelMat);
@@ -111,15 +87,11 @@ function addCarFloor(obj: THREE.Object3D): void {
 }
 
 export interface PropsOptions {
-  /** The hero's box (hit-testing + layout). */
   host: HTMLElement;
-  /** Layer ABOVE the hero words: the props' own transparent canvas and the
-   *  sparks go here, so the objects float over the text (owner 2026-10-09). */
   overlay: HTMLElement;
   dpr: number;
   fluid: Fluid;
   coarse: boolean;
-  /** False while the hero isn't the resting screen: no hover, no grabs. */
   isActive: () => boolean;
 }
 
@@ -147,17 +119,12 @@ export class HeroProps {
   private readonly tmpT = new THREE.Vector3();
   private readonly off: Array<() => void> = [];
   private readonly opts: PropsOptions;
-  /** Phone site only (html[data-phone]): the blocking touchstart/touchmove sit
-   *  on window only while they can act (hero active or a prop held); see
-   *  syncTouch. Everywhere else they stay attached for the page's life. */
   private readonly touchGated = document.documentElement.hasAttribute("data-phone");
   private touchFns: [(e: TouchEvent) => void, (e: TouchEvent) => void] | null = null;
   private touchOn = false;
 
   constructor(opts: PropsOptions) {
     this.opts = opts;
-    // Own transparent canvas over the words (a second GL context: the props
-    // can't sit between the field and the DOM text on the field's canvas).
     this.canvas = document.createElement("canvas");
     this.canvas.className = "hero-sig-props";
     this.canvas.setAttribute("aria-hidden", "true");
@@ -172,7 +139,6 @@ export class HeroProps {
     pm.dispose();
     this.scene.environment = this.envTex;
     this.scene.environmentIntensity = 0.45;
-    // The Play section's own rig: white key, cool fill, orange kickers from below.
     this.scene.add(new THREE.AmbientLight("#eef1f4", 0.5));
     const light = (c: string, i: number, x: number, y: number, z: number) => {
       const l = new THREE.DirectionalLight(c, i);
@@ -184,7 +150,6 @@ export class HeroProps {
     light("#ff4f00", 1.1, -2, -1, -5);
     light("#ff6a2a", 0.35, 3, -4, 2);
 
-    // All ten, in a fresh random order so the spawn ring differs per load.
     const files = HOBBIES.map((h) => h.file);
     for (let i = files.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -212,7 +177,6 @@ export class HeroProps {
       loader.load(`/hobbies/${file}`, (gltf) => {
         if (this.disposed) return;
         const obj = gltf.scene;
-        // Same normalisation as HobbiesScene: unit bounding sphere, centred.
         const box = new THREE.Box3().setFromObject(obj);
         const sphere = box.getBoundingSphere(new THREE.Sphere());
         const k = sphere.radius > 0 ? 1 / sphere.radius : 1;
@@ -232,7 +196,6 @@ export class HeroProps {
       });
     });
 
-    // Sparks: a 2D canvas over the WebGL one (the props draw last on that).
     this.sparkCanvas = document.createElement("canvas");
     this.sparkCanvas.className = "hero-sig-sparks";
     this.sparkCanvas.setAttribute("aria-hidden", "true");
@@ -240,11 +203,9 @@ export class HeroProps {
     this.sctx = this.sparkCanvas.getContext("2d");
 
     this.listen();
-    // Probe for the acceptance scripts (like window.__sigHero).
     (window as unknown as Record<string, unknown>).__heroProps = { bodies: this.bodies };
   }
 
-  // ---- pointer: hover, grab, throw -----------------------------------------
   private listen(): void {
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, o?: AddEventListenerOptions) => {
       window.addEventListener(type, fn as EventListener, o);
@@ -260,7 +221,7 @@ export class HeroProps {
       this.track(p.x, p.y);
     }, { passive: true });
     on("pointerdown", (e) => {
-      if (e.pointerType === "touch" || e.button !== 0) return; // touch: touchstart (it can block scroll)
+      if (e.pointerType === "touch" || e.button !== 0) return;
       const p = local(e.clientX, e.clientY);
       if (p.inside && this.grab(p.x, p.y)) {
         e.preventDefault();
@@ -270,7 +231,6 @@ export class HeroProps {
     on("pointerup", () => this.release());
     on("pointercancel", () => this.release());
     on("blur", () => this.release());
-    // Touch: only a touch that lands ON a prop stops the page scrolling.
     const touchStart = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!t || e.touches.length > 1) return;
@@ -297,10 +257,6 @@ export class HeroProps {
     on("touchend", () => this.release());
   }
 
-  /** Phone only: attach the blocking touch listeners while they can act (the
-   *  hero is active, or a prop is still held), drop them otherwise, so a touch
-   *  past the hero never waits on the main thread. Called every hero frame
-   *  (the rAF keeps ticking while culled) and once at construction. */
   syncTouch(): void {
     if (!this.touchGated || this.disposed) return;
     this.setTouch(this.held !== null || this.opts.isActive());
@@ -320,8 +276,6 @@ export class HeroProps {
     }
   }
 
-  /** The hero layer doesn't take pointer events, so a grab's click would land
-   *  on whatever sits under it: eat the one click that ends this grab. */
   private swallowClick(): void {
     const eat = (e: Event) => {
       e.preventDefault();
@@ -366,9 +320,6 @@ export class HeroProps {
   private release(): void {
     const b = this.held;
     if (!b) return;
-    // Release = the hand's real velocity: a least-squares line through the last
-    // 100 ms of samples (one jittery sample can't spike it). A hand that had
-    // stopped before letting go just drops the object.
     const now = performance.now();
     const h = this.ptr.history.filter((q) => now - q.t <= 100);
     let vx = 0;
@@ -400,9 +351,6 @@ export class HeroProps {
     this.held = null;
   }
 
-  // ---- collision sparks ------------------------------------------------------
-  // Slight: 2-5 short tapered wedges shooting off along the contact's tangent,
-  // white cooling to peach, ~0.25 s.
   private spark(x: number, y: number, nx: number, ny: number, impact: number): void {
     if (impact < SPARK_MIN) return;
     const n = Math.min(5, 2 + Math.floor((impact - SPARK_MIN) / 260));
@@ -454,7 +402,6 @@ export class HeroProps {
       const uy = s.vy / sp;
       const len = s.len * (1 - k * 0.6);
       const w = s.w * (1 - k * 0.5);
-      // Wedge: wide at the head, a point at the tail.
       g.beginPath();
       g.moveTo(s.x + uy * w * 0.5, s.y - ux * w * 0.5);
       g.lineTo(s.x - uy * w * 0.5, s.y + ux * w * 0.5);
@@ -468,7 +415,6 @@ export class HeroProps {
   }
   private sparksDrawn = false;
 
-  // ---- layout + simulation ---------------------------------------------------
   resize(w: number, h: number): void {
     const first = this.W === 1;
     this.W = w;
@@ -486,7 +432,6 @@ export class HeroProps {
     }
   }
 
-  /** Spawn on a loose ring around the signature, so nothing starts on it. */
   private place(): void {
     const n = this.bodies.length;
     this.bodies.forEach((b, i) => {
@@ -498,13 +443,11 @@ export class HeroProps {
     });
   }
 
-  /** dt in s; t = seconds since the hero started drawing. */
   update(dt: number, t: number): void {
     const { W, H, R } = this;
     const active = this.opts.isActive();
     if (!active) this.release();
 
-    // Hover: small pop + wobble; the custom cursor pops via body cursor.
     const over = this.held ?? (active && this.ptr.inside ? this.pick(this.ptr.x, this.ptr.y) : null);
     if (over !== this.hovered) {
       if (this.hovered) this.hovered.hovered = false;
@@ -519,7 +462,6 @@ export class HeroProps {
 
     for (const b of this.bodies) {
       if (!b.ready) continue;
-      // Entrance: scale in, staggered, after the signature has started.
       const target = t > 1.1 + b.appearAt ? 1 : 0;
       b.scale += (target - b.scale) * (1 - Math.exp(-dt * 6));
 
@@ -534,8 +476,6 @@ export class HeroProps {
         b.vx += ((b.x - px) / Math.max(dt, 1 / 120) - b.vx) * f;
         b.vy += ((b.y - py) / Math.max(dt, 1 / 120) - b.vy) * f;
       } else {
-        // Wander: steer gently toward a slowly turning heading. Thrown bodies
-        // coast on plain air drag (~v/1.1 px); slow ones ease onto the drift.
         b.wander += Math.sin(t * b.wanderRate + b.i) * 0.6 * dt;
         const s = Math.hypot(b.vx, b.vy);
         const tx = Math.cos(b.wander) * DRIFT;
@@ -551,14 +491,12 @@ export class HeroProps {
         if (b.y < r) { this.spark(b.x, 0, 0, -1, Math.abs(b.vy)); b.y = r; b.vy = Math.abs(b.vy) * RESTITUTION; b.wobV += Math.min(8, Math.abs(b.vy) / 120); }
         if (b.y > H - r) { this.spark(b.x, H, 0, 1, Math.abs(b.vy)); b.y = H - r; b.vy = -Math.abs(b.vy) * RESTITUTION; b.wobV += Math.min(8, Math.abs(b.vy) / 120); }
       }
-      // A hard throw stirs the fluid along its path: a faint glyph wake.
       const sp = Math.hypot(b.vx, b.vy);
       if (!b.held && sp > 300) {
         const f = this.opts.fluid;
         f.splat(b.x / W, 1 - b.y / H, (b.vx / W) * f.res * 0.12 * (W / H), (-b.vy / H) * f.res * 0.12, this.opts.coarse ? 0.0012 : 0.0006, Math.min(0.45, sp / 3500));
       }
 
-      // Springs: pop (hover/held scale) + wobble (squash on hits / hover).
       const popTarget = b.held ? HOVER_POP * 1.05 : b.hovered ? HOVER_POP : 1;
       b.popV += (popTarget - b.pop) * 220 * dt;
       b.popV *= Math.exp(-dt * 14);
@@ -567,14 +505,12 @@ export class HeroProps {
       b.wobV *= Math.exp(-dt * 7);
       b.wob += b.wobV * dt;
 
-      // Spin: idle tumble, plus whatever the throw put into it, decaying.
       b.extraSpin *= Math.exp(-dt * 1.2);
       this.tmpQ.setFromAxisAngle(b.axis, (b.spin + b.extraSpin) * dt);
       b.inner.quaternion.premultiply(this.tmpQ);
       this.keepBackAway(b);
     }
 
-    // Body-body collisions (equal mass), the held one pushing but not pushed.
     const bs = this.bodies;
     for (let i = 0; i < bs.length; i++) {
       for (let j = i + 1; j < bs.length; j++) {
@@ -618,14 +554,11 @@ export class HeroProps {
     this.drawSparks(dt);
   }
 
-  /** Turn a slab-backed prop just enough that its underside stays at most
-   *  MAX_BACK_FACING toward the camera (the camera looks down -Z). */
   private keepBackAway(b: Body): void {
     const back = SLAB_BACKS[b.file];
     if (!back) return;
     const n = this.tmpN.copy(back).applyQuaternion(b.inner.quaternion);
     if (n.z <= MAX_BACK_FACING) return;
-    // Same heading in x/y, z pulled down to the limit.
     const xy = Math.hypot(n.x, n.y);
     const r = Math.sqrt(1 - MAX_BACK_FACING * MAX_BACK_FACING);
     const t = xy > 1e-4

@@ -1,31 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-/**
- * HONOURS PODIUM: the trophy wall as a 3D podium + tower (owner pick "07"
- * from the 15-option trophy lab, iterated: bigger podium, no black, bigger
- * readable slabs). Plain three.js on one canvas the section owns.
- *
- *   - The three FEATURED wins stand on a clay podium (headliner in the
- *     middle, tallest and orange), each topped with a voxel cup.
- *   - Every other entry is a labelled slab, dropped one by one into a
- *     leaning tower beside it, all one white clay (owner 2026-10-05: the
- *     peach leadership and grey scholarship tints read as odd ones out).
- *   - Hover (mouse), click, or ←/→ while the canvas has focus picks an entry:
- *     a podium block lifts and its cup spins faster, a slab pulls out toward
- *     you. The section shows the picked entry's card (onFocus).
- *
- * The build is SCROLL-BUILT (seam play -> honours, owner brief 2026-10-06:
- * "one workstation, one signal, never stopping"): setProgress(p) maps the
- * section's arrival onto the same entrance timeline (t = p * READY_MS), so the
- * podium extrudes, the cups pop and the slabs drop as you scroll, and scrolling
- * up un-builds it. The curves are the approved time-based ones, unchanged; only
- * the clock changed. setProgress(null) restores the old time-based entrance
- * (start()). The loop only runs while the canvas is on screen and the tab is
- * visible. Reduced motion: everything rests in place, no spin or parallax.
- * No black anywhere in the scene (owner): ink type is slate, shadows grey.
- */
-
 export interface PodiumEntry {
   category: string;
   title: string;
@@ -36,19 +11,11 @@ export interface PodiumEntry {
 
 export interface PodiumSceneOptions {
   reduced: boolean;
-  /** Called with the entry index to show (hovered, else selected), once the
-   *  entrance has finished, and again whenever it changes; null when a scroll
-   *  build un-readies (the card hides while the wall is being taken apart). */
   onFocus: (index: number | null) => void;
 }
 
 export interface PodiumScene {
-  /** Play the time-based entrance (idempotent). */
   start(): void;
-  /**
-   * Scroll-built mode: p in [0, 1] is the build's progress (t = p * READY_MS).
-   * Wakes the loop on every call. null returns to the time-based entrance.
-   */
   setProgress(p: number | null): void;
   dispose(): void;
 }
@@ -57,22 +24,10 @@ const ORANGE = 0xff4f00;
 const SLATE = "#4a4f58";
 const DEEP = "#c23d00";
 const MUTED = "#8a8f98";
-/** Entrance length before the card shows (ms). In scroll-built mode p = 1
- *  maps here: every curve below has finished by then (the last slab lands at
- *  560 + 8 * 105 + 420 ms and its settle dip ends 220 ms later, 2040 ms). */
 const READY_MS = 2050;
-/** Scroll-built card latch with hysteresis: the card (and the arrow keys)
- *  turn on once the wall is complete and only turn off again well into the
- *  un-build, so a reader resting near the top edge never flickers it. */
 const READY_ON_P = 0.98;
 const READY_OFF_P = 0.9;
-/** Shadow-map refresh cadence for a settled wall: the only thing still moving
- *  is the slow cup spin (0.35 rad/s), whose small shadow can't show a 0.03 rad
- *  step, so the 2048px shadow pass runs about every 5th frame instead of each. */
 const SHADOW_SPIN_STEP = 0.03;
-/** The scene sits in this part of the canvas (fractions); the card owns the
- *  left. Same box as the approved lab draft "07" (the canvas fills the whole
- *  100svh section, header top-left, stats bottom-left). */
 const FREE_BOX = { x0: 0.262, x1: 0.99, y0: 0.15, y1: 0.93 };
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
@@ -143,14 +98,12 @@ export function createPodiumScene(
   const track = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-  // ---------- label textures ----------
   function canvasTex(c: HTMLCanvasElement) {
     const tex = track(new THREE.CanvasTexture(c));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
     return tex;
   }
-  /** Podium face: category, giant metric, title, context. */
   function podiumTex(t: PodiumEntry, w: number, h: number, onOrange: boolean) {
     const PX = 220;
     const c = document.createElement("canvas");
@@ -185,7 +138,6 @@ export function createPodiumScene(
     }
     return canvasTex(c);
   }
-  /** Tower slab face: metric left, category + title right. */
   function blockTex(t: PodiumEntry, w: number, h: number) {
     const PX = 300;
     const c = document.createElement("canvas");
@@ -219,7 +171,6 @@ export function createPodiumScene(
     return canvasTex(c);
   }
 
-  // ---------- build ----------
   const clay = (hex: number, r = 0.55) =>
     track(new THREE.MeshStandardMaterial({ color: hex, roughness: r, metalness: 0 }));
   const M_WHITE = clay(0xf6f7f9);
@@ -239,7 +190,6 @@ export function createPodiumScene(
   const items: Item[] = [];
   const pickables: THREE.Object3D[] = [];
 
-  /** Voxel trophy cup (instanced cubes), ~0.95 voxel-units tall. */
   function voxelCup(mat: THREE.Material, v: number) {
     const cells: Array<[number, number, number]> = [];
     for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) cells.push([x, 0, z]);
@@ -264,7 +214,6 @@ export function createPodiumScene(
 
   const featured = entries.map((e, i) => ({ e, i })).filter(({ e }) => e.featured).slice(0, 3);
   const rest = entries.map((e, i) => ({ e, i })).filter(({ i }) => !featured.some((f) => f.i === i));
-  // Podium order left -> right: second, HEADLINER (middle, tallest), third.
   const PW = 3.6;
   const PD = 2.8;
   const podiumSpots = [
@@ -329,7 +278,6 @@ export function createPodiumScene(
     items.push({ i, group: g, kind: "block", base: g.position.clone(), yaw, start: 560 + k * 105, pull: 0 });
   });
 
-  // ---------- layout: fit the content box into FREE_BOX of the canvas ----------
   const towerH = Math.max(1, rest.length) * (BH + 0.035) + 0.05;
   const CONTENT = new THREE.Box3(
     new THREE.Vector3(-5.6, 0, -1.5),
@@ -339,17 +287,12 @@ export function createPodiumScene(
   const baseCam = new THREE.Vector3();
   let W = 1;
   let H = 1;
-  /** Bleed (px): how far the canvas reaches ABOVE the stage (CSS
-   *  --bp-podium-bleed, scroll-built desktop only; 0 elsewhere). Read back from
-   *  layout so the CSS token is the only place the length lives. */
   let E = 0;
   function layout() {
     W = Math.max(1, host.clientWidth);
     H = Math.max(1, host.clientHeight);
     E = Math.max(0, canvas.clientHeight - H);
     renderer.setSize(W, H + E, false);
-    // The scene is framed in the stage box (W x H) exactly as before; the bleed
-    // only extends the same projection upward (view offset below).
     camera.aspect = W / H;
     const b = FREE_BOX;
     const fw = b.x1 - b.x0;
@@ -387,7 +330,6 @@ export function createPodiumScene(
     if (!running) renderer.render(scene, camera);
   }
 
-  // ---------- interaction ----------
   const ray = new THREE.Raycaster();
   const ptr = new THREE.Vector2();
   const parallax = new THREE.Vector2();
@@ -413,7 +355,6 @@ export function createPodiumScene(
     return hit ? (hit.object.userData.i as number) : -1;
   }
   function setCursor(on: boolean) {
-    // The voxel cursor reads body.style.cursor === "pointer" as a hover target.
     if (on) {
       document.body.style.cursor = "pointer";
       ownsCursor = true;
@@ -423,7 +364,6 @@ export function createPodiumScene(
     }
   }
   const onMove = (e: PointerEvent) => {
-    // Parallax is relative to the stage, not the (taller) bled canvas.
     const r = host.getBoundingClientRect();
     parallax.set(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
     if (e.pointerType !== "mouse") return;
@@ -448,10 +388,8 @@ export function createPodiumScene(
       emitFocus();
     }
   };
-  // Arrow keys only while the canvas has focus (never page-wide).
   const order = [...podiumOrder.filter(Boolean).map((f) => f!.i), ...rest.map((r) => r.i)].sort((a, b) => a - b);
   const onKey = (e: KeyboardEvent) => {
-    // Arrow keys step the card only once the wall is complete (card shown).
     if (!ready) return;
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -465,7 +403,6 @@ export function createPodiumScene(
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("keydown", onKey);
 
-  // ---------- motion ----------
   const backOut = (t: number) => {
     const c = 1.6;
     return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
@@ -478,9 +415,7 @@ export function createPodiumScene(
   let visible = false;
   let started = false;
   let disposed = false;
-  /** Scroll-built progress (null = time-based entrance). */
   let prog: number | null = null;
-  /** Cup spin at the last shadow-map pass, while the shadow map is on demand. */
   let shadowSpin = -1;
   const offset = new THREE.Vector3();
 
@@ -511,15 +446,10 @@ export function createPodiumScene(
         it.group.visible = started && t >= it.start;
       }
     }
-    // Time-based mode only: scroll-built mode latches in setProgress (with
-    // hysteresis), so it never depends on the loop being awake.
     if (prog == null && started && !ready && t > READY_MS) {
       ready = true;
       emitFocus();
     }
-    // Shadows: once the wall is built and nothing is lifting or pulling out,
-    // the shadow map is drawn on demand (see SHADOW_SPIN_STEP) instead of on
-    // every frame. Reduced motion parks the loop when settled anyway.
     const settledWall =
       prog === 1 && !items.some((it) => Math.abs((ready && it.i === f ? 1 : 0) - it.pull) > 1e-3);
     if (settledWall) {
@@ -538,18 +468,12 @@ export function createPodiumScene(
       camera.lookAt(target);
     }
     renderer.render(scene, camera);
-    // Reduced motion: once settled, draw on demand only.
-    // Before start() there is nothing to animate (one empty frame was drawn).
-    // Scroll-built at p = 0 there is nothing on the stand: that one frame is
-    // the last until the next setProgress.
     const keepGoing =
       started &&
       prog !== 0 &&
       visible &&
       !document.hidden &&
       (!reduced || items.some((it) => Math.abs((ready && it.i === f ? 1 : 0) - it.pull) > 1e-3));
-    // (A one-off draw from setProgress that finds the loop should run takes
-    // it over, so wake() never starts a second chain.)
     if (keepGoing) {
       running = true;
       raf = requestAnimationFrame(frame);
@@ -568,10 +492,9 @@ export function createPodiumScene(
   io.observe(host);
   const ro = new ResizeObserver(() => layout());
   ro.observe(host);
-  ro.observe(canvas); // the bleed (a CSS token) can change without the stage
+  ro.observe(canvas);
   const onVis = () => wake();
   document.addEventListener("visibilitychange", onVis);
-  // Reduced motion wakes on input too (the loop parks when settled).
   const wakeOnInput = () => wake();
   canvas.addEventListener("pointermove", wakeOnInput);
   canvas.addEventListener("keydown", wakeOnInput);
@@ -592,8 +515,6 @@ export function createPodiumScene(
     setProgress(p) {
       if (disposed) return;
       if (p == null) {
-        // Back to the time-based entrance (start() plays it). A wall that was
-        // already scroll-built stays built, as if its entrance had played.
         prog = null;
         canvas.classList.remove("is-building");
         if (started && born < 0) born = performance.now() - READY_MS;
@@ -602,9 +523,6 @@ export function createPodiumScene(
       }
       prog = Math.max(0, Math.min(1, p));
       started = true;
-      // Card latch with hysteresis, here and not in frame(): a cut jump that
-      // lands on the finished wall must show the card even before the
-      // visibility observer has woken the loop.
       if (!ready && prog >= READY_ON_P) {
         ready = true;
         emitFocus();
@@ -615,15 +533,8 @@ export function createPodiumScene(
         lastFocus = -2;
         onFocus(null);
       }
-      // While the wall is being built the canvas's bleed band hangs over the
-      // bottom of Play: let pointers through to it (nothing here is pickable
-      // before the card is on anyway). Keyed on the card latch, not on
-      // READY_ON_P: in the 0.90-0.98 hysteresis band coming back up the card
-      // is still showing, so the podium must stay pickable with it.
       canvas.classList.toggle("is-building", !ready);
       wake();
-      // The loop is IO-gated: off screen (or parked at p = 0) still draw the
-      // new pose once, so the canvas is never stale when it scrolls in.
       if (!running && !raf) raf = requestAnimationFrame(frame);
     },
     dispose() {
@@ -643,8 +554,6 @@ export function createPodiumScene(
       for (const d of disposables) d.dispose();
       for (const it of items) it.group.traverse((o) => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose());
       renderer.dispose();
-      // Release the GL context now, as src/phone/stage.ts does: dispose() alone leaves it for GC, so on touch
-      // devices (approach-gated mount/unmount) every scroll back past the podium stacked another live context.
       renderer.forceContextLoss();
       canvas.remove();
     },

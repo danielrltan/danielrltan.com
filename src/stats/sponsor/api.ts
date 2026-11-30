@@ -1,8 +1,3 @@
-// The sponsor admin's calls (poddle docs/ADMIN.md "Sponsors", NOTES 351, 358, 388, 507, 509-513, 1056): the panel bookings
-// (/api/sponsors/admin), King of the Court (/api/billboard/admin) and the auctions (/api/auctions/admin), each GET for the list and
-// POST { op, ... } for an action, with the same Poddle key as the rest of the panel. Poddle answers this panel's origin cross-origin
-// for these routes only (server/api.js). Logos come from the keyed /logo?id= routes, so they are fetched with the key and drawn
-// from a blob; never an <img src> on Poddle.
 import { KeyError } from "../data";
 import { PODDLE, PODDLE_LOCAL } from "../poddle";
 import { boardOf } from "./face";
@@ -34,21 +29,16 @@ export type BbData = {
 };
 export type AuBid = { id: number; amount: number; company: string; logo_ok: boolean; w: number; h: number; v: number; fit: SpRow["fit"]; email: string | null; card: string | null; board?: string | null };
 export type AuCheck = { id: number; auction: number; amount: number; company: string; logo_w: number; logo_h: number; logo_v: number; fit: SpRow["fit"]; panel: number; ends_at: number; board?: string | null };
-/** An open auction and its bidders (poddle NOTES 1121): one row per bidder, their top bid; `live` is absent on an older Poddle server. */
 export type AuLive = { id: number; panel: number; endsAt: number | null; buyNow: number; bids: { id: number; amount: number; at: number; company: string; logo_ok: boolean; email: string | null; card: string | null }[] };
 export type AuData = { now: number; toCheck: AuCheck[]; reviews: { id: number; panel: number; startsAt: number; bid: AuBid | null }[]; live?: AuLive[] };
 
-/** The buyer's board colour ('#rrggbb') from a row: its `board`, or an older server's colour in `mode`; null: the panel's own fill. */
 export const boardOfRow = (r: { board?: string | null; mode?: string }) => boardOf(r.board) ?? boardOf(r.mode);
 
-/** A PaymentIntent's page in the Stripe dashboard: test mode when the Poddle base is a local test server, else live. null for anything
- *  but a pi_ id (a cs_ Checkout session has no payment yet). */
 export const stripeUrl = (id: string | null | undefined) =>
   id && /^pi_[A-Za-z0-9]+$/.test(id) ? `https://dashboard.stripe.com/${PODDLE_LOCAL ? "test/" : ""}payments/${id}` : null;
 
 const url = (k: Kind, logo = false) => `${PODDLE}/api/${k}/admin${logo ? "/logo" : ""}`;
 
-/** GET a list. A 404 means that part is off on Poddle (SPONSORS=0, or the auctions off): OffError. */
 export async function spGet<T>(key: string, k: Kind): Promise<T> {
   const res = await fetch(url(k), { headers: { Authorization: `Bearer ${key}` }, credentials: "omit", cache: "no-store" });
   if (res.status === 401) throw new KeyError("key rejected");
@@ -57,7 +47,6 @@ export async function spGet<T>(key: string, k: Kind): Promise<T> {
   return res.json();
 }
 
-/** POST an action. Throws Error(<server's error code>) on refusal. */
 export async function spPost(key: string, k: Kind, body: Record<string, unknown>) {
   const res = await fetch(url(k), {
     method: "POST",
@@ -71,13 +60,11 @@ export async function spPost(key: string, k: Kind, body: Record<string, unknown>
   try {
     out = await res.json();
   } catch {
-    /* no body */
   }
   if (!res.ok) throw new Error(out.error ? String(out.error) : `${res.status}`);
   return out;
 }
 
-// one decoded logo per (route, id, version): fetched once with the key, kept as an ImageBitmap
 const logos = new Map<string, Promise<ImageBitmap | null>>();
 export function logoOf(key: string, k: Kind, id: number, v: number | string = ""): Promise<ImageBitmap | null> {
   const tag = `${k}:${id}:${v}`;
@@ -104,7 +91,6 @@ export function logoOf(key: string, k: Kind, id: number, v: number | string = ""
   return p;
 }
 
-// ---- formatting, as the old page (web/sponsor-admin.js) ----
 export const usd = (c: number) => "$" + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 export const day = (t: number | null | undefined) => (t == null ? "" : new Date(t).toISOString().slice(0, 10));
 export const whenUtc = (t: number | null | undefined) => (t == null ? "" : new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC");

@@ -2,49 +2,28 @@ import { useEffect, useRef } from "react";
 import { drawVoxels, sparkBar, VOXEL, type Pose } from "../voxelArt";
 import { reducedMotion } from "../motion";
 
-/**
- * Knob-press sparks: three orange voxel wedges pop off the right of the cat
- * knob, one after another, hold, then retract. Owner's pick from the
- * 2026-10-06 lab (.scratch/bang-lab): draft 4's tapered "comic" wedges at 3x
- * thickness, orange face + rust walls, the set rotated 90° clockwise, with
- * draft 8's one-by-one pop. Same voxel material as the cursor's hover sparks
- * (white keyline round the extruded volume).
- *
- * A 2D canvas laid over the keypad <Canvas> (same box). KeypadModel writes
- * the knob's projected top-face centre + radius into `knobAnchor` every frame
- * (canvas px), so the sparks ride the tilt, float and press wobble. Fired by
- * the existing `keypad-knob-press` window event; parks its rAF when idle.
- */
-
-/** Written by KeypadModel each frame: knob top-face centre + radius, canvas px. */
 export const knobAnchor = { x: 0, y: 0, r: 0 };
-// Measurement mirror for the e2e probes (like window.__keypadMotion).
 (window as unknown as { __knobAnchor?: typeof knobAnchor }).__knobAnchor = knobAnchor;
 
-// Sizes are px at the lab's reference knob radius (58 px on a 1440x900
-// viewport) and scale with the live projected radius.
 const REF_R = 58;
-const VOXEL_SCALE = 1.6; // 3 px voxels at the reference size
-// Placement + shape as the owner set them in the Knob Spark Tuner
-// (2026-10-06). All in SCREEN px / degrees: sparkBar undoes the voxel tilt,
-// so every wedge lands exactly R0 out at its own angle.
-const R0 = 77; // inner end of each wedge, from the knob centre
-const FAN_TURN = 19; // middle wedge, degrees counter-clockwise from screen-right
-const SPREAD = 43; // degrees between neighbouring wedges
+const VOXEL_SCALE = 1.6;
+const R0 = 77;
+const FAN_TURN = 19;
+const SPREAD = 43;
 const LEN_MID = 62;
 const LEN_SIDE = 46;
 const WEDGES = [
-  { a: FAN_TURN + SPREAD, len: LEN_SIDE }, // stagger order: top, middle, bottom
+  { a: FAN_TURN + SPREAD, len: LEN_SIDE },
   { a: FAN_TURN, len: LEN_MID },
   { a: FAN_TURN - SPREAD, len: LEN_SIDE },
 ].map((w) => ({ ...w, a: (-w.a * Math.PI) / 180 }));
-const W0 = 24; // px at the knob end
-const W1 = 42; // px at the tip
+const W0 = 24;
+const W1 = 42;
 const STAGGER_S = 0.07;
 const HOLD_S = 0.5;
-const STIFF = 420; // out: springy pop (zeta 0.28)
+const STIFF = 420;
 const ZETA_OUT = 0.28;
-const RETRACT = { k: 380, zeta: 1 }; // in: critically damped (no flash-back)
+const RETRACT = { k: 380, zeta: 1 };
 const POSE = { rx: 0.3, ry: -0.4, depth: 1.5 };
 const LIFT = 5;
 const FACE = "#ff4f00";
@@ -134,7 +113,7 @@ export function KnobSparks() {
       fit();
       bars.forEach((b, i) => {
         b.t = -i * STAGGER_S;
-        if (b.s.x > 0.6) b.s.v += 6; // re-press while out: a little kick
+        if (b.s.x > 0.6) b.s.v += 6;
       });
       if (!frame) {
         last = performance.now();

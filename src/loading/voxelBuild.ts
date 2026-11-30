@@ -1,26 +1,11 @@
 import { fmtSec, type LoadStats } from "./loadStats";
 
-/**
- * The boot loader's look: a VOXEL BUILD (owner's pick, 2026-10-05, over the
- * gimbal iris). A 3×3×3 cube assembles from 27 CSS-3D blocks (6 faces each)
- * on a slowly turning turntable; each block drops in as its 1/27th of the
- * count lands, bottom layer first, spiralling in from the back corner so the
- * stack reads as built, not random. Under it: the count, blocks placed and
- * the real time since navigation start. Same voxel language as the site
- * cursor (voxelArt.ts). The exit is the scrim's crossfade (boot-loader.css).
- *
- * Plain DOM + CSS 3D (162 faces): no three.js on the first-paint path.
- * BootLoader owns the clock and calls frame() every rAF; nothing here touches
- * React. Reduced motion: no turntable spin and blocks appear without the drop.
- */
 export interface VoxelBuild {
-  /** p: shown progress 0..1, n: the integer shown (100 only once done). */
   frame(now: number, p: number, n: number, s: LoadStats): void;
   destroy(): void;
 }
 
 const N = 3;
-// Bottom layer first; within a layer, spiral in from the back corner.
 const RING: [number, number][] = [
   [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [0, 0],
 ];
@@ -32,7 +17,6 @@ function div(cls: string, parent: HTMLElement) {
   parent.appendChild(e);
   return e;
 }
-/** Writes a text node only when its value changes. */
 function textSlot(el: HTMLElement) {
   let last = "";
   return (s: string) => {
@@ -65,7 +49,6 @@ export function createVoxelBuild(host: HTMLElement, reduced: boolean): VoxelBuil
   return {
     frame(now, p, n, s) {
       if (t0 < 0) t0 = now;
-      // The last block waits for the real 100.
       const want = n >= 100 ? cubes.length : Math.min(cubes.length - 1, Math.floor(p * cubes.length));
       while (on < want) cubes[on++].classList.add("is-on");
       const yaw = reduced ? 38 : 38 + ((now - t0) / 1000) * 34;

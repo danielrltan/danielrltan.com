@@ -1,19 +1,11 @@
-/**
- * Work stints, shared by the desktop timeline (Work.tsx) and the phone site
- * (src/phone).
- */
-
 export interface Stint {
   when: string;
   year: string;
   where: string;
-  /** Short all-caps sector label shown above the company name. */
   brand: string;
   role?: string;
   location?: string;
-  /** `**key phrase**` renders bold (see BulletText). */
   bullets: string[];
-  /** Editorial pull-quote / impact metric extracted from the stint. */
   pull: { metric: string; caption: string };
   current?: boolean;
 }

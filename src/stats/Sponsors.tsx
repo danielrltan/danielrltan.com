@@ -25,11 +25,6 @@ import {
   type SpRow,
 } from "./sponsor/api";
 
-// Poddle's sponsor admin, moved here from playpoddle.com/sponsor-admin.html (poddle NOTES 1056; what each control means: NOTES 351,
-// 358, 388, 507, 509-513, 528). The same key as the rest of the panel. Everything a buyer typed is shown as text (never a link but
-// a mailto:), logos are fetched with the key and drawn on their own board's shape. It refreshes every 30 s while the tab is in view,
-// and the count waiting shows in the tab's title.
-
 const TABS = ["Bookings", "Auctions", "Requests", "Panels", "Sales"] as const;
 type Tab = (typeof TABS)[number];
 const FILTERS = [
@@ -85,7 +80,6 @@ function lsSet(k: string, v: string) {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* not remembered */
   }
 }
 
@@ -100,8 +94,6 @@ const panelIn = (r: SpRow, k: Filter, now: number) =>
         : !["checkout", "pending"].includes(r.status) && !(r.status === "live" && (r.showing || (r.start ?? 0) > now)));
 const courtIn = (r: BbRow, k: Filter) =>
   k === "all" || (k === "wait" ? ["checkout", "review"].includes(r.status) : k === "live" ? r.status === "live" : k === "soon" ? false : !["checkout", "review", "live"].includes(r.status));
-
-// ---- small parts --------------------------------------------------------------------
 
 function Seg<T extends string>({ value, options, onChange, count }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; count?: (v: T) => number }) {
   return (
@@ -122,7 +114,6 @@ function Seg<T extends string>({ value, options, onChange, count }: { value: T; 
 type Run = (id: string, fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type St = Record<string, { busy?: boolean; msg?: string; err?: boolean }>;
 
-/** A button that asks first (inline: the question, Yes, Cancel) when `ask` is given; its result beside it. */
 function Act({ id, st, run, label, ask, go, danger, fn, ok }: { id: string; st: St; run: Run; label: string; ask?: string; go?: boolean; danger?: boolean; fn: () => Promise<unknown>; ok?: string }) {
   const [asking, setAsking] = useState(false);
   const s = st[id];
@@ -186,7 +177,6 @@ function Meta({ rows }: { rows: [string, ReactNode][] }) {
 const mail = (e: string | null | undefined, subject?: string) =>
   e ? <a href={`mailto:${encodeURIComponent(e).replace(/%40/g, "@")}${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`}>{e}</a> : null;
 
-/** The buyer's board colour: a swatch and its hex; null: the panel's own. */
 const Board = ({ c }: { c: string | null }) =>
   c ? (
     <>
@@ -197,7 +187,6 @@ const Board = ({ c }: { c: string | null }) =>
     <>The panel's own colour</>
   );
 
-/** A Stripe id: a PaymentIntent opens in the Stripe dashboard (test mode on a local Poddle); a Checkout session has no payment yet. */
 const Pay = ({ id }: { id: string | null }) => {
   if (!id) return null;
   const href = stripeUrl(id);
@@ -213,7 +202,6 @@ const Pay = ({ id }: { id: string | null }) => {
   );
 };
 
-/** A logo from a keyed route, drawn on its board (a panel's face, or King of the Court's mat seen from above). */
 function Logo({ keyVal, kind, id, v, panel, board, fit, court }: { keyVal: string; kind: Kind; id: number; v?: number; panel?: number; board: string | null; fit: SpRow["fit"]; court?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [none, setNone] = useState(false);
@@ -295,8 +283,6 @@ const flags = (r: { account: boolean; byBuyer?: boolean; refunded: number | null
   !!r.byBuyer && !r.refunded && { t: "Cancelled by the buyer" },
   !!r.refunded && { t: "Refunded " + day(r.refunded), tone: "amber" },
 ];
-
-// ---- the bookings --------------------------------------------------------------------
 
 function PanelCard({ r, sp, keyVal, st, run, fresh }: { r: SpRow; sp: SpData; keyVal: string; st: St; run: Run; fresh: boolean }) {
   const ord = sp.rows.filter((x) => x.ord === r.ord);
@@ -450,7 +436,7 @@ function CourtCard({ r, keyVal, st, run, fresh }: { r: BbRow; keyVal: string; st
 const csvCell = (v: unknown) => {
   const t = v == null ? "" : String(v);
   const f = /^[=+\-@\t]/.test(t);
-  return /[",\n\r]/.test(t) || f ? '"' + (f ? "'" : "") + t.replace(/"/g, '""') + '"' : t; // a leading ' so a spreadsheet never runs a typed formula
+  return /[",\n\r]/.test(t) || f ? '"' + (f ? "'" : "") + t.replace(/"/g, '""') + '"' : t;
 };
 function downloadCsv(sp: SpData | null, bb: BbData | null) {
   const head = ["kind", "id", "order", "status", "company", "contact", "email", "spot", "start", "end", "months", "price", "total", "refunded", "applied", "category", "stripe"];
@@ -506,8 +492,6 @@ function BookingsTab({ sp, bb, keyVal, st, run, fresh }: { sp: SpData; bb: BbDat
     </>
   );
 }
-
-// ---- the auctions (NOTES 509, 512): winners to approve, logos to check once ----
 
 function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVal: string; st: St; run: Run }) {
   if (au === "off") return <div className="list-empty adm-pad">The auctions are off on Poddle</div>;
@@ -605,8 +589,6 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
   );
 }
 
-// ---- change requests (NOTES 507): reply by email; Done files it ----
-
 function RequestsTab({ asks, keyVal, st, run, fresh }: { asks: SpAsk[]; keyVal: string; st: St; run: Run; fresh: Set<string> }) {
   if (!asks.length) return <div className="list-empty adm-pad">No change requests</div>;
   return (
@@ -637,8 +619,6 @@ function RequestsTab({ asks, keyVal, st, run, fresh }: { asks: SpAsk[]; keyVal: 
     </div>
   );
 }
-
-// ---- the panels (NOTES 351, 388, 511, 513): prices, bookings, on or off sale ----
 
 function PanelsTab({ sp, keyVal, st, run }: { sp: SpData; keyVal: string; st: St; run: Run }) {
   const A = sp.audience;
@@ -711,8 +691,6 @@ function PanelsTab({ sp, keyVal, st, run }: { sp: SpData; keyVal: string; st: St
   );
 }
 
-// ---- the sales switches and King of the Court's state (NOTES 358, 511, 513) ----
-
 function SalesTab({ sp, bb, keyVal, st, run }: { sp: SpData; bb: BbData | "off" | null; keyVal: string; st: St; run: Run }) {
   const P = sp.paused;
   const sw = (what: "panels" | "court", label: string) => {
@@ -781,8 +759,6 @@ function SalesTab({ sp, bb, keyVal, st, run }: { sp: SpData; bb: BbData | "off" 
   );
 }
 
-// ---- the overview (NOTES 511): what is waiting, what is up, and the money ----
-
 function overview(sp: SpData, bb: BbData | null, waiting: number) {
   const rows = sp.rows, C = bb?.rows ?? [];
   const d = new Date(sp.now), m0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
@@ -805,8 +781,6 @@ function overview(sp: SpData, bb: BbData | null, waiting: number) {
   ];
 }
 
-// ---- Card ---------------------------------------------------------------------------
-
 type Got = { sp: SpData | null; bb: BbData | "off" | null; au: AuData | "off" | null; off: boolean; err: string };
 
 export function Sponsors({ keyName, onKeys, tick }: { keyName: string; onKeys: () => void; tick?: number }) {
@@ -816,7 +790,6 @@ export function Sponsors({ keyName, onKeys, tick }: { keyName: string; onKeys: (
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef<Set<string> | null>(null);
   const [st, setSt] = useState<St>({});
-  // the last action's result, above the lists: a row that an action files (Shown, Approved, Refused) leaves its list at the reload, its own note with it
   const [done, setDone] = useState<{ msg: string; err: boolean } | null>(null);
   const doneT = useRef<number | undefined>(undefined);
   const say = useCallback((msg: string, err: boolean) => {
@@ -836,7 +809,6 @@ export function Sponsors({ keyName, onKeys, tick }: { keyName: string; onKeys: (
     const sp = a.value;
     const bb = b.status === "fulfilled" ? b.value : b.reason instanceof OffError ? "off" : null;
     const au = c.status === "fulfilled" ? c.value : c.reason instanceof OffError ? "off" : null;
-    // what is waiting that was not here at the last look: marked, as the old page did
     const waitingIds = [
       ...sp.rows.filter((r) => r.status === "pending").map((r) => "sp" + r.id),
       ...(bb && bb !== "off" ? bb.rows.filter((r) => r.status === "review").map((r) => "bb" + r.id) : []),

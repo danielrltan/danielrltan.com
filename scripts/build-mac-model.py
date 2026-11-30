@@ -1,15 +1,3 @@
-# scripts/build-mac-model.py
-#
-# Generates public/mac.glb: a classic Macintosh (128K-style) housing built
-# procedurally in Blender from src/macintosh/macSpec.json, so the CRT picture
-# rect the scene paints onto is known by construction (MacintoshScene.tsx reads
-# the same spec). Run headless:
-#
-#   npm run model:mac
-#   # = /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/build-mac-model.py
-#
-# Output is in macGroup-local units (see spec.scale), Y-up after glTF export:
-# front face +Z, screen glass = separate mesh named "screen".
 
 import json, math, os, sys
 import bpy, bmesh
@@ -23,7 +11,6 @@ S = SPEC["scale"]
 def u(inches):
     return inches * S
 
-# ---------------------------------------------------------------- scene reset
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
@@ -43,8 +30,8 @@ def material(name, srgb_hex, rough, metal=0.0, spec=0.5):
         bsdf.inputs["Specular IOR Level"].default_value = spec
     return m
 
-MAT_BODY = material("MacBody", "#d6cdb6", 0.58)    # classic platinum-beige case
-MAT_BEZEL = material("MacBezel", "#e2dac6", 0.55)  # slightly lighter front panel
+MAT_BODY = material("MacBody", "#d6cdb6", 0.58)
+MAT_BEZEL = material("MacBezel", "#e2dac6", 0.55)
 MAT_SCREEN = material("MacScreen", "#15181c", 0.22, spec=0.8)
 MAT_DARK = material("MacSlot", "#2a2724", 0.75)
 
@@ -101,72 +88,52 @@ def boolean(target, cutter, op="DIFFERENCE"):
     bpy.ops.object.modifier_apply(modifier=mod.name)
     bpy.data.objects.remove(cutter, do_unlink=True)
 
-# ------------------------------------------------------------------ geometry
 B = SPEC["body"]
 W, H, D = u(B["w"]), u(B["h"]), u(B["d"])
-bottom_z = u(SPEC["screenCenterLocal"][1] / S - SPEC["screenCenterFromBottom"])  # local units
-# (screenCenterLocal is already in local units; convert the inch offset)
+bottom_z = u(SPEC["screenCenterLocal"][1] / S - SPEC["screenCenterFromBottom"])
 bottom_z = SPEC["screenCenterLocal"][1] - u(SPEC["screenCenterFromBottom"])
 body_center = (0.0, 0.0, bottom_z + H / 2)
-front_y = -D / 2   # front face plane (Blender -Y)
+front_y = -D / 2
 
 body = add_box("MacBody", (W, D, H), body_center, MAT_BODY)
 
-# Top-back chamfer: the classic sloped rear top. Cut with a rotated slab whose
-# lower edge runs from (fromFront behind the front face, at the top) down to
-# the back face `drop` inches below the top.
 TC = SPEC["topChamfer"]
 top_z = bottom_z + H
 p0 = Vector((0, front_y + u(TC["fromFront"]), top_z))
 p1 = Vector((0, D / 2, top_z - u(TC["drop"])))
-ang = math.atan2(p1.z - p0.z, p1.y - p0.y)  # negative: slopes down toward the back
+ang = math.atan2(p1.z - p0.z, p1.y - p0.y)
 slab_len = (p1 - p0).length * 2
 cutter = add_box("cut_top", (W * 2, slab_len, u(3.0)), ((p0 + p1) / 2 + Vector((0, 0, u(1.5) * math.cos(ang))) ))
 cutter.rotation_euler = (ang, 0, 0)
-# nudge so the slab's bottom face passes through p0-p1
 cutter.location = (p0 + p1) / 2 + Vector((0, -u(1.5) * math.sin(ang), u(1.5) * math.cos(ang)))
 bpy.ops.object.transform_apply(rotation=True)
 boolean(body, cutter)
 
-# Base recess: the underside steps up toward the back so the case sits on a
-# front "foot" (the real Mac's recessed base).
-# The cutter overshoots past the back and bottom faces: a cutter face lying
-# exactly on a body face leaves inverted coplanar slivers that z-fight.
 BR = SPEC["baseRecess"]
 OV = u(1.0)
 boolean(body, add_box("cut_base", (W * 2, u(BR["depth"]) + OV, u(BR["height"]) + OV),
                       (0, D / 2 - u(BR["depth"]) / 2 + OV / 2, bottom_z + u(BR["height"]) / 2 - OV / 2)))
 
-# Front bezel: a shallow rounded-rect inset covering the front panel, giving
-# the case its raised outer lip.
 BZ = SPEC["bezel"]
 bezel_w, bezel_h = W - 2 * u(BZ["inset"]), H - 2 * u(BZ["inset"])
 boolean(body, add_rounded_rect_prism("cut_bezel", bezel_w, bezel_h, u(BZ["r"]), u(BZ["depth"]) * 2,
                                      (0, front_y, bottom_z + H / 2)))
-bezel_y = front_y + u(BZ["depth"])   # recessed front panel plane
+bezel_y = front_y + u(BZ["depth"])
 
-# Screen recess + glass.
 G = SPEC["glass"]
 screen_cz = SPEC["screenCenterLocal"][1]
 boolean(body, add_rounded_rect_prism("cut_screen", u(G["w"]), u(G["h"]), u(G["r"]), u(G["recess"]) * 2,
                                      (0, bezel_y, screen_cz)))
-glass_y = bezel_y + u(G["recess"])   # glass surface plane (recessed behind the bezel)
-# Glass front stands a hair (0.01in) proud of the recess floor so the two
-# never share a plane (z-fighting); the scene's overlay sits further forward.
+glass_y = bezel_y + u(G["recess"])
 glass = add_rounded_rect_prism("screen", u(G["w"]) - u(0.02), u(G["h"]) - u(0.02), u(G["r"]),
                                u(0.12), (0, glass_y + u(0.06) - u(0.01), screen_cz), mat=MAT_SCREEN)
 
-# Floppy slot (right of centre in the chin) with a dark inner block behind it.
 F = SPEC["floppy"]
 slot_c = (u(F["x"]), bezel_y, bottom_z + u(F["y"]))
 boolean(body, add_box("cut_floppy", (u(F["w"]), u(F["depth"]) * 2, u(F["h"])), slot_c))
-# Dark block filling the slot from just behind the lip, so the visible
-# walls are a hair deep and the slit reads as a black line.
 add_box("slotInner", (u(F["w"]) - u(0.02), u(F["depth"]) - u(0.08), u(F["h"]) - u(0.02)),
         (slot_c[0], bezel_y + u(0.08) + (u(F["depth"]) - u(0.08)) / 2, slot_c[2]), MAT_DARK)
 
-# Front panel gets the lighter bezel material: assign by face normal (-Y) after
-# the booleans, so the recessed panel + screen well read as a separate part.
 bpy.context.view_layer.objects.active = body
 body.data.materials.append(MAT_BEZEL)
 bpy.ops.object.mode_set(mode="EDIT")
@@ -178,7 +145,6 @@ for f in bm.faces:
 bmesh.update_edit_mesh(body.data)
 bpy.ops.object.mode_set(mode="OBJECT")
 
-# Soften the case edges.
 bev = body.modifiers.new("bevel", "BEVEL")
 bev.width = u(SPEC["bevel"])
 bev.segments = 3
@@ -186,16 +152,12 @@ bev.limit_method = "ANGLE"
 bev.angle_limit = math.radians(40)
 bpy.ops.object.modifier_apply(modifier="bevel")
 
-# Flat everywhere except across the bevel rings: smooth-by-angle keeps every
-# real edge (> 30°) crisp so the big front-panel n-gons shade flat, and only
-# the rounded case edges blend.
 for ob in (body, glass):
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(30), keep_sharp_edges=True)
 
-# ------------------------------------------------------------------- export
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(
     filepath=OUT,
@@ -211,7 +173,6 @@ bpy.ops.export_scene.gltf(
     use_selection=True,
 )
 
-# Report the rects the scene relies on (macGroup-local, Y-up glTF space).
 print("MAC_MODEL body local: x±%.3f  y %.3f..%.3f  z %.3f..%.3f" % (W / 2, bottom_z, top_z, -D / 2, D / 2))
 print("MAC_MODEL glass: w %.4f h %.4f center y %.3f z(front of glass) %.4f" % (u(G["w"]), u(G["h"]), screen_cz, -(glass_y - u(0.01))))
 print("MAC_MODEL picture: w %.4f h %.4f" % (u(SPEC["picture"]["w"]), u(SPEC["picture"]["h"])))

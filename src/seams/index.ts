@@ -1,9 +1,3 @@
-/**
- * Section seams: the shared primitive for every section-to-section transition
- * (spec .scratch/seams/SPEC.md §4). Sections import from here; scroll.ts
- * imports ./holds directly (never this barrel) to stay out of a module cycle.
- * The layout contract is ./stack.css, imported once by App.tsx.
- */
 export { mountSeam, useSeam } from "./seam";
 export type { SeamDef, SeamCtx, SeamId } from "./seam";
 export { softHold } from "./softHold";

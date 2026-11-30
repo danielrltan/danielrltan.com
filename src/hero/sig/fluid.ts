@@ -1,15 +1,11 @@
-// Small stable-fluids sim (advect / divergence / pressure / gradient), the
-// shape of haoqi.design's FluidPushPass: the pointer splats velocity (and a
-// trail "dye"), nothing else feeds it, and the field decays back to still.
-// Velocity is in sim texels per second.
 import * as THREE from "three";
 
-const VERT = /* glsl */ `
+const VERT = `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
-const ADVECT = /* glsl */ `
+const ADVECT = `
   uniform sampler2D uVel; uniform sampler2D uSource; uniform vec2 uTexel; uniform float uDt; uniform float uDissipation;
   varying vec2 vUv;
   void main() {
@@ -18,7 +14,7 @@ const ADVECT = /* glsl */ `
   }
 `;
 
-const SPLAT = /* glsl */ `
+const SPLAT = `
   uniform sampler2D uVel; uniform vec2 uPoint; uniform vec2 uForce; uniform float uRadius; uniform float uAspect;
   varying vec2 vUv;
   void main() {
@@ -28,7 +24,7 @@ const SPLAT = /* glsl */ `
   }
 `;
 
-const DIVERGENCE = /* glsl */ `
+const DIVERGENCE = `
   uniform sampler2D uVel; uniform vec2 uTexel;
   varying vec2 vUv;
   void main() {
@@ -45,7 +41,7 @@ const DIVERGENCE = /* glsl */ `
   }
 `;
 
-const PRESSURE = /* glsl */ `
+const PRESSURE = `
   uniform sampler2D uPressure; uniform sampler2D uDiv; uniform vec2 uTexel; uniform float uKeep;
   varying vec2 vUv;
   void main() {
@@ -58,7 +54,7 @@ const PRESSURE = /* glsl */ `
   }
 `;
 
-const GRADIENT = /* glsl */ `
+const GRADIENT = `
   uniform sampler2D uPressure; uniform sampler2D uVel; uniform vec2 uTexel;
   varying vec2 vUv;
   void main() {
@@ -155,7 +151,6 @@ export class Fluid {
     return this.velA.texture;
   }
 
-  /** The pointer's trail "dye" (x channel): carried by the flow, thins out slowly. */
   get dye(): THREE.Texture {
     return this.dyeA.texture;
   }
@@ -178,7 +173,6 @@ export class Fluid {
     this.dyeB = t;
   }
 
-  /** uv in 0..1 (y up), force in texels/second, optional trail dye. */
   splat(u: number, v: number, fx: number, fy: number, radius = 0.0018, ink = 0): void {
     const m = this.splatM.uniforms;
     m.uVel!.value = this.velA.texture;
@@ -198,7 +192,6 @@ export class Fluid {
   }
 
   step(dt: number): void {
-    // Fully still: skip the whole sim once the field has decayed to nothing.
     this.energy *= Math.exp(-Math.min(this.dissipation, this.dyeDissipation) * dt * 0.6);
     if (this.energy < 0.002) {
       if (!this.still) {

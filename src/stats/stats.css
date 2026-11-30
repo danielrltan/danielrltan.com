@@ -1,7 +1,3 @@
-/* The owner's panel (/admin): Vercel-style dark. Its own page, so nothing from
-   src/index.css applies here. Contrast (owner 2026-11-26, "too dark"): every text token is WCAG AA (4.5:1) or
-   better on --bg, --card, --hover and --raised; --edge (card outlines) is 3.4:1 on the page, --border-2
-   (inputs, buttons, chips) 3.3:1 on a card. Surfaces step up: bg < card < hover < raised. */
 :root {
   color-scheme: dark;
   --bg: #0b0c0e;
@@ -471,7 +467,6 @@ h1 {
   }
 }
 
-/* ---- Loading (src/stats/Loading.tsx) ---- */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -806,7 +801,6 @@ h1 {
   }
 }
 
-/* ---- Poddle insights (src/stats/Insights.tsx) ---- */
 .ins-card {
   margin-bottom: 16px;
 }
@@ -1198,7 +1192,6 @@ h1 {
   }
 }
 
-/* ---- audience lens + hints ---- */
 .hinted {
   cursor: help;
   text-decoration: underline dotted var(--faint);
@@ -1278,7 +1271,6 @@ h1 {
   }
 }
 
-/* ---- Admin (src/stats/Admin.tsx) ---- */
 .adm-card .card-head + * {
   min-width: 0;
 }
@@ -1314,7 +1306,7 @@ textarea.adm-in {
   padding: 16px 20px 0;
 }
 .adm-search:last-child {
-  padding-bottom: 20px;      /* nothing picked yet: the box must not sit on the card's edge */
+  padding-bottom: 20px;
 }
 .adm-search .adm-spin {
   position: absolute;
@@ -1656,8 +1648,6 @@ textarea.adm-in {
   border-bottom: 0;
   padding-bottom: 0;
 }
-/* Inbox preview: a replica of the game's notice card (poddle web/inbox.css section 4, ua-views.css .info-box, ui.css .btn.is-focus), every var() resolved.
-   The stage is a container; the card's font-size is the game's rem (17px at 1440) scaled down to fit, so all proportions hold. */
 @font-face {
   font-family: "Poddle Heavy";
   font-weight: 400;
@@ -2079,7 +2069,6 @@ textarea.adm-in {
     justify-content: flex-start;
   }
 }
-/* several items for one code */
 .adm-multi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
 .adm-multi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--border-2); border-radius: 999px; font-size: 13px; }
 .adm-multi-chip .adm-x { padding: 2px; }
@@ -2089,7 +2078,6 @@ textarea.adm-in {
 .adm-pick-tick { width: 14px; display: inline-flex; color: var(--blue); }
 .adm-pick-row.on { background: rgba(124, 188, 255, 0.1); }
 
-/* Admin: a player's Play section (docs/ADMIN.md stats) */
 .adm-body .ins-tiles {
   margin: 0;
 }
@@ -2151,7 +2139,6 @@ textarea.adm-in {
   }
 }
 
-/* Admin: player dashboard, two columns on desktop */
 .adm-card {
   overflow: clip;
 }
@@ -2390,7 +2377,6 @@ textarea.adm-in {
   }
 }
 
-/* ---- country map (WorldMap.tsx) ---- */
 .wm {
   position: relative;
   width: 100%;
@@ -2463,9 +2449,8 @@ textarea.adm-in {
   }
 }
 
-/* ---- Sponsors (src/stats/Sponsors.tsx, poddle NOTES 1056): the sponsor admin moved here from playpoddle.com ---- */
 .top:has(.spn-local) {
-  flex-wrap: wrap;      /* a local Poddle's chip beside the title: the controls wrap under it on a phone */
+  flex-wrap: wrap;
 }
 .spn-local {
   margin-right: auto;
@@ -2626,7 +2611,6 @@ textarea.adm-in {
 .spn-meta a:hover {
   text-decoration: underline;
 }
-/* the buyer's board colour beside its hex */
 .spn-sw {
   display: inline-block;
   width: 12px;
@@ -2714,11 +2698,9 @@ textarea.adm-in {
   }
 }
 
-/* the Online tile's live dot (owner 2026-11-29): green and breathing while anyone is on, grey at none */
 .live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--border-2); vertical-align: 1px; }
 .live-dot.on { background: var(--green); box-shadow: 0 0 0 0 rgba(95, 210, 115, 0.6); animation: live-dot 2s ease-out infinite; }
 @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(95, 210, 115, 0.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(95, 210, 115, 0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot.on { animation: none; } }
-/* an open auction's bidders (poddle NOTES 1121) and the logo check's note */
 .spn-bidder { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .spn-hint { margin-top: 8px; font-size: 13px; line-height: 1.45; opacity: 0.75; }

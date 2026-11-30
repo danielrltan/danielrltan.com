@@ -16,46 +16,8 @@ import { ENTRIES, TOTAL_GRANTS_USD, TOTAL_WINS, TOTAL_LEADERSHIP, formatMoney, t
 
 gsap.registerPlugin(ScrollTrigger);
 
-/**
- * Bits and Pieces (Honours, "The trophy wall").
- *
- * Desktop (> MQ.narrow): the 3D podium + tower. It is SCROLL-BUILT (seam
- * play -> honours, owner brief 2026-10-06 "one workstation, one signal, never
- * stopping"): from the section top at 85% of the viewport to flush, the podium
- * extrudes, the cups pop and the slabs drop as a pure function of scroll, the
- * three stats count up while they are on screen (from their entry at the
- * viewport bottom to mid-dwell), and the honour card appears when the wall is
- * complete. Then a short soft dwell (--seam-bp-hold, 0.5vh) holds on the
- * finished wall: the section is 150svh with an inner sticky `.bp-hold`
- * (src/seams/stack.css), eased in and out by softHold. Scrolling up un-builds.
- *
- * Narrow (the stacked ledger / grid): the tiles reveal once in a cascade out
- * from the centre tile; the stats count up once (time-based) on their reveal.
- *
- * Header and stats use the shared `[data-reveal]` primitive (useReveal +
- * sections.css): a batch-staggered rise, latched once. Counts write
- * textContent directly, so the section never re-renders after mount.
- */
-
-/** Count-up duration (ms): exempt "character" timing (spec §1.3). */
 const COUNT_UP_MS = 1100;
-/**
- * Ghost marquee travel as a fraction of the strip's width over the section's
- * full pass through the viewport (spec W5.6: 0.10, was 0.36). Tune here.
- */
 const GHOST_TRAVEL = 0.1;
-/*
- * Podium build and dwell. Owner, 2026-10-05: people scrolled straight past the
- * trophy wall, so it got a 0.8vh dwell pin to let a ~2 s time-based entrance
- * play in view. The seam overhaul (2026-10-06) builds the wall FROM the scroll
- * instead: the build spans the section top 85% -> 0 (0.85vh), so whoever
- * reaches the wall has watched it go up, at any speed, and only a 0.5vh soft
- * dwell (--seam-bp-hold, a CSS token; no JS duplicates it) is left to rest on
- * the finished wall. 0.85 + 0.5 vh in frame vs the old 0.67 + 0.8. (0.3vh was
- * the first cut; its short soft edges played as a stop-and-go hiccup at a
- * normal wheel, so it took the spec's gate G7 fallback.)
- */
-/** Idle-mount cap for the podium (ms); see useIdleGate. */
 const PODIUM_IDLE_MS = 1200;
 
 type CountFormat = "money" | "int";
@@ -64,16 +26,7 @@ const FORMATS: Record<CountFormat, (n: number) => string> = {
   int: (n) => `${n}`,
 };
 
-/**
- * Per-card tile. The reveal class is written imperatively by useReveal on the
- * [data-reveal] node, so the className here must stay reveal-free (a re-render
- * would otherwise drop `.is-revealed`).
- */
 function BpTile({ entry }: { entry: Entry }) {
-  // Single accessible label per card so a screen reader announces the
-  // whole accomplishment as one unit ("Hackathon. Hack The 6ix.
-  // Finalist, Top finalist · 400+.") rather than four disconnected
-  // fragments. Visual sub-elements are aria-hidden below.
   const label = [
     entry.category,
     entry.title,
@@ -122,13 +75,6 @@ function BpTile({ entry }: { entry: Entry }) {
   );
 }
 
-/**
- * Count-up digits. Rendered once at 0 (final value under reduced motion);
- * narrow: runCountUps() animates the text node when the stats reveal;
- * desktop: the play -> honours seam writes it from the build's progress. The animating
- * digits are aria-hidden: a live count-up would spam the SR with intermediate
- * numbers. The static final value is exposed via aria-label on the stat.
- */
 function CountUp({ to, format = "int" }: { to: number; format?: CountFormat }) {
   const initial = reducedMotion.value ? to : 0;
   return (
@@ -138,8 +84,6 @@ function CountUp({ to, format = "int" }: { to: number; format?: CountFormat }) {
   );
 }
 
-/** Animate every [data-count-to] under `root` from 0 (time-based, ease-out
- *  cubic), writing textContent only when the formatted string changes. */
 function runCountUps(root: Element): () => void {
   const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-count-to]")).map(
     (el) => ({
@@ -173,7 +117,6 @@ function runCountUps(root: Element): () => void {
   return () => cancelAnimationFrame(raf);
 }
 
-/** Write every [data-count-to] under `root` at fraction t of its final value. */
 function writeCounts(root: Element | null, t: number): void {
   if (!root) return;
   for (const el of root.querySelectorAll<HTMLElement>("[data-count-to]")) {
@@ -184,17 +127,6 @@ function writeCounts(root: Element | null, t: number): void {
   }
 }
 
-/**
- * Narrow tiles: rank each tile by its distance from the centre tile (the one
- * nearest the middle of the grid's box), in layout px, on the three-up grid
- * at 769-900 (its centre is on screen when the reveal fires). Written as
- * --reveal-order (bits-and-pieces.css turns it into the reveal delay).
- *
- * The one-column ledger on phones ranks top-down instead: there the centre
- * tile sits ~1100px below the fold when the reveal fires (grid top at 75%),
- * so centre-out spent its first ~220ms on tiles nobody could see and then
- * filled the visible ones last, bottom-up.
- */
 function rankTilesFromCentre(tiles: HTMLElement[]): void {
   const c = tiles.map((t) => ({ t, x: t.offsetLeft + t.offsetWidth / 2, y: t.offsetTop + t.offsetHeight / 2 }));
   if (!c.length) return;
@@ -218,32 +150,20 @@ export function BitsAndPieces() {
   const sectionRef = useRef<HTMLElement>(null);
   const holdRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLUListElement>(null);
-  // Desktop: the 3D podium + tower (owner pick from the trophy lab). Narrow
-  // (<=900, or a phone on its side): the card grid, whose text stays readable
-  // where the 3D labels would be a few px tall.
   const narrow = useMedia(MQ.narrow);
   const narrowRef = useRef(narrow);
   narrowRef.current = narrow;
-  // The WebGL context only exists near the section (useSectionCanvasMount),
-  // and is stood up in an idle period, not inside the loader lift or a scroll
-  // frame; the scroll build applies its stored progress whenever it lands.
   const podiumActive = useIdleGate(useSectionCanvasMount(sectionRef), PODIUM_IDLE_MS);
   const marqueeRef = useRef<HTMLDivElement>(null);
   const stopCountRef = useRef<() => void>(() => {});
-  // The scroll build's state, shared with the podium (HonoursPodium).
   const [build] = useState<PodiumBuild>(() => ({ p: 0, scene: null }));
 
-  // Shared reveal primitive over the header and stats. Narrow only: the
-  // stats' reveal starts the one-shot count-up (desktop counts from scroll,
-  // below). The tiles are left out: they cascade from the centre (below).
   const onReveal = useCallback((el: Element) => {
     if (narrowRef.current && el.classList.contains("bp-stats")) {
       stopCountRef.current();
       stopCountRef.current = runCountUps(el);
     }
   }, []);
-  // Podium layout: the stats sit 34px off the bottom of a 100svh stage, below
-  // the default -15% reveal line, so reveal against the whole viewport there.
   useReveal(sectionRef, {
     onReveal,
     rootMargin: narrow ? undefined : "0px",
@@ -251,13 +171,6 @@ export function BitsAndPieces() {
   });
   useEffect(() => () => stopCountRef.current(), []);
 
-  // SEAM play -> honours (spec §5.5, Honours side): the podium builds with
-  // the section's arrival, top 85% -> flush. render(p) is pure: the build
-  // progress, the debug bus, and the stats at round(final * smooth(seg(p))).
-  // The card latch (p >= 0.98 on, < 0.90 off) lives in the scene. Narrow has
-  // no podium: the no-op fallback keeps the gate-off path from writing final
-  // stats ahead of the narrow one-shot count-up. Reduced motion: final(), the
-  // finished wall and the final stats.
   const setBuild = (p: number) => {
     build.p = p;
     build.scene?.setProgress(p);
@@ -278,14 +191,6 @@ export function BitsAndPieces() {
     [narrow],
   );
 
-  // The stats count while the reader can SEE them. They sit at the bottom of
-  // the 100svh stage, below the fold for most of the build, so a count tied
-  // to the build p (0.2 -> 0.95) had all but finished before they surfaced:
-  // the reader saw only the last ~3%. This range runs from the stats' top
-  // crossing the viewport bottom to the middle of the dwell. Still a pure
-  // function of scroll (reverses, lands right after a cut jump). Offsets are
-  // read inside .bp-hold (stats vs hold), so the sticky's own position and
-  // softHold's translate cancel out.
   useSeam(
     narrow
       ? null
@@ -315,23 +220,12 @@ export function BitsAndPieces() {
     [narrow],
   );
 
-  // Ghost marquee (narrow only: the podium layout hides the strip): slides
-  // the giant category strip sideways with the section's pass through the
-  // viewport. Driven by ScrollTrigger (the site's single scroll clock, already
-  // Lenis-smoothed: no scrub, no second smoother) through a gsap.quickSetter;
-  // no window scroll listener, no per-frame layout reads. The strip width is
-  // cached on every ScrollTrigger refresh. Rounded to device pixels, not to a
-  // coarse grid (the old 12px quantisation juddered in Lenis's deceleration
-  // tail). Skipped (strip stays at rest) under reduced motion, on coarse
-  // pointers, and on compact screens, where the strip is trimmed/hidden in CSS.
   useEffect(() => {
     const el = sectionRef.current;
     const strip = marqueeRef.current;
     if (!narrow || !el || !strip) return;
     const coarsePointer =
       window.matchMedia?.("(hover: none), (pointer: coarse)").matches ?? false;
-    // Compact = a phone, upright or on its side (shared query; CSS trims the
-    // strip on the same query).
     if (reducedMotion.value || coarsePointer || matches(MQ.compact)) return;
 
     const setX = gsap.quickSetter(strip, "x", "px") as (v: number) => void;
@@ -362,18 +256,10 @@ export function BitsAndPieces() {
     };
   }, [narrow]);
 
-  // Podium layout only: the soft dwell on the finished wall. The section is
-  // 100svh + --seam-bp-hold and `.bp-hold` sticks inside it (stack.css, keyed
-  // on this section's data-seam-stack flag); softHold eases the engage and the
-  // release (C1, no snap) and keeps the 'bp-pin' id as a NON-pinning hold
-  // trigger for the registry jump. Narrow keeps the stacked grid in plain
-  // flow (no holds on phones).
   useEffect(() => {
     const el = sectionRef.current;
     const stage = holdRef.current;
     if (narrow) {
-      // A desktop -> narrow flip drops the hold (the section shrinks back to
-      // its content); refresh so the sections below re-measure.
       if (!document.documentElement.classList.contains("loading-active")) {
         requestScrollRefresh();
       }
@@ -388,12 +274,6 @@ export function BitsAndPieces() {
     };
   }, [narrow]);
 
-  // Narrow tiles: ONE reveal for the whole grid, cascading out from the
-  // centre tile by distance rank (spec §5.5 phone variant), latched once like
-  // every reveal on the site. Time-based and threshold-armed (oneShot), never
-  // a scroll-linked write. A mount or a cut jump below the line lands revealed
-  // with no animation. Reduced motion: revealed at mount (the root is never
-  // armed, so they render in place anyway).
   useEffect(() => {
     const grid = gridRef.current;
     if (!narrow || !grid) return;
@@ -409,7 +289,7 @@ export function BitsAndPieces() {
         t.style.transition = "none";
         t.classList.add("is-revealed");
       });
-      void grid.offsetHeight; // commit the end state before the transition returns
+      void grid.offsetHeight;
       all.forEach((t) => (t.style.transition = ""));
     };
     if (reducedMotion.value) {
@@ -436,8 +316,6 @@ export function BitsAndPieces() {
             <span className="section-marker bp-marker">05</span>
           </>
         ) : (
-          // Podium layout: just the 05 (owner removed the orange dash
-          // after it, and the "05 / 07 · Honours" text before that).
           <div className="bp-idx">
             <span className="bp-idx-n">05</span>
           </div>
@@ -448,9 +326,6 @@ export function BitsAndPieces() {
         {narrow && <p className="bp-blurb">Awards and leadership.</p>}
       </header>
 
-      {/* Summary metrics as a definition list: the animated digits
-          are aria-hidden (see CountUp), so each stat carries a static
-          aria-label with the final value for assistive tech. */}
       <dl className="bp-stats" data-reveal="">
         <div
           className="bp-stat"
@@ -492,8 +367,6 @@ export function BitsAndPieces() {
       ) : (
         <>
           <HonoursPodium entries={ENTRIES} active={podiumActive} build={build} />
-          {/* The whole list, as text, for screen readers and crawlers (the
-              podium's labels live in canvas textures). */}
           <ul className="sr-only" aria-label="Awards, grants, scholarships and leadership roles">
             {ENTRIES.map((e, i) => (
               <li key={i}>
@@ -510,13 +383,7 @@ export function BitsAndPieces() {
     <section
       ref={sectionRef}
       className={`portfolio-section portfolio-bp${narrow ? "" : " is-podium"}`}
-      // Seam layout contract flag (src/seams/stack.css): this section's hold
-      // internals are in place. stack.css applies it on desktop with motion
-      // only, so narrow and reduced motion stay plain flow.
       data-seam-stack=""
-      // A menu/footer jump lands at the hold START, where the build has just
-      // completed (p = 1): the reader arrives on the finished wall with its
-      // card, from above or below.
       data-jump-progress={narrow ? undefined : "0"}
     >
       <div className="bp-marquee" aria-hidden>
@@ -533,8 +400,6 @@ export function BitsAndPieces() {
       {narrow ? (
         layout
       ) : (
-        // The sticky stage of the dwell (stack.css); everything the podium
-        // layout shows (head, canvas, stats, card) rides in it.
         <div ref={holdRef} className="bp-hold">
           {layout}
         </div>

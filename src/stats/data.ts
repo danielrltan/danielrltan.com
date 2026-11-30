@@ -1,25 +1,15 @@
 import { PODDLE } from "./poddle";
 
-// Data for the owner's panel (/admin). Both sites are counted in-house by Poddle's
-// server (no third party) and read from GET <PODDLE>/api/traffic (src/stats/poddle.ts)
-// with the STATS_KEY bearer (the Poddle key):
-//  - playpoddle.com: its pages, counted as they are served (poddle NOTES 231).
-//  - danielrltan.com: counted from public/rum.js's load beacons, with the named
-//    events of src/analytics.ts (?site=danielrltan.com, poddle NOTES 233). It
-//    used Umami until 2026-10-07; that history stays in Umami's dashboard.
-// "Visitors" = distinct network addresses per UTC day, summed over the range.
-// The key lives in this browser's localStorage only, never in the bundle.
-
 export type Day = { day: string; views: number; visitors: number };
 export type Row = { label: string; value: number };
 export type Totals = { views: number; visitors: number };
 export type SiteStats = {
-  days: Day[]; // oldest first, one per UTC day of the range, zeros filled
+  days: Day[];
   totals: Totals;
-  prev: Totals; // the same length of time just before the range
+  prev: Totals;
   pages: Row[];
   sources: Row[];
-  events?: Row[]; // danielrltan.com: "name · detail", counts over the range
+  events?: Row[];
 };
 
 export class KeyError extends Error {}
@@ -30,7 +20,6 @@ const PODDLE_API = `${PODDLE}/api/traffic`;
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 const startOfUtcDay = (t: number) => Math.floor(t / DAY_MS) * DAY_MS;
 
-/** The UTC days of the range (oldest first) and of the period before it. */
 function spans(range: number, now = Date.now()) {
   const today = startOfUtcDay(now);
   const cur: string[] = [];
@@ -62,8 +51,6 @@ async function getJson(url: string, key: string) {
   return res.json();
 }
 
-// ---- both sites ---------------------------------------------------------------
-
 type PoddleCell = { views: number; people: number };
 type PoddleDay = PoddleCell & {
   day: string;
@@ -85,7 +72,6 @@ async function loadTraffic(site: string, key: string, range: number): Promise<Si
   const sources = new Map<string, number>();
   const events = new Map<string, number>();
   for (const d of list) {
-    // The day totals count crawlers too (source 'bot'): take them out.
     const bot = d.sources.find((x) => x.source === "bot");
     byDay.set(d.day, {
       day: d.day,
@@ -114,9 +100,6 @@ async function loadTraffic(site: string, key: string, range: number): Promise<Si
     ...(site === "poddleball.com" ? {} : { events: top(events, 12) }),
   };
 }
-
-// ---- Poddle insights (GET /api/insights, /api/insights/live) -------------------
-// Anonymous totals only; contract in the Poddle repo docs/INSIGHTS.md.
 
 export type KN = { k: string; n: number };
 export type LivePlayer = { name: string | null; bot: boolean; status: string | null };
@@ -184,9 +167,6 @@ export type InsResult = Insights | { small: true };
 export const loadInsights = (key: string, days: number, seg?: string): Promise<InsResult> =>
   getJson(`${INSIGHTS_API}?days=${days}${seg ? `&seg=${encodeURIComponent(seg)}` : ""}`, key);
 
-// ---- Admin (<PODDLE>/api/admin/*, contract in the Poddle repo docs/ADMIN.md) ----
-// Same key as above. Reads are GETs; every write is a JSON POST answering { ok, ... }.
-
 export type AdminHit = { name: string; lastOn: number | null; createdAt: number | null };
 export type AdminNotice = { id: number | string; kind: "warning" | "message"; text: string; at: number; seenAt: number | null };
 export type AdminGift = { id: number | string; coins: number; item: string | null; note: string | null; at: number; shownAt: number | null; withdrawable?: boolean };
@@ -246,7 +226,6 @@ export async function adminPost(key: string, path: string, body: Record<string, 
   try {
     out = await res.json();
   } catch {
-    /* no body */
   }
   if (!res.ok || out.ok === false) throw new Error(out.error ? String(out.error) : `${res.status}`);
   return out;

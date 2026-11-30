@@ -5,22 +5,14 @@ import type { SignatureData } from "../signatureGeometry";
 import type { SigBox } from "./layout";
 import { SignatureHero } from "./signatureHero";
 
-/**
- * Mounts the WebGL signature hero (signatureHero.ts). Lazy-loaded by
- * HeroSignature, so three.js stays off the first-paint path; the static
- * fallback (low tier / reduced motion) never loads it at all.
- */
 interface Props {
   data: SignatureData;
-  /** True once the loader lifts: the signature starts drawing itself in. */
   start: boolean;
   onLayout: (box: SigBox) => void;
 }
 
-// Read once: the sim + DPR budgets are baked in at mount (as the old ring did).
 const COARSE = matches(MQ.compact) || !matches(MQ.finePointer);
 
-/** The hero is the resting screen: not covered, not diving into About. */
 function heroActive(): boolean {
   return (
     !heroState.culled &&
@@ -68,7 +60,6 @@ export default function HeroSigScene({ data, start, onLayout }: Props) {
       <div className="hero-sig-stage" ref={hostRef} aria-hidden>
         <canvas className="hero-sig-canvas" ref={canvasRef} />
       </div>
-      {/* Above the words: the floating props + their sparks. */}
       <div className="hero-sig-over" ref={overRef} aria-hidden />
     </>
   );

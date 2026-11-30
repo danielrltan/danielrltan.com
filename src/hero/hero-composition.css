@@ -1,16 +1,3 @@
-/* Hero composition (redesign 2026-10-09): the signature as an inflated 3D
-   tube over the glyph field (sig/signatureHero.ts) with the words set around
-   it, hobby props floating free. Replaced the glyph ring + DANIEL TAN
-   wordmark. The words are laid out from the signature's on-screen box, which
-   the scene (or the static fallback) writes as --sig-l/r/t/b on the
-   composition (sig/layout.ts). */
-
-/* Visually-hidden h1: the real accessible/SEO heading for the name.
-   The visible wordmark is decorative (aria-hidden span soup), so this
-   carries "Daniel Tan" for screen readers + crawlers. Standard
-   off-screen recipe: present in the a11y tree + DOM, zero visual
-   footprint, no layout impact. There's no global .sr-only utility in
-   this codebase (it's scoped per-section), so the hero ships its own. */
 .hero-sr-heading {
   position: absolute;
   width: 1px;
@@ -29,53 +16,24 @@
   top: 0;
   left: 0;
   width: 100vw;
-  /* svh with vh fallback: on iOS the URL bar is visible at the top of
-     the page (where the hero lives), and a bare 100vh overlay extends
-     UNDER it — hiding the bottom meta/scroll chips. svh sizes to the
-     small viewport so the bottom row is always on screen. */
   height: 100vh;
   height: 100svh;
   pointer-events: none;
   z-index: 3;
   display: grid;
-  /* Single-row grid: the wordmark fills the centre band. Top-row chrome
-     (brand mark, section dial) lives outside this composition and floats
-     over via its own fixed positioning, so no top grid row is needed. */
   grid-template-rows: 1fr;
   padding: 28px 6vw 28px;
   box-sizing: border-box;
   color: var(--ink);
-  /* Load-in is gated on .is-visible (toggled by React when the loader
-     clears). Default opacity 0; .is-visible below sets 1 after a one-shot
-     fade-in. The words have their own keyframe entrance (hero-say-in).
-     IMPORTANT: no `transition` on opacity/transform here: the iris
-     push-in (heroWipe.ts) is scroll-bound and must not be smoothed. */
   opacity: 0;
   overflow: hidden;
   --hero-gutter: clamp(16px, 3.4vw, 48px);
   transform-origin: 50% 50%;
 }
-/* ─────────────────────────────────────────────────────────────────────
- * HERO → ABOUT: PIXEL IRIS (see src/hero/heroWipe.ts)
- * ────────────────────────────────────────────────────────────────────
- * The old dive (CSS scale 1 → 3.4 of a pre-rasterized bitmap, a coarsening
- * shader grid, stepped contrast() buckets) is gone. The handoff is now a
- * pixel-art circle cut into .scroll-layer--hero (clip-path), seeded right of
- * the wordmark, a sparse half-cell white rim (.hero-iris-rim), and a gentle
- * push-in of this composition about the seed (the individual `scale`
- * property, 1 → 1.12). All are scroll-driven WAAPI animations created only
- * while 0 < scrollY < 1.1vh, so at rest this composition has no transform, no
- * promoted layer and its native raster.
- * ─────────────────────────────────────────────────────────────────── */
-/* Fallback (no ScrollTimeline): the scrubbed animation is paused, so hint the
-   promotion for the duration of the wipe only. */
 html[data-hero-wipe="manual"] .hero-composition {
   will-change: scale;
 }
 
-/* White pixel rim riding the iris edge. Its clip-path (the next pixel circle
-   out) is animated by heroWipe.ts; the hero layer's hole clips its inside, so
-   only a one-cell ring shows. Absent at rest. */
 .hero-iris-rim {
   display: none;
   position: absolute;
@@ -94,19 +52,6 @@ html[data-hero-wipe] .hero-iris-rim {
   }
 }
 
-
-/* Opacity hand-off:
-     1) LOAD-IN (0→1 over 600ms): a one-shot CSS animation on
-        .is-visible runs at higher priority than normal cascade.
-     2) HERO → ABOUT: the composition never fades. It stays FULLY OPAQUE
-        while the pixel iris (a clip-path on the WRAPPER,
-        .scroll-layer--hero, owned by heroWipe.ts) opens a hole onto the
-        parked About, and only pushes in (scale 1 → 1.12, HERO_PUSH) about
-        the iris seed. The wrapper is hidden once the iris has cleared the
-        viewport. On the fade path (≤900 / reduced motion) the wrapper's
-        opacity does the hand-off instead. animation-fill-mode `none`
-        reverts to opacity:1 after the load-in, matching the keyframe end
-        (no discontinuity). */
 .hero-composition.is-visible {
   opacity: 1;
   animation: hero-composition-fade-in var(--t-slow) var(--ease-out) none;
@@ -116,18 +61,12 @@ html[data-hero-wipe] .hero-iris-rim {
   to   { opacity: 1; }
 }
 
-
-/* ---- Signature stage ----------------------------------------------------
-   The WebGL canvas fills the composition (fixed, full viewport), under the
-   words. */
 .hero-sig-stage {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
 }
-/* Over the words (z 3): the props' own canvas + the sparks, so the objects
-   float across the hero text. */
 .hero-sig-over {
   position: absolute;
   inset: 0;
@@ -147,8 +86,6 @@ html[data-hero-wipe] .hero-iris-rim {
 .hero-sig-sparks {
   z-index: 1;
 }
-/* Static fallback (low tier / reduced motion): the vector signature, white,
-   positioned from the same box. */
 .hero-sig-static {
   position: absolute;
   z-index: 0;
@@ -156,11 +93,6 @@ html[data-hero-wipe] .hero-iris-rim {
   pointer-events: none;
 }
 
-/* ---- Words -----------------------------------------------------------------
-   Offbit Bold, lowercase / sentence case (owner: no tracked caps). "hello"
-   sits above the signature's left edge, "I'm Daniel Tan" above its right,
-   "software engineer & designer" below its left. Phones move them to the
-   gutters (data-narrow). */
 .hero-brand {
   position: absolute;
   top: calc(var(--hero-gutter) + var(--safe-top, 0px));
@@ -216,7 +148,6 @@ html[data-hero-wipe] .hero-iris-rim {
   left: calc(var(--hero-gutter) + var(--safe-left, 0px));
   top: calc(var(--sig-b) + 22px);
 }
-/* Entrance: the words rise in as the signature starts drawing. */
 .hero-composition.is-visible .hero-say,
 .hero-composition.is-visible .hero-brand {
   animation: hero-say-in 900ms var(--ease-out) both;
@@ -228,7 +159,6 @@ html[data-hero-wipe] .hero-iris-rim {
   to   { opacity: 1; translate: 0 0; }
 }
 
-/* The signature's box, for heroWipe.ts's iris guard only. */
 .hero-name-box {
   position: absolute;
   left: var(--sig-l, 25vw);
@@ -239,16 +169,9 @@ html[data-hero-wipe] .hero-iris-rim {
   pointer-events: none;
 }
 
-/* Scroll cue: pixel down-chevron, bottom-centre of the hero, bobbing in
-   DISCRETE frame-by-frame steps (held % ranges = jumps, not a smooth glide).
-   Fades out as soon as you leave the resting hero (html[data-hero-diving]). */
 .hero-scroll-cue {
   position: absolute;
   left: 50%;
-  /* vh fallback first; svh + safe-area override below. On iOS the URL
-     bar eats bottom vh, and a bare 5.5vh sits the cue under the home
-     indicator — svh sizes to the small viewport and max() guarantees a
-     20px floor clear of the safe-area inset. */
   bottom: 5.5vh;
   bottom: max(20px, calc(5.5svh + var(--safe-bottom, 0px)));
   z-index: 6;
@@ -267,8 +190,6 @@ html[data-hero-wipe] .hero-iris-rim {
   50%, 74% { transform: translate(-50%, 7px); }
   75%, 99% { transform: translate(-50%, 3px); }
 }
-/* Mobile bob: the cue moves to the bottom-right corner (no left:50% centring)
-   so the bob is a pure translateY — no translateX(-50%) to preserve. */
 @keyframes hero-cue-bob-mobile {
   0%, 24% { transform: translateY(0); }
   25%, 49% { transform: translateY(4px); }
@@ -276,7 +197,6 @@ html[data-hero-wipe] .hero-iris-rim {
   75%, 99% { transform: translateY(3px); }
 }
 
-/* Fades the moment you leave the resting hero (data-hero-diving latches). */
 html[data-hero-diving] .hero-scroll-cue {
   opacity: 0;
 }
@@ -288,15 +208,11 @@ html[data-hero-diving] .hero-scroll-cue {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Reduced motion: no iris and no push-in (identity transform). The
-     wrapper (.scroll-layer--hero, heroWipe.ts) clears in one frame at
-     0.78vh for these users: no transforms, no blur, no fade. */
   .hero-composition {
     transform: none !important;
     filter: none !important;
     opacity: 1 !important;
   }
-  /* Kill all entrance choreography; everything rests in place. */
   .hero-composition.is-visible,
   .hero-composition.is-visible .hero-say,
   .hero-composition.is-visible .hero-brand {
@@ -304,8 +220,6 @@ html[data-hero-diving] .hero-scroll-cue {
   }
 }
 
-/* Mobile / tablet (<=768px): safe-area aware gutters; the scroll cue moves to
-   the bottom-right corner. */
 @media (max-width: 768px) {
   .hero-composition {
     padding:
@@ -314,10 +228,6 @@ html[data-hero-diving] .hero-scroll-cue {
       calc(20px + var(--safe-bottom, 0px))
       calc(4vw + var(--safe-left, 0px));
   }
-  /* Scroll cue (#25): sits in the bottom-RIGHT corner on mobile. left:auto +
-     right:6vw + transform:none drops the desktop translateX(-50%) centring,
-     so the bob keyframe must also drop its -50% (see hero-cue-bob-mobile
-     below). */
   .hero-scroll-cue {
     left: auto;
     right: 6vw;
@@ -326,7 +236,6 @@ html[data-hero-diving] .hero-scroll-cue {
   }
 }
 
-/* Short landscape (a phone on its side): no room for the scroll cue. */
 @media (orientation: landscape) and (max-height: 500px) {
   .hero-composition {
     padding-top: calc(12px + var(--safe-top, 0px));

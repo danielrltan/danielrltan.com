@@ -1,14 +1,3 @@
-/**
- * Where the hero signature sits on screen. Pure math, no three.js, so the
- * static fallback (low tier / reduced motion) lays the words out exactly like
- * the WebGL hero does.
- *
- * The 3D signature is fitted to a fraction of the viewport width (capped by
- * height) and lifted SIG_CENTER_Y of the height above centre. The returned box
- * is its on-screen rect, padded for the tube's thickness + idle tilt; the
- * words ("hello", "I'm Daniel Tan", "software engineer & designer") sit around
- * it and heroWipe.ts keeps the iris hole off it (.hero-name-box).
- */
 export const SIG_CENTER_Y = 0.035;
 
 export interface SigBox {
@@ -16,9 +5,7 @@ export interface SigBox {
   right: number;
   top: number;
   bottom: number;
-  /** Unpadded signature height in px. */
   height: number;
-  /** Phone-width layout: the words move to the gutters. */
   narrow: boolean;
 }
 
@@ -26,10 +13,6 @@ export function isNarrow(w: number): boolean {
   return w < 700;
 }
 
-/**
- * Signature height as a fraction of the viewport height (the 3D scene scales
- * its group by this x the visible world height, so both stay in sync).
- */
 export function sigHeightFrac(w: number, h: number, aspect: number): number {
   const narrow = isNarrow(w);
   const widthFrac = narrow ? 0.9 : 0.5;

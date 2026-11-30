@@ -1,22 +1,3 @@
-/**
- * The signature hero (owner brief 2026-10-09, after haoqi.design's glass
- * "hello"): Daniel's captured signature as an inflated 3D tube over the glyph
- * field, pushed around by a cursor-driven fluid.
- *
- * Passes per frame, all into one canvas:
- *   1. field   -> bgRT: glyph tiles (FIELD_FRAG). The fluid swirls which glyph
- *                 each cell prints; a huge tilted copy of the signature is
- *                 carved in; uLight lights a spot of that copy.
- *   2. tubes   -> sigRT (MSAA): the signature, refracting bgRT behind it.
- *   3. comp    -> canvas: field + signature, the signature smeared by the flow.
- *   4. props   -> their own transparent canvas ABOVE the hero words
- *                 (props.ts), sparks on a 2D canvas above that.
- *
- * The light: during the opening draw-on it rides the pen tip; afterwards it
- * MIRRORS the cursor: wherever the pointer sits relative to the 3D signature
- * (anywhere over or near it, not only on a stroke), the same place on the big
- * background copy lights up.
- */
 import * as THREE from "three";
 import { Fluid } from "./fluid";
 import { HeroProps } from "./props";
@@ -24,19 +5,14 @@ import { COMP_FRAG, FIELD_FRAG, QUAD_VERT, SIG_FRAG, SIG_VERT } from "./shaders"
 import { SIG_CENTER_Y, signatureBox, sigHeightFrac, type SigBox } from "./layout";
 import { eventsToStrokes, type SignatureData } from "../signatureGeometry";
 
-const CELL_PX = 15; // the old ring's 10 px cell, x1.5 (owner)
-const TUBE_R = 0.05; // of the signature's height
+const CELL_PX = 15;
+const TUBE_R = 0.05;
 const RADIAL = 20;
-const TIME_SCALE = 0.48; // real pen timing, compressed (~1.65 s total)
-const DRAW_DELAY = 250; // ms after start()
-const SPOT_MARGIN = 0.5; // signature heights of spotlight falloff past its box
-// The cursor light stays off through the whole opening trace (pen-up gaps
-// included) and this long after it (owner: no interrupting the trace).
+const TIME_SCALE = 0.48;
+const DRAW_DELAY = 250;
+const SPOT_MARGIN = 0.5;
 const CURSOR_LIGHT_AFTER_MS = 700;
 
-// Raw sRGB triples for the ShaderMaterials (they skip three's colour chunks, so
-// no THREE.Color: that would linearise them; colour management stays on for
-// the rest of the site's scenes).
 const hex = (h: string) =>
   new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
@@ -52,7 +28,6 @@ interface Stroke {
   tail: THREE.Mesh;
 }
 
-/** Signature points [nx, ny, t] per stroke (nx/ny 0..1 within its bounds, y down). */
 type RawStroke = Array<[number, number, number]>;
 
 function fracAtTime(s: Stroke, t: number): number {
@@ -68,16 +43,12 @@ function fracAtTime(s: Stroke, t: number): number {
 
 export interface SignatureHeroOptions {
   host: HTMLElement;
-  /** Layer above the hero words for the props (see props.ts). */
   overlay: HTMLElement;
   canvas: HTMLCanvasElement;
   data: SignatureData;
   coarse: boolean;
-  /** Where the signature landed (px, hero coords): the words + iris guard. */
   onLayout: (box: SigBox) => void;
-  /** False while the hero is covered / scrolled off: skip all GPU work. */
   shouldRender: () => boolean;
-  /** False once you leave the resting hero: no pointer effects or grabs. */
   isActive: () => boolean;
 }
 
@@ -124,13 +95,10 @@ export class SignatureHero {
   constructor(o: SignatureHeroOptions) {
     this.o = o;
     this.renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    // Only the GLB props (drawn straight to the canvas, last) use three's colour
-    // chunks; the raw ShaderMaterials never include them.
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.dpr = Math.min(window.devicePixelRatio || 1, o.coarse ? 1.25 : 1.5);
     this.renderer.setPixelRatio(this.dpr);
 
-    // Signature data -> strokes in signature space (height 1, y up, centred).
     const b = o.data.bounds ?? { minX: 0, minY: 0, maxX: 1000, maxY: 384 };
     this.aspect = (b.maxX - b.minX) / Math.max(1, b.maxY - b.minY);
     this.raw = eventsToStrokes(o.data.events).map((s) => s.points.map((p): [number, number, number] => [p.x, p.y, p.t]));
@@ -194,7 +162,6 @@ export class SignatureHero {
       depthWrite: false,
     });
 
-    // Tubes.
     this.camera.position.set(0, 0, 6);
     this.sigScene.add(this.group);
     this.capGeom = new THREE.SphereGeometry(TUBE_R, RADIAL, 12);
@@ -207,7 +174,6 @@ export class SignatureHero {
 
     this.layout();
     this.listen();
-    // Probe for the acceptance scripts (like window.__hobbies / __knobAnchor).
     (window as unknown as Record<string, unknown>).__sigHero = {
       light: this.light,
       target: this.target,
@@ -220,14 +186,11 @@ export class SignatureHero {
       },
     };
   }
-  /** Where the light is heading this frame (field uv), for the probe. */
   private readonly target = { u: 0, v: 0, tip: false, s: -1, f: 0 };
 
-  // ---- geometry ---------------------------------------------------------------
   private buildStroke(raw: RawStroke, index: number): Stroke {
     const A = this.aspect;
     let pts = raw.map(([nx, ny, t]) => ({ p: new THREE.Vector3((nx - 0.5) * A, 0.5 - ny, 0), t }));
-    // Drop near-duplicates (pen jitter), then a light 3-tap smooth that keeps the ends.
     const kept = [pts[0]!];
     for (const q of pts.slice(1)) if (q.p.distanceTo(kept[kept.length - 1]!.p) > 0.006) kept.push(q);
     if (kept.length < 2) kept.push(pts[pts.length - 1]!);
@@ -236,14 +199,12 @@ export class SignatureHero {
       const p = a[i - 1]!.p.clone().add(q.p.clone().multiplyScalar(2)).add(a[i + 1]!.p).multiplyScalar(0.25);
       return { p, t: q.t };
     });
-    // Lift each stroke a touch in z so crossings of different strokes sit apart.
     pts.forEach((q) => (q.p.z = 0.012 * index));
 
     const curve = new THREE.CatmullRomCurve3(pts.map((q) => q.p), false, "centripetal");
     const segments = Math.max(4, Math.ceil(curve.getLength() / 0.0065));
     const geom = new THREE.TubeGeometry(curve, segments, TUBE_R, RADIAL, false);
 
-    // Arc fraction <-> time table from the polyline (close to the curve's own arc).
     const fr = [0];
     for (let i = 1; i < pts.length; i++) fr.push(fr[i - 1]! + pts[i]!.p.distanceTo(pts[i - 1]!.p));
     const total = fr[fr.length - 1] || 1;
@@ -259,7 +220,6 @@ export class SignatureHero {
     };
   }
 
-  /** Draw-on: each stroke's tube grows along its length with the real pen timing. */
   private setDraw(tMs: number): void {
     for (const s of this.strokes) {
       const f = fracAtTime(s, tMs);
@@ -273,9 +233,8 @@ export class SignatureHero {
     }
   }
 
-  // ---- background signature (huge, tilted, carved into the field) ------------
   private drawBgSig(): void {
-    const S = 4; // texels per glyph cell
+    const S = 4;
     const cw = Math.ceil((this.W / CELL_PX) * S);
     const ch = Math.ceil((this.H / CELL_PX) * S);
     this.bgSigCanvas.width = cw;
@@ -284,9 +243,8 @@ export class SignatureHero {
     if (!g) return;
     g.fillStyle = "#000";
     g.fillRect(0, 0, cw, ch);
-    const sw = Math.max(cw, ch * 1.4) * 1.4; // signature width in mask px
+    const sw = Math.max(cw, ch * 1.4) * 1.4;
     const sh = sw / this.aspect;
-    // Centred behind the front signature, so the light lands on its strokes.
     Object.assign(this.bgSigXf, { cw, ch, sw, sh, cx: cw * 0.5, cy: ch * (0.5 - SIG_CENTER_Y), rot: -0.12 });
     g.save();
     g.translate(this.bgSigXf.cx, this.bgSigXf.cy);
@@ -294,8 +252,6 @@ export class SignatureHero {
     g.strokeStyle = "#fff";
     g.lineCap = g.lineJoin = "round";
     g.lineWidth = sh * 0.045;
-    // Trace the tubes' OWN curves (smoothed, the path the pen tip follows), not
-    // the raw capture, so the opening trace light lands exactly on this copy.
     for (const st of this.strokes) {
       g.beginPath();
       st.curve.getSpacedPoints(Math.max(32, st.segments)).forEach((q, i) => {
@@ -310,7 +266,6 @@ export class SignatureHero {
     this.bgSigTex.needsUpdate = true;
   }
 
-  /** Field uv of signature point (nx, ny) on the big background copy. */
   private bgSigUv(nx: number, ny: number): [number, number] {
     const xf = this.bgSigXf;
     const x = (nx - 0.5) * xf.sw;
@@ -320,7 +275,6 @@ export class SignatureHero {
     return [(xf.cx + x * c - y * s) / xf.cw, 1 - (xf.cy + x * s + y * c) / xf.ch];
   }
 
-  // ---- layout -------------------------------------------------------------------
   layout = (): void => {
     const W = Math.max(1, this.o.host.clientWidth);
     const H = Math.max(1, this.o.host.clientHeight);
@@ -353,7 +307,6 @@ export class SignatureHero {
     this.o.onLayout(signatureBox(W, H, this.aspect));
   };
 
-  // ---- pointer --------------------------------------------------------------------
   private listen(): void {
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, opt?: AddEventListenerOptions) => {
       window.addEventListener(type, fn as EventListener, opt);
@@ -371,7 +324,6 @@ export class SignatureHero {
     this.off.push(() => ro.disconnect());
   }
 
-  /** Splat flow from the pointer's motion; it also drives parallax + tilt. */
   private onMove(clientX: number, clientY: number): void {
     const p = this.pointer;
     const r = this.o.host.getBoundingClientRect();
@@ -392,7 +344,6 @@ export class SignatureHero {
       const dt = Math.max(8, now - p.last.t) / 1000;
       const dx = (u - p.last.u) / dt;
       const dy = (v - p.last.v) / dt;
-      // Texels/s of the sim grid, capped so a flick doesn't tear the field.
       const k = this.fluid.res * 0.4;
       const cap = 1500;
       const fx = THREE.MathUtils.clamp(dx * k * (this.W / this.H), -cap, cap);
@@ -403,9 +354,6 @@ export class SignatureHero {
     p.last = { u, v, t: now };
   }
 
-  // ---- light ------------------------------------------------------------------------
-  /** Cursor cast onto the signature's plane -> [nx, ny, strength] (strength 1
-   *  inside the signature's box, easing to 0 SPOT_MARGIN outside), or null. */
   private onSignatureArea(u: number, v: number): [number, number, number] | null {
     const g = this.group;
     g.updateMatrixWorld();
@@ -422,8 +370,6 @@ export class SignatureHero {
     return [nx, ny, k * k * (3 - 2 * k)];
   }
 
-  /** The pen tip while a stroke is being drawn in; null while the pen is up
-   *  (between strokes, the light fades and snaps on where the next starts). */
   private drawTip(drawMs: number): [number, number] | null {
     if (drawMs < 0 || drawMs > this.drawEnd) return null;
     for (let i = 0; i < this.strokes.length; i++) {
@@ -449,8 +395,6 @@ export class SignatureHero {
     const L = this.light;
     this.target.tip = !!tip;
     const want = hit ? hit[2] : 0;
-    // The opening trace is ON at once and sits exactly on the pen tip (any
-    // easing trailed it by ~120 px on the big copy); the cursor light eases.
     if (tip) L.k = 1;
     else L.k += (want - L.k) * (1 - Math.exp(-dt * (want > L.k ? 7 : 2.2)));
     if (hit) {
@@ -463,14 +407,12 @@ export class SignatureHero {
     (this.fieldMat.uniforms.uLight!.value as THREE.Vector3).set(L.u, L.v, L.k);
   }
 
-  // ---- loop -------------------------------------------------------------------------
   private blit(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {
     this.fsQuad.material = material;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.fsScene, this.fsCam);
   }
 
-  /** Begin the draw-on (the loader has lifted). */
   start(): void {
     if (this.t0 >= 0) return;
     this.t0 = performance.now();
@@ -482,14 +424,12 @@ export class SignatureHero {
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, (now - this.prev) / 1000);
     this.prev = now;
-    // Phone only (no-op elsewhere): touch listeners follow the hero's activity.
     this.props.syncTouch();
     if (!this.o.shouldRender()) return;
     const t = (now - this.t0) / 1000;
     const drawMs = now - this.t0 - DRAW_DELAY;
     this.setDraw(drawMs);
 
-    // Eased pointer (lagged parallax), centred again once you leave the hero.
     const p = this.pointer;
     if (!this.o.isActive()) {
       p.tx = 0;

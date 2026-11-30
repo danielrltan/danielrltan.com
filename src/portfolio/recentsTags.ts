@@ -1,9 +1,3 @@
-/**
- * Recents photo tags, keyed by the WebP filename `npm run photos` writes into
- * public/photos/. Kept here (not in manifest.json) because the photo script
- * regenerates the manifest from photos-inbox/ on every run. A photo missing
- * from this map just shows its number, no tag.
- */
 export const RECENTS_TAGS: Record<string, string> = {
   "fullsizerender.webp": "life",
   "image-2026-06-08-at-1-23-pm.webp": "cars",

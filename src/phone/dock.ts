@@ -1,12 +1,6 @@
 import { scrollToY } from "../scroll";
 import { track } from "../analytics";
 
-/*
- * The phone site's bottom dock: one pixel key per section, an orange cursor
- * that steps to the section under the screen's upper third, and that
- * section's progress along the dock's top edge in 6 px pixels. A key glides
- * the page (and so the stage camera) to the section's header.
- */
 export function installDock(root: HTMLElement): () => void {
   const secs = [...root.querySelectorAll<HTMLElement>(".ph-site > .ph-sec")];
   const keys = [...root.querySelectorAll<HTMLAnchorElement>(".ph-dock-keys a")];
@@ -24,7 +18,6 @@ export function installDock(root: HTMLElement): () => void {
       else k.removeAttribute("aria-current");
     });
     cur.style.setProperty("--i", String(i));
-    // Never for the hero: it is the opening screen, not a section someone reached.
     if (i > 0) track("section_view", { section: keys[i].getAttribute("aria-label") });
   }
   function onScroll() {
@@ -45,7 +38,6 @@ export function installDock(root: HTMLElement): () => void {
   const clicks = keys.map((k, i) => {
     const f = (e: MouseEvent) => {
       e.preventDefault();
-      // Land on the section's header (a section may open with a camera transit above it).
       const head = secs[i].querySelector(":scope > .ph-head");
       void scrollToY(i === 0 || !head ? 0 : docTop(head));
       track("nav_jump", { section: k.getAttribute("aria-label"), source: "dock" });

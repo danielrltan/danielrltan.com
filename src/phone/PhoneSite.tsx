@@ -15,22 +15,6 @@ import { ensureLenis } from "../scroll";
 import { track } from "../analytics";
 import "./phone.css";
 
-/**
- * The phone site (<=600px wide, decided once at mount in App.tsx). The live
- * signature hero stays on top in App's fixed hero layer (heroWipe's scrubbed
- * fade); everything after it is this page: sections painted in their CSS
- * ground colour, sharp white sheets, and a window wherever an object is the
- * subject. stage.ts puts a WebGL canvas (.ph-gl) inside each window and flies
- * its camera in as the window scrolls in; a bottom dock of section keys
- * (dock.ts).
- *
- * Every stage window (.ph-win[data-shot]) names its camera shot. Each section
- * is header -> object window(s) -> sheets; an object arrives inside its own
- * window (no separate transit gap), and nothing is shown twice. Lab:
- * .scratch/mobile-redesign (m05). Classes are ph-* so the desktop CSS can't
- * reach them.
- */
-
 const RESUME = "/resume/Daniel_Tan_Resume.pdf";
 const EMAIL = "hello@danielrltan.com";
 const SECTIONS = ["Hero", "About", "Projects", "Experience", "Some interests", "The trophy wall", "Recents", "Contact"];
@@ -47,7 +31,6 @@ function Head({ n, title }: { n: number; title: string }) {
   );
 }
 
-/** Giant item counter ("01 / 04"). */
 function Counter({ i, n }: { i: number; n: number }) {
   return (
     <div className="ph-ctr-row">
@@ -63,21 +46,17 @@ function Arrow() {
   return <i aria-hidden>↗</i>;
 }
 
-/** The small grey line under an "other" honour: its money/context, else the org or kind. */
 const otherNote = (e: (typeof ENTRIES)[number]) =>
   e.context ??
   (e.category === "Grant" ? "grant" : e.category === "Leadership" ? (e.blurb ?? "").replace(/\.$/, "") : "");
-/** The podium's three (drawn in 3D, with their context on the plinths) and the rest. */
 const FEATURED = ENTRIES.filter((e) => e.featured);
 const OTHERS = ENTRIES.filter((e) => !e.featured);
 
 export default function PhoneSite() {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  // The project whose demo video plays in the theater overlay (null = shut).
   const [theaterProject, setTheaterProject] = useState<MacProject | null>(null);
 
   useEffect(() => {
-    // Native scroll on touch; installs the loader lock (html.loading-active).
     ensureLenis();
     const root = rootRef.current;
     if (!root) return;
@@ -101,7 +80,6 @@ export default function PhoneSite() {
   return (
     <div className="ph-root" ref={rootRef}>
       <main className="ph-site">
-        {/* 00: the hero itself is App's fixed layer; this is its first screen. */}
         <section id="s00" className="ph-sec" data-sec="0" data-ground="orange">
           <div className="ph-win ph-hero" aria-hidden />
         </section>
@@ -288,7 +266,6 @@ export default function PhoneSite() {
         <section id="s05" className="ph-sec" data-sec="5" data-ground="light">
           <Head n={5} title="The trophy wall" />
           <div className="ph-win ph-podium" data-shot="podium">
-            {/* The plinths are canvas: their placements, for screen readers. */}
             <ol className="ph-sr">
               {FEATURED.map((e) => (
                 <li key={e.title}>
@@ -343,7 +320,6 @@ export default function PhoneSite() {
               {[...SOCIALS]
                 .sort((a, b) => ORDER.indexOf(a.node) - ORDER.indexOf(b.node))
                 .map((s) => (
-                  // Plain rows as well as the keypad's keys, so the links work without WebGL.
                   <li key={s.node}>
                     <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.aria} onClick={outbound(s.href, "contact")}>
                       <span>{s.label}</span>
@@ -383,5 +359,4 @@ export default function PhoneSite() {
   );
 }
 
-/** Contact rows in the draft's order (the keypad's key order). */
 const ORDER = ["github", "linkedin", "x", "pinterest"];

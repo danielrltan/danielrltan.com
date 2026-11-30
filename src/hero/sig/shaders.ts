@@ -1,22 +1,9 @@
-/**
- * GLSL for the signature hero (see signatureHero.ts). Raw sRGB values in and
- * out: none of these include three's colour chunks.
- */
-
-export const QUAD_VERT = /* glsl */ `
+export const QUAD_VERT = `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
-/**
- * Glyph-tile field: the FIELD branch of the old ring's POST_FRAG (same tile
- * vocabulary, palette and baked saturate/contrast grade). The fluid shifts
- * WHICH glyph each cell prints (cells stay crisp squares); the trail dye only
- * thickens + warms glyphs (owner rejected a white "fireball" trail); the big
- * background signature is carved in as denser, lighter glyphs and lights up
- * under uLight (the mirrored spotlight / opening trace).
- */
-export const FIELD_FRAG = /* glsl */ `
+export const FIELD_FRAG = `
   uniform vec2 uGrid; uniform float uTime; uniform float uTileCount;
   uniform vec3 uFieldBase; uniform vec3 uFieldBlob;
   uniform sampler2D uVel; uniform sampler2D uDye; uniform float uSwirl;
@@ -55,22 +42,16 @@ export const FIELD_FRAG = /* glsl */ `
     vec2 cellUv = fract(g);
     float dith = bayer4(cell);
 
-    // Flow at this cell's centre (texels/s of the sim -> cells of drift).
     vec2 vel = texture2D(uVel, (cell + 0.5) / uGrid).xy;
     vec2 src = cell - vel * uSwirl;
 
     float n = vnoise(src * 0.008 + uTime * vec2(0.018, 0.010)) * 0.6 + vnoise(src * 0.017 + uTime * vec2(-0.011, 0.015)) * 0.4;
     float sym = n * 0.7 + vnoise(src * 0.06 + uTime * vec2(0.02, -0.013)) * 0.3;
     float lit = smoothstep(0.10, 0.90, sym);
-    // Cursor wake: no white (owner rejected the "fireball"). The flow only
-    // thickens the glyphs it passes and warms them a shade, then settles.
     float ink = clamp(texture2D(uDye, (cell + 0.5) / uGrid).x, 0.0, 1.0);
     vec2 cc = (cell + 0.5) / uGrid;
 
-    // The signature again, huge, carved into the field as denser, lighter glyphs.
     float bs = texture2D(uBgSig, cc).r * uBgSigAmt;
-    // Light from the front signature: where the cursor touches the 3D one, the
-    // same spot of the background one lights up (soft falloff, denser glyphs).
     float ld = length((cc - uLight.xy) * vec2(uAspect, 1.0));
     float lightK = uLight.z * (1.0 - smoothstep(0.0, uLightR, ld));
     lightK *= lightK * (3.0 - 2.0 * lightK);
@@ -81,8 +62,8 @@ export const FIELD_FRAG = /* glsl */ `
     float mask = tileMask(idx, cellUv);
     vec3 glyph = mix(mix(uFieldBlob, uSigTone, max(bs, ink * 0.55)), vec3(1.0), clamp(bsLit * 1.15, 0.0, 1.0));
     vec3 col = mix(uFieldBase, glyph, mask);
-    col = mix(col, uSigTone, bsLit * 0.22 * (1.0 - mask)); // faint glow between the lit glyphs
-    col = mix(col, uSigTone, lightK * 0.26 * mask); // the light's spill on the rest of the field
+    col = mix(col, uSigTone, bsLit * 0.22 * (1.0 - mask));
+    col = mix(col, uSigTone, lightK * 0.26 * mask);
 
     col = mix(vec3(dot(col, vec3(0.213, 0.715, 0.072))), col, 1.28);
     col = (col - 0.5) * 1.2 + 0.5;
@@ -90,9 +71,7 @@ export const FIELD_FRAG = /* glsl */ `
   }
 `;
 
-/** Opaque "inflated" white tube: refracts the field behind it with an RGB
- *  split, white -> pale peach tint, sky/floor reflection, fresnel, speculars. */
-export const SIG_VERT = /* glsl */ `
+export const SIG_VERT = `
   varying vec3 vNormal; varying vec3 vView; varying float vY;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -103,7 +82,7 @@ export const SIG_VERT = /* glsl */ `
   }
 `;
 
-export const SIG_FRAG = /* glsl */ `
+export const SIG_FRAG = `
   uniform sampler2D uBg; uniform vec2 uRes; uniform float uRefract; uniform float uInk;
   uniform vec3 uTop; uniform vec3 uBottom; uniform vec3 uFloor; uniform vec3 uDeep;
   varying vec3 vNormal; varying vec3 vView; varying float vY;
@@ -121,7 +100,6 @@ export const SIG_FRAG = /* glsl */ `
     vec3 tint = mix(uBottom, uTop, smoothstep(0.1, 0.9, h));
     vec3 body = mix(refr, tint, uInk);
 
-    // Fake environment: bright sky overhead, the orange page as the floor.
     vec3 r = reflect(-v, n);
     vec3 env = mix(uFloor, vec3(1.0), smoothstep(-0.35, 0.45, r.y));
     env = mix(env, uDeep, smoothstep(0.2, -0.9, r.y) * 0.55);
@@ -132,18 +110,14 @@ export const SIG_FRAG = /* glsl */ `
     vec3 L2 = normalize(vec3(0.7, 0.25, 0.65));
     float s1 = pow(max(dot(n, normalize(L1 + v)), 0.0), 90.0);
     float s2 = pow(max(dot(n, normalize(L2 + v)), 0.0), 40.0) * 0.35;
-    // Broad balloon sheen under the tight hotspot: reads inflated, not tubular.
     float sheen = pow(max(dot(n, normalize(L1 + v)), 0.0), 14.0) * 0.22;
     col += vec3(s1 + s2 + sheen);
-    // Soft self-shadow on the underside so the tube reads round, not flat white.
     col *= mix(0.84, 1.0, smoothstep(-0.9, 0.5, n.y));
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
 
-/** Field + signature layer; the signature smeared by the flow with a
- *  per-channel split (haoqi.design's chromatic push). */
-export const COMP_FRAG = /* glsl */ `
+export const COMP_FRAG = `
   uniform sampler2D uBg; uniform sampler2D uSig; uniform sampler2D uVel;
   uniform vec2 uTexel; uniform float uWarp; uniform float uSplit;
   varying vec2 vUv;

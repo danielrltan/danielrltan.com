@@ -5,44 +5,6 @@ import { MQ, SEAM, matches, reducedMotion } from "../motion";
 import { bayer4, cellMask, seg } from "../seams";
 import { RECENTS_TAGS } from "./recentsTags";
 
-/**
- * RECENTS PHOTO PLANE: every Recents photo on an endless plane you pan
- * through. Owner pick (r04 "infinite canvas") from the 10-option recents
- * lab, 2026-10-05; it replaces the three scroll-scrubbed photo trains.
- *
- * One 2D canvas. The plane is a loose masonry of COLS columns; each repeat
- * of that tile is offset vertically so the pattern never visibly tiles, and
- * neighbouring columns pan at slightly different rates (a constant parallax).
- *
- * GESTURES on a scrolling page (the part the lab draft didn't have to solve):
- *   - Vertical wheel / touch scroll belong to the PAGE. The section's scroll
- *     progress (Photos.tsx, already Lenis-smoothed: no second damp here) pans
- *     the plane vertically, so scrolling still moves you through the photos.
- *   - A mouse drag pans both axes with inertia; a horizontal trackpad swipe
- *     pans x; a touch drag pans x only (touch-action: pan-y hands vertical
- *     swipes to the page). A pointercancel never opens a photo.
- *   - Click / tap a photo, or Enter on the crosshair, opens the focus view
- *     (scroll locked while open; Esc, arrows, prev / next).
- *
- * THE IRIS (seam 6, Honours -> Recents; spec §5.6, 2026-10-06). As the
- * section rises, a 1-bit pixel porthole opens from the orange crosshair,
- * drawn into this canvas over the photos: photos inside, a 2-cell white
- * Bayer-dithered rim on the edge, page tone outside. It is the hero's pixel
- * iris echoed, and it replaces the old time-based "frames pop in from the
- * centre" entrance, which mostly played before the plane was on screen. It
- * is a pure function of the entrance progress (irisRef): cells sit on the
- * canvas grid (never the panning plane), and each cell goes cover -> white
- * -> photo exactly once per direction, so it never boils, reverses exactly
- * on scroll-up and lands right after a jump. No layer, clip-path or overlap.
- *
- * PERF: the loop runs only while the plane is on screen and the tab is
- * visible. Under reduced motion there is no drift, warp, tilt or iris,
- * and it draws only when something changes. The iris is one ~90x57 ImageData
- * plus one scaled drawImage per frame, and only while it is not fully open. Each image is decode()d before
- * its first draw, so no frame pays a synchronous decode mid-scroll. The
- * vignette and header plate are CSS layers, not per-frame gradient fills.
- */
-
 interface Photo {
   src: string;
   w: number;
@@ -51,33 +13,18 @@ interface Photo {
 }
 
 interface Props {
-  /** Section scroll progress 0..1 (Photos.tsx writes it per trigger update). */
   progressRef: React.MutableRefObject<number>;
-  /**
-   * Vertical plane travel (px) over the whole progress span: Photos.tsx
-   * measures it as PAN_RATE (0.4) x the span on refresh, so a px of page
-   * scroll pans the plane ~0.4px whatever the hold length. 0 = not measured.
-   */
   panPxRef: React.MutableRefObject<number>;
-  /** Honours -> Recents pixel iris, 0..1 (Photos.tsx entrance progress). */
   irisRef: React.MutableRefObject<number>;
-  /** Filled with a "progress changed" callback that Photos.tsx calls. */
   wakeRef: React.MutableRefObject<(() => void) | null>;
 }
 
 const COLS = 6;
 const SEED = 7;
-/**
- * Scroll pan fallback before Photos.tsx has measured its span: 0.4 x the
- * 2.3vh span (1vh entrance + the 0.8vh hold + the 0.5vh tail), in viewports.
- */
 const SCROLL_TRAVEL_VH = 0.92;
-/** Ambient drift once idle (px/ms), eased in after IDLE_MS. */
 const IDLE_V = { x: -0.018, y: -0.011 };
 const IDLE_MS = 2400;
-/** Pointer travel (px) before a press becomes a drag instead of a click. */
 const DRAG_SLOP = 6;
-/** Fling speed cap (px/ms). */
 const MAX_FLING = 4.5;
 
 interface Item {
@@ -108,9 +55,8 @@ function makeRng(seed: number) {
 }
 
 type RGB = [number, number, number];
-const BG_FALLBACK: RGB = [238, 240, 243]; // --bg-page #eef0f3
+const BG_FALLBACK: RGB = [238, 240, 243];
 
-/** Any CSS colour -> RGB, through a 1x1 canvas's fillStyle normaliser. */
 function toRGB(css: string, fallback: RGB): RGB {
   const c = document.createElement("canvas").getContext("2d");
   if (!c) return fallback;
@@ -126,7 +72,6 @@ function toRGB(css: string, fallback: RGB): RGB {
   return m ? [+m[1], +m[2], +m[3]] : fallback;
 }
 
-/** Debug mirror for the acceptance probes / smoke (every build, like window.__seams). */
 interface RecentsDebug {
   iris: number;
   coveredCells: number;
@@ -146,20 +91,15 @@ declare global {
 export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef, irisRef, wakeRef }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // The orange crosshair: the iris opens from its centre.
   const crossRef = useRef<HTMLDivElement>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  // Focus view: index of the open photo (null = closed) + where it opened from.
   const [open, setOpen] = useState<number | null>(null);
   const openRef = useRef<number | null>(null);
   openRef.current = open;
   const fromRectRef = useRef<Hit | null>(null);
-  // Hit-test of the most recent frame; the focus view's Enter path reads it.
   const rectsRef = useRef<Hit[]>([]);
-  // Starts the (sleeping) loop. Set by the main effect.
   const wakeLoopRef = useRef<() => void>(() => {});
 
-  // Photos stream from the same manifest `npm run photos` writes.
   useEffect(() => {
     let cancelled = false;
     fetch("/photos/manifest.json")
@@ -196,7 +136,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     if (!wrap || !cv || !ctx || N === 0) return;
     const reduced = reducedMotion.value;
 
-    // ---------- images: decode before first draw ----------
     const ready: boolean[] = new Array(N).fill(false);
     let decodeRaf = 0;
     const imgs = photos.map((p, i) => {
@@ -207,7 +146,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         .then(() => {
           ready[i] = true;
           dirty = true;
-          // Coalesced: one parked draw per frame however many decode at once.
           if (!decodeRaf) decodeRaf = requestAnimationFrame(() => {
             decodeRaf = 0;
             wake();
@@ -217,7 +155,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       return im;
     });
 
-    // Seeded order + layout so the plane is the same on every visit.
     const rnd0 = makeRng(SEED);
     const order = photos.map((_, i) => i).sort(() => rnd0() - 0.5);
 
@@ -231,10 +168,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     let ghost = "#d8dade";
     let accent = "#ff4f00";
     let chipFont = '600 11px "Geist", system-ui, sans-serif';
-    // Iris geometry, cached at layout: cell size (SEAM.irisCell, 12px on
-    // phones), the canvas cell grid, the seed (crosshair centre, canvas px),
-    // the cover colour (the page tone as RGB) and the reach that clears the
-    // farthest cell.
     let cell: number = SEAM.irisCell;
     let gridCols = 0;
     let gridRows = 0;
@@ -262,21 +195,13 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       cell = matches(MQ.compact) ? SEAM.irisCellPhone : SEAM.irisCell;
       gridCols = Math.ceil(W / cell);
       gridRows = Math.ceil(H / cell);
-      // Seed: the crosshair's centre relative to the canvas. Both sit in the
-      // same stage, so softHold's translate moves them together.
       const xr = crossRef.current?.getBoundingClientRect();
       seedX = xr && xr.width ? xr.left + xr.width / 2 - r.left : W / 2;
       seedY = xr && xr.height ? xr.top + xr.height / 2 - r.top : H / 2;
-      // Phones: the crosshair sits at the plane's bottom-left, still at the
-      // screen's bottom edge when the iris starts (stage top at mid-viewport),
-      // so the porthole opened off screen over half a blank screen. Seed it
-      // where the plane first shows instead: centred, near its top.
       if (matches(MQ.compact)) {
         seedX = W / 2;
         seedY = Math.min(seedY, Math.round(window.innerHeight * 0.22));
       }
-      // Farthest corner of the CELL GRID (its last row / column overhang the
-      // canvas), so the last cell centre is past the rim at iris 1.
       rFar = Math.max(
         Math.hypot(seedX, seedY),
         Math.hypot(gridCols * cell - seedX, seedY),
@@ -287,7 +212,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       cols = Array.from({ length: COLS }, (_, c) => {
         const items: Item[] = [];
         let y = 0;
-        // Round-robin the shuffled order into the columns (works for any N).
         for (let k = c; k < N; k += COLS) {
           const i = order[k];
           const p = photos[i];
@@ -301,13 +225,10 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       dirty = true;
     }
 
-    // ---------- camera ----------
     let px = 0;
     let py = 0;
     let vx = 0;
     let vy = 0;
-    // Starts at rest (1): the old 0.94 -> 1 settle was part of the time-based
-    // entrance the iris replaces.
     let zoom = 1;
     let zoomT = 1;
     let warp = 0;
@@ -322,14 +243,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     let lastProgress = progressRef.current;
     let lastIris = -1;
 
-    // ---------- iris ----------
-    // Reduced motion: no iris (always open). Otherwise q = seg(iris, 0.5, 1):
-    // R stays 0 until the stage top reaches mid-viewport, i.e. until the
-    // crosshair is on screen, then grows (q^1.3: slow out of the crosshair,
-    // faster to the corners) to clear the farthest cell exactly as the stage
-    // sticks (iris 1 = section top at the viewport top).
-    // Read live: switching to reduced motion mid-page opens the iris at once
-    // (the rest of the plane keeps its mount-time mode until it remounts).
     const irisOpen = () => reducedMotion.value || irisRef.current >= 1;
     let irisR = 0;
     const rim = () => SEAM.irisRimCells * cell;
@@ -337,7 +250,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       const q = seg(irisRef.current, 0.5, 1);
       irisR = (rFar + rim()) * Math.pow(q, 1.3);
     }
-    /** Cell state: 0 = photo, 1 = page-tone cover, 2 = white rim (ordered dither). */
     function irisState(i: number, j: number): 0 | 1 | 2 {
       const rw = rim();
       const t = (irisR - Math.hypot((i + 0.5) * cell - seedX, (j + 0.5) * cell - seedY)) / rw;
@@ -345,7 +257,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       if (t <= 0) return 1;
       return bayer4(i & 3, j & 3) / 16 < t ? 2 : 1;
     }
-    /** Is canvas point (x, y) under the iris cover? (No hover / click through it.) */
     function coveredAt(x: number, y: number) {
       if (irisOpen()) return false;
       setIris();
@@ -363,7 +274,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     };
     window.__recents = debug;
 
-    // ---------- drawing ----------
     function draw() {
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx!.globalAlpha = 1;
@@ -375,7 +285,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       const rects: Hit[] = [];
       const draws: Array<Hit & { mx: number; my: number; rot: number; r2: number }> = [];
       const pitch = colW + gap;
-      // Scroll pan: centred at mid-span, travel measured from the span.
       const travel = panPxRef.current > 0 ? panPxRef.current : H * SCROLL_TRAVEL_VH;
       const camY = (progressRef.current - 0.5) * travel;
       const yCam = py - camY;
@@ -394,13 +303,10 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
           for (const it of col.items) {
             const y0 = yoff + k * col.period + it.y;
             if (y0 > H + 200 || y0 + it.h < -200) continue;
-            // Lens: pull toward the centre and shrink with distance (barrel).
             const dx = x0 + colW / 2 - cx;
             const dy = y0 + it.h / 2 - cy;
             const r2 = (dx * dx + dy * dy) / R2;
             const f = 1 - warp * 0.3 * r2;
-            // (The time-based "frames pop in from the centre" entrance lived
-            // here; the scroll-driven pixel iris below replaces it.)
             const s = zoom * (1 - warp * 0.34 * r2);
             const mx = cx + dx * f * zoom;
             const my = cy + dy * f * zoom;
@@ -410,18 +316,11 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
             const y = my - h / 2;
             if (x > W || x + w < 0 || y > H || y + h < 0) continue;
             const key = `${cg}:${k}:${it.i}`;
-            // Frames lean into a fling, a little more toward the edges.
             const rot = tilt * (0.6 + 0.8 * Math.min(1, r2 * 2)) * (dx < 0 ? 1 : 0.85);
             draws.push({ x, y, w, h, i: it.i, key, mx, my, rot, r2 });
           }
         }
       }
-      // Paint FAR to NEAR: the lens pulls outer frames in toward the centre,
-      // so they can overlap the centre ones; painted in column order (left to
-      // right) the right side landed ON TOP of the frames at the front of the
-      // ball (owner bug). Sorting by distance from the centre, farthest first,
-      // keeps the front frames on top everywhere. Hit-testing walks `rects`
-      // last-to-first, so it follows the same stacking.
       draws.sort((p, q) => q.r2 - p.r2);
       for (const d of draws) {
         rects.push({ x: d.x, y: d.y, w: d.w, h: d.h, i: d.i, key: d.key });
@@ -437,7 +336,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx!.globalAlpha = 1;
       rectsRef.current = rects;
-      // Hover: orange keyline + a tag chip under the frame.
       const hr = hoverKey && !dragging ? rects.find((r) => r.key === hoverKey) : undefined;
       if (hr) {
         ctx!.strokeStyle = accent;
@@ -454,7 +352,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         ctx!.fillText(label, hr.x + 7, hr.y + hr.h + 12.5);
         (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "0px";
       }
-      // The iris, last, so nothing (keyline, chip) shows through its cover.
       let covered = 0;
       let white = 0;
       const irisDone = irisOpen();
@@ -490,7 +387,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       }
     }
 
-    // ---------- loop (parks off screen / hidden tab / idle under RM) ----------
     let visible = false;
     let running = false;
     let raf = 0;
@@ -544,21 +440,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       if (keepGoing) raf = requestAnimationFrame(tick);
       else running = false;
     }
-    // Off screen the loop is parked, so the bitmap keeps the last frame it drew
-    // (e.g. wide open, leaving past the hold). A cut jump (menu, End/Home,
-    // scrollbar drag, scroll restoration) can bring it back mid-seam, and the
-    // IntersectionObserver only reports that after the first visible frame has
-    // painted: 2-3 frames of photos where the iris should be closed. So a
-    // progress or iris change while parked redraws once, synchronously (the
-    // callers are ScrollTrigger callbacks, which run before that frame paints).
-    // Only cut jumps and the visibility edge hit this; normal scrolling draws in
-    // the loop.
     function drawParked() {
-      // Also redraw a parked plane when it is dirty (photos finished
-      // decoding): the plane mounts ~3vh ahead, so this draws (and uploads)
-      // the photos it opens on while it is still off screen. Before, the
-      // first photo draws waited for the iris's first frame at the Honours
-      // release, a one-off 40-50ms frame right where the page was moving.
       if (!dirty && progressRef.current === lastProgress && irisRef.current === lastIris) return;
       lastProgress = progressRef.current;
       lastIris = irisRef.current;
@@ -602,16 +484,12 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       wake();
     });
     layout();
-    // Seed the bitmap now (parked until the observer reports), so the first
-    // visible frame is already the right iris, not a blank or stale canvas.
     drawParked();
     if (document.fonts?.ready) document.fonts.ready.then(() => { dirty = true; wake(); });
 
-    // ---------- input ----------
     let down: { x: number; y: number; px: number; py: number; moved: number; touch: boolean } | null = null;
 
     function hitAt(x: number, y: number): Hit | null {
-      // Photos under the iris cover are not there yet: no hover, no open.
       if (coveredAt(x, y)) return null;
       const rects = rectsRef.current;
       for (let k = rects.length - 1; k >= 0; k--) {
@@ -628,8 +506,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       if (key === hoverKey) return;
       hoverKey = key;
       dirty = true;
-      // The voxel cursor reads body.style.cursor === "pointer" as a hover target
-      // (the convention the 3D scenes use). Only ever clear what we set.
       if (key) {
         document.body.style.cursor = "pointer";
         ownsCursor = true;
@@ -641,7 +517,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     }
 
     const onDown = (e: PointerEvent) => {
-      // Left button / touch / pen only: the middle button is PanCursor's.
       if (e.pointerType === "mouse" && e.button !== 0) return;
       const p = local(e);
       down = { x: p.x, y: p.y, px, py, moved: 0, touch: e.pointerType !== "mouse" };
@@ -665,17 +540,14 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       down.moved = Math.max(down.moved, Math.hypot(dx, dy));
       if (!dragging && down.moved > DRAG_SLOP) {
         dragging = true;
-        // Capture only once it's a drag, so a plain click stays a click.
         try {
           wrap!.setPointerCapture(e.pointerId);
         } catch {
-          /* pointer already gone */
         }
         setHover("");
       }
       if (dragging) {
         px = down.px + dx;
-        // Touch: vertical belongs to the page (touch-action: pan-y).
         if (!down.touch) py = down.py + dy;
         dirty = true;
       }
@@ -705,10 +577,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       down = null;
       idleSince = performance.now();
       dirty = true;
-      // A press that never became a drag is a click: the photo opens on the
-      // `click` that follows (onClick). Opening on pointerup instead let the
-      // touch-synthesised click land on the just-opened focus backdrop and
-      // close it again in the same tap.
       clickOk = canOpen && !wasDrag;
       wake();
     };
@@ -729,7 +597,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || openRef.current !== null) return;
-      // Vertical wheel is the page's (Lenis); only a horizontal-dominant swipe pans.
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
       px -= e.deltaX;
@@ -750,10 +617,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         wake();
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        // "The photo under the crosshair" (the plane's aria-label): measured
-        // from the crosshair (the iris seed), and never a photo still under
-        // the iris cover (the pointer path guards this in hitAt; the keyboard
-        // must too, or Enter opens a photo the reader cannot see yet).
         let best: Hit | null = null;
         let bestD = Infinity;
         for (const r of rectsRef.current) {
@@ -805,7 +668,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     };
   }, [photos, progressRef, panPxRef, irisRef, wakeRef, openFocus]);
 
-  // ---------- focus view ----------
   const N = photos.length;
   const shown = open !== null && N ? photos[((open % N) + N) % N] : null;
   const shownIdx = open !== null && N ? ((open % N) + N) % N : 0;
@@ -819,7 +681,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     wakeLoopRef.current();
   }, []);
 
-  // Scroll lock for the life of the focus view (released on every path).
   useEffect(() => {
     if (!isOpen) return;
     lockScroll("recents-focus");
@@ -838,7 +699,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     };
   }, [isOpen, close]);
 
-  // FLIP: the print grows out of the frame it was opened from.
   useLayoutEffect(() => {
     const from = fromRectRef.current;
     fromRectRef.current = null;

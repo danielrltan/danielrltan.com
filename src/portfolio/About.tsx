@@ -15,73 +15,10 @@ import { scrollToY } from "../scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/**
- * About: the BENTO DASHBOARD, held still under the Projects sheet.
- *
- * The section is an opaque light-grey bento grid that "boots up" panel by
- * panel. The isometric room render (/render.webp) is the feature centerpiece;
- * two info cards sit BEHIND it (the room's transparent margins let them peek
- * through, the room silhouette occludes the rest).
- *
- * ARRIVAL TRIO (banner, name card, room render): revealed while About is still
- * parked under the opaque, settled hero (heroHandoff.armed, set by the hero
- * wipe controller; the `about-arrive` trigger is the fallback), so the hero's
- * pixel iris opens onto a populated room and its first frames carry no React
- * commit and no image first paint. The banner's "ABOUT" decode is cued
- * separately (heroHandoff.cue: iris about a third open / hero fade start) so it
- * plays where it can be seen.
- *
- * DESKTOP: the rest of the bento (portrait, Currently, Exploring, Studying,
- * Reach, Location) builds ALL AT ONCE, no stagger (owner 2026-10-06: the
- * one-by-one boot across the pin "looks cluttered"). It fires on the hero's
- * cue (the iris about a third open), so the panels build where they can be
- * seen; the non-pinning `about-rest` trigger also reveals them as a fallback
- * (a load, refresh or jump past the hero). Reveals are imperative
- * class toggles (zero React renders per scroll frame) and LATCH: coming back
- * up from the Mac shows the finished dashboard, never a blank sheet.
- *
- * SEAM (owner brief 2026-10-06: section boundaries never stop the page). About
- * no longer pins. On the desk layout the section is 100svh + a dwell + the
- * cover with a sticky inner .about-hold (src/seams/stack.css, keyed on this
- * section's data-seam-stack), so the parked room stays still from the hero
- * hand-off on: uncovered for --seam-about-dwell (owner 2026-10-07: without it
- * the page "just lets you fly by the about"), then the Projects sheet rises
- * 1:1 over it (the Mac side lives in Macintosh.tsx). One seam rides that
- * curtain here: `about-projects` stops painting the hold and pauses the room
- * bob once the sheet covers it. The "my room in real life!" arrow stays put
- * (owner 2026-10-26: the scroll-linked swivel that turned it down at the
- * arriving Mac, gate G3, is gone).
- *
- * NARROW (MQ.narrow: ≤900px, or a phone on its side) has no hold and no
- * curtain (mirrors Work): a pinned, internally-scrolling stage was a nested
- * scroll-trap inside the page pin. The bento collapses to a compact column
- * that flows + scrolls with the page; each cell rises in once as it enters
- * (useReveal, 400ms / 12px), and the room render is neither rendered nor
- * decoded (about.css hides it there anyway).
- *
- * prefers-reduced-motion: every cell is force-revealed (no transforms), so
- * the dashboard is fully readable without the choreography. No hold either:
- * the section is plain 100vh flow (stack.css gates the hold on motion).
- */
-
-/**
- * "My room in real life!" callout: a hand-drawn arrow, rasterised onto a
- * pixel grid so it speaks the same Offbit pixel language as the wordmarks.
- * Built once at module load: a long, shallow quadratic curve that leaves the
- * label heading left and sags slightly to a tip just above the room's
- * top-right wall, stamped 3 cells thick, plus two barbs swept back from the
- * tip along the curve's final direction. Unit squares, drawn crispEdges, so
- * it stays sharp at any size.
- *
- * The cells are split into ordered SEGMENTS (each cell belongs to the first
- * segment that stamps it): the shaft from tail to tip, then both barbs
- * together from the tip outward. about.css shows them one after another, so
- * the arrow draws itself in after the bento has built (.is-drawn).
- */
 function rasterArrow(): string[] {
   const seen = new Set<string>();
   const segs: string[][] = [];
-  const T = 3; // stroke thickness in cells
+  const T = 3;
   const dot = (seg: number, x: number, y: number) => {
     for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
       const c = `${Math.round(x) + i},${Math.round(y) + j}`;
@@ -90,14 +27,12 @@ function rasterArrow(): string[] {
       (segs[seg] ??= []).push(c);
     }
   };
-  const SHAFT = 14, HEAD = 4; // segment counts
-  const [x0, y0, cx, cy, x1, y1] = [56, 6, 34, 6, 2, 15]; // start, control, tip
+  const SHAFT = 14, HEAD = 4;
+  const [x0, y0, cx, cy, x1, y1] = [56, 6, 34, 6, 2, 15];
   for (let i = 0; i <= 640; i++) {
     const t = i / 640, u = 1 - t;
     dot(Math.min(SHAFT - 1, Math.floor(t * SHAFT)), u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1);
   }
-  // Arrowhead: two straight barbs swept back from the tip, ±40° off the
-  // curve's final direction.
   const len = Math.hypot(cx - x1, cy - y1), bx = (cx - x1) / len, by = (cy - y1) / len;
   for (let i = 0; i <= 13; i++) {
     for (const a of [0.7, -0.7]) {
@@ -105,24 +40,17 @@ function rasterArrow(): string[] {
       dot(SHAFT + Math.min(HEAD - 1, Math.floor((i / 14) * HEAD)), x1 + ax * i, y1 + ay * i);
     }
   }
-  // One slot per draw step (--i), in the owner's draw order.
   return Array.from({ length: SHAFT + HEAD }, (_, k) =>
     (segs[k] ?? []).map((c) => { const [x, y] = c.split(","); return `M${x} ${y}h1v1h-1z`; }).join(""));
 }
 const ROOM_ARROW_SEGS = rasterArrow();
 
-/** The rest of the bento, revealed together after the arrival trio. */
 const BENTO_REST = ["portrait", "now", "explore", "study", "reach", "loc"]
   .map((key) => `.card.c-${key}`)
   .join(", ");
 
-/** One sweep down the whole bento (owner 2026-10-09: "a full sweep down each
- *  layer rather than restarting each layer"): every card's build is timed off
- *  its place in the grid, so the build edge + orange scan line travel at ONE
- *  speed from the top card to the bottom row instead of each card starting
- *  its own wipe. about.css reads --sweep-delay / --sweep-dur / --sweep-steps. */
 const SWEEP_MS = 1100;
-const SWEEP_STEPS = 30; // chunky steps over the whole span (the stepped pixel voice)
+const SWEEP_STEPS = 30;
 function timeSweep(cards: HTMLElement[]) {
   const rects = cards.map((c) => c.getBoundingClientRect());
   const top = Math.min(...rects.map((r) => r.top));
@@ -136,43 +64,28 @@ function timeSweep(cards: HTMLElement[]) {
   });
 }
 
-/** Arrival trio selectors, in reveal (stagger) order. */
 const ARRIVAL = [".about-banner", ".card.c-name", ".card.c-render"];
 
-/** Latch one element revealed, staggered by `order` (--reveal-order). */
 function reveal(el: Element | null | undefined, order: number) {
   if (!el || el.classList.contains("is-revealed")) return;
   (el as HTMLElement).style.setProperty("--reveal-order", String(order));
   el.classList.add("is-revealed");
 }
 
-/** Draw the room callout's arrow in (latched; about.css times it to start
- *  once the cells revealed alongside it have built). */
 function drawCallout(root: Element) {
   const c = root.querySelector<HTMLElement>(".about-room-callout");
   if (!c || c.classList.contains("is-drawn")) return;
   c.classList.add("is-drawn");
 }
 
-/** Cells the narrow layout reveals on enter (incl. the room cell on tablets;
- *  it is not rendered on roomless phones). */
 const NARROW_REVEAL = ".about-banner, .about-grid > .card";
 
 export function About() {
   const sectionRef = useRef<HTMLElement>(null);
   const roomRef = useRef<HTMLImageElement>(null);
   const [reducedMotion, setReducedMotion] = useState(() => reducedMotionPref.value);
-  /* Mirror the CSS bento breakpoint (MQ.narrow collapses the bento) so the
-     reveal schedule matches the layout the user actually sees. Live (follows
-     resize / rotation) and initialised synchronously, so there is no
-     desktop→mobile flash on first paint and no room-render request on a
-     phone. */
   const mobile = useMedia(MQ.narrow);
-  /* The room render is skipped only on roomless layouts (MQ.roomless: ≤600,
-     or a phone on its side), so phones never request it; tablets (601-900)
-     keep it as the first stacked cell, where the hero's iris opens onto it. */
   const roomless = useMedia(MQ.roomless);
-  /* The ONLY React state left in the reveal: the header decode cue. */
   const cue = useSyncExternalStore(
     heroHandoff.subscribe,
     () => heroHandoff.cue,
@@ -181,24 +94,16 @@ export function About() {
 
   useEffect(() => reducedMotionPref.subscribe(setReducedMotion), []);
 
-  /* Warm the room render's decode so its first paint (under the parked,
-     covered stage) never lands on a scroll frame. Roomless phones never
-     render the room. */
   useEffect(() => {
     if (roomless) return;
     roomRef.current?.decode?.().catch(() => {});
   }, [roomless]);
 
-  /* Narrow: each cell rises in once as it scrolls into view (shared reveal
-     primitive; about.css owns the hidden pose + transition). Reduced motion
-     is handled below (force-reveal). */
   useReveal(sectionRef, {
     selector: NARROW_REVEAL,
     enabled: mobile && !reducedMotion,
   });
 
-  /* Arrival trio: reveal once the hero wipe controller arms it (the hero is
-     settled and opaque above), or on the about-arrive fallback trigger. */
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
@@ -212,8 +117,6 @@ export function About() {
       id: "about-arrive",
       trigger: el,
       start: "top 92%",
-      // Active from the arrival point to the page end, so a load at or below
-      // it fires onEnter on the first refresh (reveal immediately).
       end: "max",
       onEnter: () => heroHandoff.set("armed"),
     });
@@ -223,7 +126,6 @@ export function About() {
     };
   }, []);
 
-  /* Reduced motion: force-reveal every cell up front (no stagger). */
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || !reducedMotion) return;
@@ -231,18 +133,12 @@ export function About() {
     drawCallout(el);
   }, [mobile, reducedMotion, roomless]);
 
-  /* Room callout: desktop draws it with the bento (revealRest below). Narrow
-     has no bento build, so it draws on the hero's cue (the fade onto the
-     room). Also catches a callout that mounts late (a resize that gains the
-     room) after its trigger already passed. */
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || roomless || !cue) return;
     if (mobile || el.querySelector(".card.c-portrait.is-revealed")) drawCallout(el);
   }, [mobile, roomless, cue]);
 
-  /* Room bob runs only while the section is on screen (about.css pauses it
-     otherwise). */
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -257,13 +153,7 @@ export function About() {
     const el = sectionRef.current;
     if (!el) return;
 
-    // NARROW: no hold at all (stack.css gates the sticky .about-hold to the
-    // desk layout). A pinned or held bento on a phone was a nested
-    // scroll-trap; on narrow the bento is a plain stacked column that scrolls
-    // with the page, and the cells rise in on enter (useReveal above).
     if (mobile) {
-      // A breakpoint flip changes this section's height (200svh held on desk,
-      // auto when stacked): refresh so every trigger BELOW recomputes its start.
       const html = document.documentElement;
       if (!html.classList.contains("loading-active")) {
         requestScrollRefresh();
@@ -271,8 +161,6 @@ export function About() {
       return;
     }
 
-    // The rest of the bento builds in one go (order 0 = no cascade). Latched:
-    // reveal() skips cells that are already revealed.
     let done = false;
     const revealRest = () => {
       if (done) return;
@@ -287,13 +175,6 @@ export function About() {
       if (heroHandoff.cue) revealRest();
     });
 
-    // Fallback for a visitor who lands at or past About's top without the
-    // cue (a load, refresh or jump past the hero). This used to ride the
-    // about-pin's update/refresh; About no longer pins (seam overhaul,
-    // 2026-10-06: it holds still in its sticky .about-hold while the Projects
-    // sheet rises over it), so a NON-pinning trigger from About's top to the
-    // page end does the same job. Never on about-arrive's onEnter (top 92%):
-    // that would build the panels under the opaque hero, out of sight.
     const st = ScrollTrigger.create({
       id: "about-rest",
       trigger: el,
@@ -301,13 +182,9 @@ export function About() {
       end: "max",
       onUpdate: revealRest,
       onRefresh: (self) => {
-        // A refresh at rest above it (progress 0, the hero still on screen)
-        // must not build the panels out of sight; the cue does that.
         if (self.progress > 0) revealRest();
       },
     });
-    // Desk <-> narrow flips change this section's height: refresh once the
-    // loader is gone so every trigger below re-reads its start.
     const stopLoaderWatch = refreshScrollOnLoaderLift();
     return () => {
       unsubCue();
@@ -316,12 +193,6 @@ export function About() {
     };
   }, [mobile]);
 
-  /* about -> projects, About side (seam overhaul; the Mac side is
-     Macintosh.tsx). The Projects sheet rises 1:1 over the still room; once it
-     covers About completely (the sheet's top at the viewport top), the hold
-     stops painting and the room bob pauses (html[data-about-covered],
-     about.css). Desk only: elsewhere nothing covers About. A class-like
-     toggle, not a per-frame write. Driven by the sheet, an in-flow trigger. */
   useEffect(() => {
     const el = sectionRef.current;
     const hold = el?.querySelector<HTMLElement>(".about-hold");
@@ -345,12 +216,6 @@ export function About() {
     });
   }, []);
 
-  /* Keyboard focus under the curtain (desk only: nothing covers About
-     elsewhere). About's links stay where they are while the Projects sheet
-     slides over them, so Tab could land on one the sheet hides (an obscured
-     focus ring, WCAG 2.4.11). Retract the sheet instead: scroll back to
-     About's top, where the sheet sits just below the viewport. Not `inert`:
-     the visible top half must stay usable with a mouse. */
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || mobile) return;
@@ -370,31 +235,18 @@ export function About() {
     <section
       ref={sectionRef}
       className="portfolio-section portfolio-about"
-      /* Seam layout flag (src/seams/stack.css): on the desk layout the
-         section is 100svh + dwell + cover and .about-hold sticks, so About
-         holds still, then sits under the rising Projects sheet. Static: only this file sets it. */
       data-seam-stack=""
     >
-      {/* The sticky inner wrapper (stack.css). The section root stays in
-          flow: it is the registry selector, the jump target and every
-          trigger's element; nothing ever measures the stuck hold. */}
       <div className="about-hold">
       <div className="about-stage">
-        {/* TOP CHROME: wayfinding crumb + status. The big "ABOUT" wordmark
-            is aria-hidden chrome; the real <h2> below carries the heading
-            for assistive tech / SEO. */}
         <header className="about-banner" aria-hidden="true">
           <div className="about-banner-meta">
             <span className="about-crumb-idx">01</span>
-            {/* Desktop crumb: "01 danielrltan.com" (owner removed the orange
-                dash between them). Narrow keeps only the number tag. */}
             <span className="about-banner-domain">danielrltan.com</span>
           </div>
           <p className="about-banner-title">
             <ScrambleText text="About" play={cue} />
           </p>
-          {/* "My room in real life!": a pixel hand-drawn arrow from the top-right
-              corner down onto the room. Only where the room renders. */}
           {!roomless && (
             <div className="about-room-callout">
               <span className="about-room-callout-text">my room in real life!</span>
@@ -407,17 +259,9 @@ export function About() {
           )}
         </header>
 
-        {/* DOM-real <h2> for assistive tech + SEO. The painted "ABOUT"
-            wordmark above is aria-hidden, so this is the section's only
-            programmatic heading: present even though it's visually hidden. */}
         <h2 className="about-sr-heading">About Daniel Tan</h2>
 
-        {/* BENTO GRID. Depth: behind-cards (Currently / Exploring) carry a
-            low z-index and tuck under the render's transparent margins; the
-            render cell + room art occlude them. The two chips float on top
-            (high z-index). */}
         <div className="about-grid">
-          {/* NAME + LEDE */}
           <div className="card c-name">
             <div className="pad">
               <div className="c-name-top">
@@ -437,9 +281,6 @@ export function About() {
             </div>
           </div>
 
-          {/* FEATURE RENDER — the centerpiece. Cell is transparent so only
-              the room art paints; the transparent PNG margins let the behind
-              cards show through, while the room silhouette occludes them. */}
           {!roomless && (
             <div className="card c-render">
               <div className="render-frame">
@@ -448,11 +289,7 @@ export function About() {
             </div>
           )}
 
-          {/* PORTRAIT */}
           <div className="card c-portrait">
-            {/* Photo + caption STACKED and hugging the right edge so the central
-                floating room only overlaps the empty inner half, never the
-                portrait. */}
             <div className="portrait-wrap">
               <img
                 className="about-portrait"
@@ -470,7 +307,6 @@ export function About() {
             </div>
           </div>
 
-          {/* CURRENTLY — behind, peeks under the render's LEFT margin. */}
           <dl className="card c-now c-info behind">
             <div className="pad">
               <dt className="label">Currently</dt>
@@ -500,7 +336,6 @@ export function About() {
             </div>
           </dl>
 
-          {/* EXPLORING — behind, peeks under the render's RIGHT margin. */}
           <dl className="card c-explore c-info behind">
             <div className="pad">
               <dt className="label">Exploring</dt>
@@ -518,7 +353,6 @@ export function About() {
             </div>
           </dl>
 
-          {/* STUDYING */}
           <dl className="card c-study c-info">
             <div className="pad">
               <dt className="label">Studying</dt>
@@ -538,7 +372,6 @@ export function About() {
             </div>
           </dl>
 
-          {/* REACH */}
           <dl className="card c-reach c-info">
             <div className="pad">
               <dt className="label">Reach</dt>
@@ -549,17 +382,12 @@ export function About() {
                     href="mailto:hello@danielrltan.com"
                     onClick={() => track("contact_email", { context: "about" })}
                   >
-                    {/* <wbr>: the only places a narrow card may wrap the
-                        address (after the @, before the .com). */}
                     hello@<wbr />
                     <span className="accent">danielrltan</span>
                     <wbr />.com
                   </a>
                   <span className="hint">Replies &lt; 24h</span>
                 </span>
-                {/* Not buttons: a comms "switchboard" — each channel is a row an
-                    orange bar wipes across on hover, with the handle + an
-                    external mark. Ties into the site's channel-dial language. */}
                 <ul
                   className="reach-channels"
                   aria-label="Find Daniel elsewhere"
@@ -631,7 +459,6 @@ export function About() {
             </div>
           </dl>
 
-          {/* LOCATION */}
           <dl className="card c-loc c-info">
             <div className="pad">
               <dt className="label">Location</dt>

@@ -1,6 +1,3 @@
-/* Live boot loader: ONE big number climbing on the International Orange
-   scrim, nothing else. White ink only, so the hand-off to the hero signature
-   draw on the same orange field stays seamless. transform/opacity-only outro. */
 .boot-loader {
   position: fixed;
   inset: 0;
@@ -12,27 +9,14 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: opacity var(--t-slow) var(--ease-out); /* = LOADER_FADE_MS (DUR.slow) */
+  transition: opacity var(--t-slow) var(--ease-out);
   will-change: opacity;
 }
 .boot-loader.is-complete {
-  /* The REVEAL: the scrim (held "100") fades out in place onto the identical
-     orange hero field that has composed BENEATH it — a clean crossfade to the
-     ready hero, no lift. Kept in sync with LOADER_FADE_MS (types.ts). */
   opacity: 0;
   pointer-events: none;
 }
 
-/* The voxel build stage (voxelBuild.ts). Everything is placed from one voxel
-   size --s, in container units, so index.html's static #boot-screen "0" can
-   mirror the count's box exactly (same formulas in vh / vmin there):
-     scene  6s × 5.4s, top 50% - 3.76s   (the whole block is 7.52s tall,
-     count  1.25s type, top 50% + 1.96s   centred on the stage)
-     meta   0.28s type, top 50% + 3.45s
-   Type is the site's Geist, not a pixel face (owner 2026-11-22: the VT323
-   readout looked "extremely vibecoded"). Sizes are set so the digits keep
-   VT323's on-screen height (Geist's figures are ~0.71em tall, VT323's
-   ~0.55em). */
 .vbuild-stage {
   position: absolute;
   inset: 0;
@@ -69,7 +53,6 @@
   top: calc(var(--s) * 0.9);
   transform-style: preserve-3d;
 }
-/* The build plate: a dashed footprint the blocks land on. */
 .vbuild__floor {
   position: absolute;
   width: calc(var(--g) * 4.2);
@@ -80,8 +63,6 @@
   border: 2px dashed rgba(255, 255, 255, 0.45);
   transform: translateY(calc(var(--s) * 0.5)) rotateX(90deg);
 }
-/* A block drops from 4 voxels up with a little overshoot when its share of
-   the count lands. */
 .vbuild__cube {
   position: absolute;
   transform-style: preserve-3d;
@@ -103,8 +84,6 @@
 .vbuild.is-reduced .vbuild__cube {
   transition: none;
 }
-/* Faces shade by hue shift, not darkening: white top, peach / light-orange
-   sides, rust underside. */
 .vbuild__f {
   position: absolute;
   width: var(--s);
@@ -143,7 +122,6 @@
   opacity: 0.85;
 }
 
-/* Reduced motion: the count snaps to target; the fade is instant. */
 @media (prefers-reduced-motion: reduce) {
   .boot-loader {
     transition: none !important;

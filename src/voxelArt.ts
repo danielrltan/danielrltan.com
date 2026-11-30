@@ -1,27 +1,4 @@
-/**
- * Voxel cursor art: every pointer state the site shows, rebuilt as extruded
- * pixel voxels and drawn on a 2D canvas with our own rotation + perspective
- * (no three.js on the cursor path).
- *
- * Glyphs are RASTERISED FROM THE ORIGINAL SVG PATHS (the old public/Cursor.svg,
- * Cursor-Hover.svg, Pan-Neutral.svg and Pan-Direction.svg, which these replace;
- * their path data is inlined below, coordinates unchanged), sampled 4×4 per cell
- * and kept where coverage ≥ 45 %, so the voxel dart is the site's own dart, not
- * a generic arrow. Each glyph's cells are relative to its hotspot (the arrow's
- * tip; the pan art's anchor), so the hotspot never moves between states.
- *
- * LEGIBILITY (owner: must read on orange): the face is charcoal (#1B1B1F, the
- * one tone that reads on white, solid orange and the dotted hero), the
- * extrusion walls are hue-shifted orange → deep orange → rust, and a white
- * keyline wraps the WHOLE extruded volume (every layer is stroked white before
- * any layer is filled, so only the outer silhouette's keyline survives), with a
- * soft offset shadow under it. On orange the walls may sit close to the field,
- * but the keyline and rust far wall still draw the block.
- */
-
-/** Cursor.svg is 151 wide and renders 32 px wide: px per SVG unit. */
 export const SVG_PX = 32 / 151;
-/** Screen px per voxel. */
 export const VOXEL = 1.9;
 
 type Pt = [number, number];
@@ -36,9 +13,8 @@ function inPoly(x: number, y: number, poly: Pt[]) {
   return inside;
 }
 
-/** Rasterise SVG-space polygons to cells relative to `anchor` (SVG units). */
 function rasterise(polys: Pt[][], anchor: Pt): Cells {
-  const c = VOXEL / SVG_PX; // SVG units per cell
+  const c = VOXEL / SVG_PX;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of polys) for (const [x, y] of p) {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
@@ -63,7 +39,6 @@ function rasterise(polys: Pt[][], anchor: Pt): Cells {
 const rect = (x: number, y: number, w: number, h: number, m?: number[]): Pt[] => {
   const pts: Pt[] = [[0, 0], [w, 0], [w, h], [0, h]];
   if (!m) return pts.map(([u, v]) => [x + u, y + v]);
-  // SVG matrix(a b c d e f) applied to the rect at its own origin
   return pts.map(([u, v]) => [m[0] * (x + u) + m[2] * (y + v) + m[4], m[1] * (x + u) + m[3] * (y + v) + m[5]]);
 };
 const rotAbout = (deg: number, cx: number, cy: number) => {
@@ -71,11 +46,9 @@ const rotAbout = (deg: number, cx: number, cy: number) => {
   return [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
 };
 
-// --- Cursor.svg: the dart. Tip (19.9652, 14.4321) is the hotspot.
 const DART: Pt[] = [[43.1366, 132.529], [19.9652, 14.4321], [126.356, 72.724], [73.9493, 87.9276]];
 export const ARROW = rasterise([DART], [19.9652, 14.4321]);
 
-// --- Cursor-Hover.svg: the same dart (tip 78.0951, 68.2525) + three sparks.
 const HOVER_TIP: Pt = [78.0951, 68.2525];
 export const SPARKS = rasterise(
   [
@@ -86,7 +59,6 @@ export const SPARKS = rasterise(
   HOVER_TIP,
 );
 
-// --- Pan-Neutral.svg: up + down darts about the anchor (74, 150.8).
 export const PAN_NEUTRAL = rasterise(
   [
     [[23.1133, 125.549], [73.2164, 16.1247], [125.593, 125.549], [74.1637, 107.311]],
@@ -95,8 +67,6 @@ export const PAN_NEUTRAL = rasterise(
   [74, 150.8],
 );
 
-// --- Pan-Direction.svg: the down dart + three motion feathers, anchor
-// (73.5, 46). The UP state is this flipped vertically about the anchor.
 export const PAN_DOWN = rasterise(
   [
     [[124.456, 71.4], [74.3531, 180.824], [21.9765, 71.4], [73.4058, 89.6373]],
@@ -108,27 +78,18 @@ export const PAN_DOWN = rasterise(
 );
 export const PAN_UP: Cells = PAN_DOWN.map(([x, y]) => [x, -1 - y]);
 
-// ------------------------------------------------------------------ render
-
 export interface Pose {
-  /** Tilt about X / Y (radians). */
   rx: number;
   ry: number;
-  /** Extrusion depth multiplier (1 = full, ~0.2 = pressed flat). */
   depth: number;
-  /** Uniform scale about the hotspot. */
   scale: number;
 }
 
-const WALLS = ["#ff7a2e", "#e04800", "#c23d00", "#8f2a00"]; // near → far
+const WALLS = ["#ff7a2e", "#e04800", "#c23d00", "#8f2a00"];
 export const CHAR = "#1b1b1f";
 const LAYERS = 5;
-const F = 220; // focal length (px)
+const F = 220;
 
-/**
- * Draw `cells` as an extruded voxel block with its hotspot at (ox, oy) in CSS
- * px. `ctx` must be in CSS px (its transform is restored after).
- */
 export function drawVoxels(
   ctx: CanvasRenderingContext2D,
   cells: Cells,
@@ -150,8 +111,6 @@ export function drawVoxels(
     const k = F / (F - z2);
     return [ox + x1 * k, oy + y2 * k];
   };
-  // One layer = the cells under an affine map (cell units → screen), which is
-  // exact for a flat slab and close enough under this mild perspective.
   const setLayer = (z: number) => {
     const o = P(0, 0, z), ex = P(U, 0, z), ey = P(0, U, z);
     ctx.setTransform(dpr * (ex[0] - o[0]), dpr * (ex[1] - o[1]), dpr * (ey[0] - o[0]), dpr * (ey[1] - o[1]), dpr * o[0], dpr * o[1]);
@@ -162,7 +121,6 @@ export function drawVoxels(
   const zs: number[] = [];
   for (let l = LAYERS; l >= 0; l--) zs.push(lift - l * step);
 
-  // Shadow: the face silhouette, offset down-right and soft.
   if (opts.shadow !== false) {
     ctx.save();
     setLayer(zs[0]);
@@ -172,9 +130,7 @@ export function drawVoxels(
     ctx.fill(path);
     ctx.restore();
   }
-  // Keyline pass: every layer stroked white first, so after the fills only
-  // the OUTER silhouette of the whole volume keeps its keyline.
-  const kw = 2.4 / U; // ~1.2 px each side, in cell units
+  const kw = 2.4 / U;
   ctx.strokeStyle = "#ffffff";
   ctx.lineJoin = "miter";
   for (const z of zs) {
@@ -186,20 +142,12 @@ export function drawVoxels(
   zs.forEach((z, i) => {
     setLayer(z);
     const isFace = i === zs.length - 1;
-    // far layers darkest (hue shift toward rust), near walls lightest
     ctx.fillStyle = isFace ? (opts.face ?? CHAR) : walls[Math.min(walls.length - 1, Math.floor(((zs.length - 2 - i) / (zs.length - 1)) * walls.length))];
     ctx.fill(path);
   });
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-/**
- * The click burst: "exclamations" (1-voxel spark bars like the hover art's
- * three) pointing out from the hotspot, starting `radius` px out and `len`
- * voxels long. They fan over the OPEN 240° around the tip and skip the wedge
- * the arrow's own body fills (down-right, ~20-80° in screen angles), so
- * nothing fires through the cursor. Rebuilt per frame (7 short bars).
- */
 const BURST_ANGLES = [105, 145, 185, 225, 265, 305, 345].map((d) => (d * Math.PI) / 180);
 export function sparkBurst(radius: number, len: number): Cells {
   const out: Cells = [];
@@ -219,8 +167,6 @@ export function sparkBurst(radius: number, len: number): Cells {
   return out;
 }
 
-/** Cells covered by a polygon given in cell units (4x4 samples, keep >= 7/16,
- *  the same rule as the SVG glyphs above). */
 function rasterPoly(poly: Pt[]): Cells {
   const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
   const out: Cells = [];
@@ -234,16 +180,6 @@ function rasterPoly(poly: Pt[]): Cells {
   return out;
 }
 
-/**
- * One knob spark (KnobSparks), laid out in SCREEN px: a wedge from `r0` to
- * `r0 + len` px out from the hotspot along screen angle `a` (radians, y down),
- * `w0` px wide at the inner end and `w1` at the tip, as it will appear once
- * drawVoxels applies `pose` (face layer at `lift`). The pose's tilt squashes
- * and shears the cell grid, so a fan laid out in cell space lands uneven on
- * screen (owner, 2026-10-06: the bottom spark sat ~9 px closer and turned);
- * mapping the wedge's corners back through the inverse of that face-layer
- * map puts every spark at exactly its distance and angle.
- */
 export function sparkBar(a: number, r0: number, len: number, w0: number, w1: number, pose: Pose, lift = 0): Cells {
   const cxr = Math.cos(pose.rx), sxr = Math.sin(pose.rx), cyr = Math.cos(pose.ry), syr = Math.sin(pose.ry);
   const U = VOXEL * pose.scale;
@@ -255,7 +191,6 @@ export function sparkBar(a: number, r0: number, len: number, w0: number, w1: num
     const k = F / (F - z2);
     return [x1 * k, y2 * k];
   };
-  // Face-layer map, cell units -> screen px (the same affine drawVoxels uses).
   const o = P(0, 0, lift), ex = P(U, 0, lift), ey = P(0, U, lift);
   const m00 = ex[0] - o[0], m10 = ex[1] - o[1], m01 = ey[0] - o[0], m11 = ey[1] - o[1];
   const det = m00 * m11 - m01 * m10;

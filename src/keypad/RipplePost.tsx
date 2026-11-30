@@ -2,42 +2,8 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-/**
- * Screen-space "spacetime ripple" post-process for the keypad scene.
- *
- * WHY a post-process and not a backdrop effect: earlier versions painted
- * an expanding ring INTO the rice backdrop, which always read as a flat
- * elliptical gradient (the user's repeated "cheap" call). This instead
- * renders the WHOLE scene (backdrop + 3D keypad + screen text) to an
- * offscreen buffer, then a fullscreen pass REFRACTS the entire viewport
- * along expanding concentric rings - so a press visibly warps the keypad
- * itself, the grains, and the screen, like a shockwave through the
- * medium. Nothing is "drawn"; existing pixels are bent.
- *
- * Pipeline (this component OWNS the render loop via a priority-1
- * useFrame; mounting it disables R3F's auto-render):
- *   PASS 1: scene -> linear FBO (no tone map / no encode; three skips
- *           both when the target is a render target).
- *   PASS 2: fullscreen quad -> canvas. Samples the FBO at ripple-
- *           displaced UVs, applies ACES tone mapping + sRGB encode
- *           inline (reproducing the canvas's gl pipeline exactly), with
- *           a touch of chromatic split + caustic lift at each wavefront
- *           for a refractive, glassy read.
- *
- * Reduced motion: KeypadScene never stamps pulses under
- * prefers-reduced-motion, so the displacement stays zero and this
- * degrades to a transparent 1:1 blit.
- */
-
-// Concurrent ripple slots. Rapid presses each take their OWN slot
-// (round-robin), so an in-flight wave always completes instead of
-// restarting from the middle on spam clicks. 5 slots x ~1.2s life means
-// stealing a live slot needs sustained >4 clicks/s, and the stolen slot
-// is always the oldest/most-faded one.
 const PULSE_SLOTS = 5;
 
-/** One ripple: start = performance.now() stamp (-1 = idle), origin in
- *  canvas UV (0..1, Y-down to match the cursor convention). */
 export interface Pulse {
   start: number;
   strength: number;
@@ -64,10 +30,6 @@ export function createPulseChannel(): PulseChannel {
   };
 }
 
-/** Stamp a new ripple into the next slot (round-robin). Presses within
- *  70ms collapse into one wave: a single gesture can emit pointer +
- *  synthetic events back-to-back, and two waves born a frame apart read
- *  as a glitch, not as two ripples. */
 export function stampPulse(
   ch: PulseChannel,
   strength: number,
@@ -85,11 +47,9 @@ export function stampPulse(
   ch.next = (ch.next + 1) % PULSE_SLOTS;
 }
 
-// Seconds a ripple lives before its slot frees. Tuned to the middle
-// ground: fluid but not sluggish.
 const PULSE_LIFE = 1.8;
 
-const POST_VERT = /* glsl */ `
+const POST_VERT = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -97,19 +57,16 @@ const POST_VERT = /* glsl */ `
   }
 `;
 
-const POST_FRAG = /* glsl */ `
+const POST_FRAG = `
   #define N ${PULSE_SLOTS}
   precision highp float;
   uniform sampler2D uScene;
-  uniform vec2 uResolution;      // drawing-buffer px (for aspect)
-  uniform vec3 uPulses[N];       // x = age (s, <0 idle), yz = origin UV (Y-down)
+  uniform vec2 uResolution;
+  uniform vec3 uPulses[N];
   uniform float uPulseStr[N];
   uniform float uToneExposure;
   varying vec2 vUv;
 
-  // three.js ACESFilmicToneMapping, inlined (the scene's gl pipeline is
-  // ACES @ exposure 1.05; pass 1 renders to an FBO so three applies
-  // neither tone map nor encode, we reproduce both here).
   vec3 RRTAndODTFit(vec3 v) {
     vec3 a = v * (v + 0.0245786) - 0.000090537;
     vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
@@ -141,28 +98,20 @@ const POST_FRAG = /* glsl */ `
   void main() {
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // Accumulate the radial displacement contributed by every live
-    // ripple. Each is a finite-width annulus chasing an expanding
-    // radius, carrying a few sine oscillations (concentric water rings)
-    // in its wake, decaying with age and spreading thinner with radius.
     vec2 disp = vec2(0.0);
     float caustic = 0.0;
     for (int i = 0; i < N; i++) {
       if (uPulses[i].x < 0.0) continue;
       float t = uPulses[i].x;
-      // Origin: cursor UV is Y-down; vUv is Y-up. Flip to match.
       vec2 o = vec2(uPulses[i].y, 1.0 - uPulses[i].z);
       vec2 d = (vUv - o) * vec2(aspect, 1.0);
       float r = length(d);
       vec2 dir = r > 1e-4 ? d / r : vec2(0.0);
 
-      // MIDDLE GROUND (snappy 1.25 was too aggressive, slow 0.55 was
-      // sluggish): a moderate expansion with a soft-ish band and broad
-      // swells - fluid and readable without dragging.
-      float front = r - 0.85 * t;          // signed dist to the leading ring
-      float w = 0.11;                       // soft annulus
+      float front = r - 0.85 * t;
+      float w = 0.11;
       float env = exp(-(front * front) / (2.0 * w * w));
-      float osc = sin(front * 38.0);        // broad-but-defined swells
+      float osc = sin(front * 38.0);
       float decay = exp(-t * 1.9) / (1.0 + r * 1.7);
       float amp = 0.012 * uPulseStr[i];
 
@@ -172,8 +121,6 @@ const POST_FRAG = /* glsl */ `
 
     vec2 suv = vUv + disp;
 
-    // Chromatic refraction: split R/B a hair along the displacement so
-    // the wavefront glints like a real lens, not a uniform shift.
     vec2 cdir = length(disp) > 1e-5 ? normalize(disp) : vec2(0.0);
     float camt = min(length(disp) * 0.45, 0.0024);
     vec3 hdr;
@@ -182,8 +129,6 @@ const POST_FRAG = /* glsl */ `
     hdr.b = texture2D(uScene, suv - cdir * camt).b;
     float alpha = texture2D(uScene, suv).a;
 
-    // Caustic: a faint brightness lift where the ring focuses light, so
-    // the distortion also reads as energy, not just geometry.
     hdr *= 1.0 + clamp(caustic, 0.0, 1.0) * 0.06;
 
     vec3 col = lin2srgb(hdr);
@@ -193,10 +138,7 @@ const POST_FRAG = /* glsl */ `
 
 interface Props {
   pulsesRef: React.MutableRefObject<PulseChannel>;
-  /** MSAA sample count for the offscreen buffer (keypad edges need it;
-   *  0 on mobile to save fill-rate). */
   samples?: number;
-  /** Exposure to match the Canvas gl.toneMappingExposure. */
   toneExposure?: number;
 }
 
@@ -212,8 +154,6 @@ export function RipplePost({
       depthBuffer: true,
       stencilBuffer: false,
       samples,
-      // Leave colorSpace linear: pass 1 stores linear HDR (three applies
-      // no tone map / encode to a render target), pass 2 does both.
     });
     rt.texture.minFilter = THREE.LinearFilter;
     rt.texture.magFilter = THREE.LinearFilter;
@@ -247,22 +187,17 @@ export function RipplePost({
     const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     return { rt, mat, quadScene, quad, quadCam };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const _buf = useMemo(() => new THREE.Vector2(), []);
 
-  // priority 1: take over rendering. Mounting this component disables
-  // R3F's auto-render, so the two manual passes ARE the frame.
   useFrame(() => {
-    // Keep the offscreen buffer matched to the live drawing-buffer size.
     gl.getDrawingBufferSize(_buf);
     if (_buf.x !== pipeline.rt.width || _buf.y !== pipeline.rt.height) {
       pipeline.rt.setSize(Math.max(2, _buf.x), Math.max(2, _buf.y));
       (pipeline.mat.uniforms.uResolution.value as THREE.Vector2).copy(_buf);
     }
 
-    // Roll the ripple ages forward; free expired slots.
     const ch = pulsesRef.current;
     const uP = pipeline.mat.uniforms.uPulses.value as THREE.Vector3[];
     const uS = pipeline.mat.uniforms.uPulseStr.value as number[];
@@ -281,10 +216,8 @@ export function RipplePost({
       uS[i] = 0;
     }
 
-    // PASS 1: full scene -> linear FBO.
     gl.setRenderTarget(pipeline.rt);
     gl.render(scene, camera);
-    // PASS 2: ripple-refract -> canvas.
     gl.setRenderTarget(null);
     gl.render(pipeline.quadScene, pipeline.quadCam);
   }, 1);

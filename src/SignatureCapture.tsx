@@ -1,24 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-/**
- * Throwaway capture overlay. Mount via `?sign=1` query param to record
- * a signature gesture with full pointer-timing fidelity, then copy /
- * download the JSON and commit it as `public/signature.json`.
- *
- * Records every pointermove with an absolute timestamp; tracks pen
- * up/down events so a multi-stroke signature (lift between letters)
- * replays correctly without interpolating across the gap.
- *
- * Strokes are rendered live on a dark canvas in the same warm-amber
- * brush as the production trail, so what you see during capture is
- * very close to what'll show up on the site.
- *
- * Coordinates are stored as normalized [0,1] floats relative to the
- * viewport bounding box of the gesture. At replay time the consumer
- * picks a target rect (e.g. 90% of viewport behind the room) and
- * scales the normalized points into it. This means: sign at any size
- * in the capture screen and it'll re-fit at runtime.
- */
 type CaptureEvent =
   | { type: "down"; t: number; x: number; y: number }
   | { type: "move"; t: number; x: number; y: number }
@@ -26,23 +7,15 @@ type CaptureEvent =
 
 interface SignatureJSON {
   capturedAt: string;
-  /** Original capture viewport (informational only; replay uses normalized coords). */
   captureViewport: { w: number; h: number };
-  /** Bounding box of all recorded points, in capture-viewport pixels. */
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
-  /** Total ms from first event to last. */
   totalDuration: number;
-  /**
-   * Events with t in ms from gesture start (event[0].t === 0), and
-   * x/y normalized to [0,1] within `bounds`. Replay scales these to
-   * a target rect at render time.
-   */
   events: { type: "down" | "move" | "up"; t: number; nx: number; ny: number }[];
 }
 
-const PAINT_COLOR = "255, 79, 0"; // International Orange (--accent #ff4f00)
+const PAINT_COLOR = "255, 79, 0";
 const STAMP_ALPHA = 0.45;
-const BASE_RADIUS = 28; // smaller capture brush so detail isn't lost at this scale
+const BASE_RADIUS = 28;
 
 export function SignatureCapture() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -74,9 +47,6 @@ export function SignatureCapture() {
     resize();
     window.addEventListener("resize", resize);
 
-    // Pre-baked brush, same recipe as the live trail but smaller. At
-    // capture-screen scale the production brush would smear the finer
-    // strokes of a real signature into mud.
     const brushSize = BASE_RADIUS * 2 * dpr;
     const brushCanvas = document.createElement("canvas");
     brushCanvas.width = brushSize;
@@ -133,9 +103,6 @@ export function SignatureCapture() {
       const dx = e.clientX - lastXRef.current;
       const dy = e.clientY - lastYRef.current;
       const dist = Math.hypot(dx, dy);
-      // Step-stamp between last and current for a continuous stroke
-      // in the preview. Records every browser-emitted move event for
-      // timing fidelity; only the visual is interpolated.
       const steps = Math.max(1, Math.ceil(dist / STEP_PX));
       ctx.globalCompositeOperation = "source-over";
       for (let i = 1; i <= steps; i++) {

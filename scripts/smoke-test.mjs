@@ -1,22 +1,3 @@
-// scripts/smoke-test.mjs
-//
-// End-to-end smoke test for the built site. Drives a headless Chromium
-// (Playwright, already a devDependency) against a running server and checks
-// the things a visitor actually depends on: the boot loader lifts, the DOM
-// outline is sane, every section resolves, the nav menu opens/jumps/closes,
-// the Work accordion and the Projects detail work, the 3D sections mount
-// their canvases on approach, every image/asset resolves, and the analytics
-// hooks fire. Phones (<=600px) get the phone site (src/phone): its own
-// scenario checks the sections, dock, stage, links and assets.
-//
-//   npm run build && npm run test:smoke          # against vite preview (auto-started)
-//   URL=http://localhost:5173/ node scripts/smoke-test.mjs   # against a dev server
-//   SHOTS=.scratch/shots node scripts/smoke-test.mjs          # also save screenshots
-//
-// Exit code is non-zero on any failure. Headless Chromium has no real GPU, so
-// the capability tier resolves to "low" (static hero ring); pass
-// TIER=standard to force the WebGL hero path as well.
-
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -38,7 +19,6 @@ const SECTIONS = [
   "Contact",
 ];
 
-// Mirrors sectionRegistry selectors without importing app code.
 const SECTION_SEL = {
   Hero: ".portfolio-section--hero",
   About: ".portfolio-about",
@@ -73,8 +53,6 @@ async function waitFor(page, fn, { timeout = 10_000, step = 100 } = {}) {
   return false;
 }
 
-// Resolve after `n` rendered frames (bounded, so a stalled compositor can't
-// hang the run).
 async function waitFrames(page, n, timeout = 5000) {
   await page.evaluate(
     ({ n, timeout }) =>
@@ -112,13 +90,6 @@ async function settleScroll(page, { timeout = 6000 } = {}) {
   }
 }
 
-// The dial's active section as both the visible label and the button's
-// aria-label ("Open section menu. Current: 06 Recents"). The aria-label is
-// written on the React commit; the visible label only after the drum spring
-// crosses its swap point, i.e. several more rAF frames. On a frame-starved
-// box (swiftshader under load: 0-5 rAF/s) the commit can land well before
-// the spring, so the sweep counts a section as reached on either. The menu
-// jump check below still asserts the VISIBLE label lands.
 function dialStateInPage() {
   const label = (document.querySelector(".snc-dial-label")?.textContent || "").trim();
   const aria = document.querySelector(".snc-dial")?.getAttribute("aria-label") || "";
@@ -146,8 +117,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   page.on("response", (r) => {
     if (r.status() >= 400) failedRequests.push(`${r.status()} ${r.url()}`);
   });
-  // track() queues [event, data] on window.rumEvents for public/rum.js (which
-  // skips headless runs): read the queue to assert the tracking calls.
   await page.addInitScript(() => {
     window.__events = window.rumEvents = [];
   });
@@ -156,8 +125,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   const t0 = Date.now();
   await page.goto(url, { waitUntil: "domcontentloaded" });
 
-  // 1. Boot loader lifts (html.loading-active removed) and the static
-  //    boot screen + crawler fallback are gone.
   const lifted = await waitFor(
     page,
     () => !document.documentElement.classList.contains("loading-active"),
@@ -181,16 +148,12 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   if (TIER) check(outline.tier === TIER, `tier forced to ${TIER}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-00-hero.png` });
 
-  // 2. Every registry section resolves to a DOM element (mirrors
-  //    sectionRegistry.findSectionElements without importing app code).
   const sectionEls = await page.evaluate((sel) =>
     Object.fromEntries(
       Object.entries(sel).map(([k, s]) => [k, !!document.querySelector(s)]),
     ), SECTION_SEL);
   for (const s of SECTIONS) check(sectionEls[s], `section element: ${s}`);
 
-  // 3. Scroll through the page; the dial must visit every section label in
-  //    order, and the 3D sections must mount their canvases on approach.
   const seen = new Set();
   const docH = await page.evaluate(() => document.documentElement.scrollHeight);
   const vh = viewport.height;
@@ -207,13 +170,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       });
     }
   }
-  // The sweep samples each stop once after a fixed beat, so a section whose
-  // band is only a few stops long (pins were shortened in the motion overhaul)
-  // can be missed when the box is slow to produce frames: the dial label only
-  // changes on rAF (ScrollTrigger update -> React commit -> drum spring crosses
-  // LABEL_SWAP_AT). For any section the sweep did not see, park just past its
-  // activation line (section top at 45% of the viewport, measured on the pin
-  // spacer when it has one) and WAIT for the label instead of sampling once.
   for (const s of SECTIONS.slice(1)) {
     if (seen.has(s)) continue;
     const y = await page.evaluate(({ sel, vhh }) => {
@@ -232,14 +188,9 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   }
   for (const s of SECTIONS.slice(1)) check(seen.has(s), `dial reached: ${s}`);
 
-  // 3a. Seam layout (overhaul 2026-10-06, src/seams/stack.css): no section
-  //     pins any more; holds are sticky stages inside tall in-flow roots.
-  //     Checked after the sweep so every lazy section has mounted.
   if (!mobile) {
     const spacers = await page.evaluate(() => document.querySelectorAll(".pin-spacer").length);
     check(spacers === 0, `no GSAP pin-spacers on the page (${spacers})`);
-    // About sits still under the rising Projects sheet: its stage's screen
-    // top is the same at About's doc top (1.0vh) and half a screen later.
     const aboutTop = await page.evaluate(() => {
       const el = document.querySelector(".portfolio-about");
       return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : null;
@@ -261,14 +212,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     );
   }
 
-  // The heavy scenes mount on approach and RELEASE their WebGL context once
-  // scrolled away, so each one is checked while its section is in view.
-  // Desktop lands on Projects the way the menu does (jumpToSection -> the
-  // pin's jump progress) when the debug handle exists: an element-top scroll
-  // from below now lands at mac-pin p=1, the exit beat, where the Mac is
-  // leaving. Older builds without window.__scroll fall back to element top.
-  // `immediate` is a synchronous uncovered cut, so no tween is left running
-  // to fight the next scroll on a frame-starved box.
   const macJumped = !mobile && (await page.evaluate(async () => {
     const j = window.__scroll?.jumpToSection;
     if (!j) return false;
@@ -279,8 +222,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     await sleep(300);
     console.log(`  info Projects landing via jumpToSection: y=${await page.evaluate(() => Math.round(window.scrollY))}`);
   } else await scrollToSelector(page, ".portfolio-mac");
-  // Canvases mount on approach (IntersectionObserver -> lazy chunk -> WebGL
-  // context): wait for it rather than assuming a fixed beat is enough.
   if (!mobile) await waitFor(page, () => !!document.querySelector(".portfolio-mac canvas"), { timeout: 10_000 });
   else await sleep(1500);
   const macIn = await page.evaluate(() => ({
@@ -308,21 +249,15 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(chips >= 4, `mobile contact chips rendered (${chips})`);
   }
 
-  // 3b. Honours tiles: every tile must stay revealed after the section has
-  //     been scrolled through (guards the reveal-observer state update).
   await scrollToSelector(page, ".portfolio-bp");
   for (let step = 0; step < 6; step++) {
     await page.evaluate((dy) => window.scrollBy(0, dy), Math.round(vh * 0.45));
     await sleep(350);
-    // IntersectionObserver entries are only computed on rendering frames: on
-    // a frame-starved box a fixed 350 ms can pass with no frame, the tiles
-    // scroll past unobserved and never latch. Let a couple of frames land.
-    if (!mobile) await waitFrames(page, 2); // phones skip the observer
+    if (!mobile) await waitFrames(page, 2);
   }
   if (!mobile) {
     await waitFor(page, () => {
       const all = [...document.querySelectorAll(".portfolio-bp .bp-tile")];
-      // Desktop has no tiles now (the podium); phones keep the grid.
       return all.length === 0 || all.every((t) => t.classList.contains("is-revealed"));
     }, { timeout: 8000 });
   } else await sleep(800);
@@ -335,14 +270,8 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     };
   });
   if (mobile) {
-    // Phones skip the reveal observer; CSS renders every tile in place.
     check(tiles.total > 0 && tiles.visible === tiles.total, `all Honours tiles visible (${tiles.visible}/${tiles.total})`);
   } else {
-    // Desktop: the 3D podium replaces the tile grid. It mounts, plays its
-    // entrance once on screen, then shows the headliner's card; ←/→ on the
-    // focused canvas steps the card; all 12 entries stay in the SR list.
-    // The podium builds from the scroll (seam 5) and is complete at the
-    // section's doc top (p = 1), so land there, not on the podium element.
     await scrollToSelector(page, ".portfolio-bp");
     const podium = await waitFor(page, () => !!document.querySelector(".bp-podium-canvas"), { timeout: 10_000 });
     check(podium, "Honours podium canvas mounted");
@@ -366,9 +295,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(srItems === 12, `Honours list kept for screen readers (${srItems}/12)`);
   }
 
-  // 3c. Recents photo plane: the canvas draws photos inside the hold, a
-  //     click / tap opens the focus view (scroll locked), Escape / the
-  //     backdrop closes it and unlocks, and the plane never traps page scroll.
   {
     const top = await page.evaluate(() => {
       const el = document.querySelector(".portfolio-photos");
@@ -379,7 +305,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     await settleScroll(page);
     const mounted = await waitFor(page, () => !!document.querySelector(".portfolio-photos .recents-plane canvas"), { timeout: 10_000 });
     check(mounted, "Recents plane canvas mounted in view");
-    // Non-background pixels = photos drawn (decode is async; give frames time).
     const drawn = await waitFor(page, () => {
       const c = document.querySelector(".recents-plane canvas");
       if (!c || !c.width) return false;
@@ -389,8 +314,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       return n > 200;
     }, { timeout: 15_000, step: 300 });
     check(drawn, "Recents plane draws photos");
-    // Find a photo: on desktop the hover sets body cursor:pointer; on a phone
-    // just tap a grid of points until the focus view opens.
     const pts = [];
     for (const fy of [0.5, 0.62, 0.42, 0.72]) for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) pts.push([Math.round(vw * fx), Math.round(vh * fy)]);
     let opened = false;
@@ -416,7 +339,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
         document.documentElement.style.overflow !== "hidden", { timeout: 3000 });
       check(closed, `Recents focus view closes (${mobile ? "backdrop tap" : "Escape"}) and unlocks scroll`);
     }
-    // Not a scroll trap: scrolling over the plane still moves the page.
     const y0 = await page.evaluate(() => window.scrollY);
     if (mobile) await page.evaluate((dy) => window.scrollBy(0, dy), vh);
     else {
@@ -427,10 +349,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     const y1 = await page.evaluate(() => window.scrollY);
     check(y1 > y0 + 100, `page scrolls over the Recents plane (+${Math.round(y1 - y0)}px)`);
 
-    // The hold's release leaves no strip: softHold's release bump is fully
-    // spent 0.15vh past the hold (no translate left on the stage, which then
-    // rides the section 1:1: its top at -0.15vh), unlike the old softRelease's
-    // permanent L/2 page-tone strip. The photos hold applies at every width.
     const hold = await page.evaluate(() => {
       const st = window.__scroll?.ScrollTrigger?.getById("photos-pin");
       return st ? st.end - st.start : null;
@@ -442,7 +360,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       const s = document.querySelector(".portfolio-photos .photos-stage");
       if (!s) return false;
       const t = s.style.translate;
-      // Flush with the section's bottom edge = no strip below the stage.
       const sec = s.closest(".portfolio-photos").getBoundingClientRect();
       return (t === "" || t === "none" || t === "0px") && Math.abs(s.getBoundingClientRect().bottom - sec.bottom) <= 2;
     }, { timeout: 4000 });
@@ -458,11 +375,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     );
   }
 
-  // 4. Work accordion. Desktop (owner gate G2, seam overhaul 2026-10-06):
-  //    every role starts open and each header toggles its own row, so the
-  //    check is all open, then one row collapses and re-expands on click (the
-  //    re-expand is what fires work_expand). Phones keep the single-open stack:
-  //    expanding a collapsed role toggles aria-expanded.
   await scrollToSelector(page, ".portfolio-work");
   const workToggle = mobile
     ? await page.evaluate(() => {
@@ -493,8 +405,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       await page.evaluate((s) => document.querySelector(s)?.click(), sel);
       const collapsed = await waitFor(page, state("false"), { timeout: 3000 });
       if (collapsed) {
-        // The header's onClick reads `open` from the last render, so the
-        // second click goes in only after the collapse has committed.
         await waitFrames(page, 2);
         expandsBefore = await page.evaluate(() => (window.__events || []).filter((e) => e[0] === "work_expand").length);
         await page.evaluate((s) => document.querySelector(s)?.click(), sel);
@@ -516,8 +426,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(isOpen, "work role expands on click");
   }
 
-  // 5. Projects detail: desktop opens via the sr-only "Open … detail" nav and
-  //    closes via "Close project"; phones use the inline accordion.
   await scrollToSelector(page, ".portfolio-mac");
   await sleep(800);
   if (mobile) {
@@ -563,8 +471,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       );
       check(closed, "project detail closes");
 
-      // Demo video: open Firewatch, play its demo in the theater, Esc closes
-      // ONLY the theater (the CRT detail stays open), then close the project.
       const fw = page.getByRole("button", { name: "Open Firewatch detail" }).first();
       if ((await fw.count()) > 0) {
         await fw.evaluate((b) => b.click());
@@ -586,8 +492,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     }
   }
 
-  // 6. Nav spill menu: open (hotkey on desktop, dial tap on mobile), jump to
-  //    Contact, close.
   await scrollToSelector(page, ".portfolio-work");
   if (mobile) {
     await page.locator(".snc-dial").first().evaluate((el) => el.click());
@@ -601,10 +505,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   );
   check(menuOpen, "nav menu opens");
   if (menuOpen) {
-    // The labels are drei <Html> nodes inside the menu's R3F canvas, so they
-    // exist only once the canvas has created its renderer and committed the
-    // scene. data-open now flips in the mount effect (motion overhaul W7: no
-    // rAF hop), i.e. before the canvas is up, so wait for the labels.
     await waitFor(
       page,
       new Function(`return document.querySelectorAll(".navx-spill-label").length >= ${SECTIONS.length};`),
@@ -619,8 +519,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       SECTIONS.every((s) => labels.includes(s)),
       `menu lists all sections (${labels.join(", ")})`,
     );
-    // A missing label is already a FAIL above; don't let the click's 30 s
-    // auto-wait throw and abort the rest of the run (and the mobile scenario).
     await page
       .locator(".navx-spill-root .navx-spill-label", { hasText: "Contact" })
       .first()
@@ -631,7 +529,7 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
       const label = (document.querySelector(".snc-dial-label")?.textContent || "").trim();
       const unlocked = document.documentElement.style.overflow !== "hidden";
       return closed && unlocked && label === "Contact";
-    }, { timeout: 15_000 }); // covered cut + label spring both need frames
+    }, { timeout: 15_000 });
     if (!jumped) {
       console.log(`  info menu jump state: ${JSON.stringify(await page.evaluate(() => ({
         y: Math.round(window.scrollY),
@@ -643,8 +541,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(jumped, "menu jump lands on Contact, closes, and unlocks scroll");
   }
 
-  // 7. Jump-to-top control returns to the hero. Let the Lenis jump settle
-  //    first, or its tween overrides the native smooth scroll.
   await settleScroll(page);
   const jtt = page.getByRole("button", { name: "Jump to top" }).first();
   if ((await jtt.count()) > 0) {
@@ -655,12 +551,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(false, "jump-to-top control present");
   }
 
-  // 7b. Page ends and the seam overlay. #seam-layer (desktop, fine pointer,
-  //     motion OK only) is the page's single fixed cross-section overlay; it
-  //     must be hidden at rest at both ends, after every seam has had its
-  //     turn (the sweep, the menu cut, jump-to-top). At the page end the
-  //     keypad stays stuck under the footer sheet (wide screens) and every
-  //     footer row has printed (all widths).
   {
     await settleScroll(page);
     const layerState = () => page.evaluate(() => {
@@ -671,7 +561,7 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     await scrollTo(page, await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight));
     await settleScroll(page);
     await waitFrames(page, 2);
-    await sleep(600); // the rows' steps(9) wipes settle
+    await sleep(600);
     const atEnd = await layerState();
     const idle = (s) => s && s.vis === "hidden" && s.kids === 0;
     check(
@@ -699,7 +589,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     check(end.rows > 0 && end.printed === end.rows, `footer rows printed at page end (${end.printed}/${end.rows})`);
   }
 
-  // 8. Assets: every image and the resume + photo manifest resolve.
   const imgs = await page.evaluate(() =>
     [...document.images].map((i) => ({ src: i.currentSrc || i.src, ok: i.complete && i.naturalWidth > 0 })),
   );
@@ -717,13 +606,11 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   }
   check(photoFails === 0, `all ${manifest.length} manifest photos resolve`);
 
-  // 9. Analytics wiring.
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
   for (const ev of ["section_view", "nav_open", "nav_jump", "work_expand", "jump_to_top"]) {
     check(events.includes(ev), `analytics event fired: ${ev}`);
   }
 
-  // 10. No runtime errors, no failed requests.
   check(pageErrors.length === 0, `no page errors${pageErrors.length ? ": " + pageErrors.join(" | ") : ""}`);
   const realConsoleErrors = consoleErrors.filter((t) => !/GL Driver Message|WebGL-/.test(t));
   check(realConsoleErrors.length === 0, `no console errors${realConsoleErrors.length ? ": " + realConsoleErrors.slice(0, 5).join(" | ") : ""}`);
@@ -732,8 +619,6 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   await context.close();
 }
 
-// The phone site (src/phone, <=600px wide): its own sections, a 2D canvas
-// (.ph-gl) in each stage window fed by one offscreen WebGL renderer, a bottom dock. Same loader + hero as desktop.
 const PHONE_SECTIONS = ["Hero", "About", "Projects", "Experience", "Some interests", "The trophy wall", "Recents", "Contact"];
 async function runPhoneScenario(browser, name, { viewport, query }) {
   console.log(`\n== ${name} (${viewport.width}x${viewport.height}, phone site) ==`);
@@ -751,7 +636,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   const t0 = Date.now();
   await page.goto(query ? `${URL}?${query}` : URL, { waitUntil: "domcontentloaded" });
 
-  // 1. Loader lifts; one <main>, one <h1> (the hero's); the desktop sections never mount.
   const lifted = await waitFor(page, () => !document.documentElement.classList.contains("loading-active"), { timeout: LOADER_TIMEOUT_MS });
   check(lifted, `loader lifted (${Date.now() - t0}ms)`);
   await sleep(1500);
@@ -777,7 +661,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   check(outline.probe, "window.__phStage probe present");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-00-hero.png` });
 
-  // 2. Every section, in order, with its number + title.
   const heads = await page.evaluate(() =>
     [...document.querySelectorAll(".ph-site > .ph-sec")].map((s) => ({
       id: s.id,
@@ -789,9 +672,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   PHONE_SECTIONS.slice(1).forEach((t, i) =>
     check(heads[i + 1]?.title === t && heads[i + 1]?.num === `0${i + 1}`, `section 0${i + 1} header: ${t}`),
   );
-  // Each object is shown once, in its own window: no transit gaps, no
-  // interest buttons, no featured honour cards, no tick squares; the trophy
-  // wall lists the 9 non-podium honours, the podium's 3 sit in its hidden list.
   const gone = await page.evaluate(() => ({
     transit: document.querySelectorAll(".ph-transit").length,
     ilist: document.querySelectorAll(".ph-ilist").length,
@@ -804,8 +684,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   check(gone.hlist === 9, `.ph-hlist lists the 9 non-podium honours (${gone.hlist})`);
   check(gone.podium === 3, `.ph-podium .ph-sr lists the podium's 3 honours (${gone.podium})`);
 
-  // 3. Scroll the page: the dock's active key visits 00..07 in order, the stage
-  //    renders, and the 3D stations build ahead of their windows.
   const seen = [];
   const docH = await page.evaluate(() => document.documentElement.scrollHeight);
   const frames0 = await page.evaluate(() => window.__phStage?.frames ?? 0);
@@ -816,7 +694,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
     await scrollTo(page, y);
     const k = await page.evaluate(() => document.querySelector(".ph-dock-keys a.ph-on")?.textContent ?? null);
     if (k && seen[seen.length - 1] !== k) seen.push(k);
-    // Windows on screen have drawn into their own canvas (it got a size).
     const st = await page.evaluate(() => ({
       gl: [...document.querySelectorAll(".ph-win[data-shot]")]
         .filter((w) => {
@@ -842,7 +719,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 0, `no horizontal overflow (${overflow}px)`);
 
-  // 4. Dock jump: key 05 glides to the trophy wall's header.
   await page.click('.ph-dock-keys a[href="#s05"]');
   await settleScroll(page);
   const jump = await page.evaluate(() => ({
@@ -851,11 +727,8 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   }));
   check(Math.abs(jump.top) <= 4 && jump.on === "05", `dock jump lands on 05 (header top ${jump.top}, key ${jump.on})`);
 
-  // 5. Interests: scrolling through the tall Play window turns the carousel
-  //    (the pinned name moves off the first prop onto another).
   const HOBBY_LABELS = ["Kickboxing", "Piano", "Workstation", "Fashion", "Keyboards", "Design", "Cars", "3D Modelling", "Travel", "Skiing"];
   await scrollToSelector(page, ".ph-play");
-  // (coming back up from 05 the ring swings back through the props: wait for it)
   const opened = await page
     .waitForFunction(() => document.querySelector(".ph-play-name")?.textContent?.trim() === "Kickboxing", null, { timeout: 15_000, polling: 100 })
     .then(() => true, () => false);
@@ -880,7 +753,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   const nowName = await page.evaluate(() => document.querySelector(".ph-play-name")?.textContent?.trim());
   check(turned, `scrolling the Play window turns the carousel (${firstName} -> ${nowName})`);
 
-  // 6. Links: projects, contact, résumé.
   const links = await page.evaluate(() => ({
     proj: [...document.querySelectorAll(".ph-proj .ph-links a")].map((a) => `${a.textContent.trim()}|${a.getAttribute("href")}`),
     mail: document.querySelector(".ph-mail")?.getAttribute("href"),
@@ -888,7 +760,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   }));
   check(links.proj.length === 7 && links.proj.some((l) => l.startsWith("View live") && l.endsWith("playpoddle.com")) && links.proj.some((l) => l.startsWith("View dev post")), `project links (${links.proj.length})`);
   check(links.mail === "mailto:hello@danielrltan.com", "contact mailto");
-  // Demo videos: one "Watch demo" per project with a video; it opens the theater.
   const nWatch = await page.locator(".ph-proj .ph-links button", { hasText: "Watch demo" }).count();
   check(nWatch === 2, `phone "Watch demo" buttons (${nWatch})`);
   if (nWatch) {
@@ -901,7 +772,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   }
   check(links.socials.length === 5 && links.socials.includes("/resume/Daniel_Tan_Resume.pdf"), `contact links (${links.socials.length})`);
 
-  // 7. Assets: photos laid out from the manifest; loaded images are intact.
   const manifest = await (await page.request.get(new globalThis.URL("photos/manifest.json", URL).toString())).json();
   const nPhotos = await page.evaluate(() => document.querySelectorAll(".ph-photos img").length);
   check(nPhotos === manifest.length, `Recents lays out every photo (${nPhotos}/${manifest.length})`);
@@ -913,11 +783,9 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
     check(r.ok(), `asset 200: /${path}`);
   }
 
-  // 8. Analytics wiring.
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
   for (const ev of ["section_view", "nav_jump"]) check(events.includes(ev), `analytics event fired: ${ev}`);
 
-  // 9. No runtime errors, no failed requests.
   check(pageErrors.length === 0, `no page errors${pageErrors.length ? ": " + pageErrors.join(" | ") : ""}`);
   const realConsoleErrors = consoleErrors.filter((t) => !/GL Driver Message|WebGL-/.test(t));
   check(realConsoleErrors.length === 0, `no console errors${realConsoleErrors.length ? ": " + realConsoleErrors.slice(0, 5).join(" | ") : ""}`);
@@ -925,9 +793,6 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   await context.close();
 }
 
-// The owner's private panel (src/stats) at /admin: it mounts, stays out of search, and the old /stats
-// address redirects to it (vite.config.ts mirrors vercel.json's redirect in preview). No key is set, so
-// it asks for one and calls nothing keyed.
 async function runAdminScenario(browser) {
   console.log("\n[admin]");
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -968,7 +833,7 @@ const preview = await startPreview();
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
-  executablePath: process.env.CHROME || undefined, // a local Chromium when Playwright's own build is not installed
+  executablePath: process.env.CHROME || undefined,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 try {

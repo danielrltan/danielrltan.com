@@ -5,14 +5,6 @@ import { track } from "../analytics";
 import { lockScroll, unlockScroll } from "../scroll";
 import "./theater.css";
 
-/**
- * Project theater: a project's demo video, full size with sound, over a dark
- * scrim, with the record (meta, title, blurb, tags, links) under it. Opened
- * from the CRT's WATCH panel (desktop), the accordion poster (narrow) and the
- * phone cards. Portaled to <body> so no section's stacking context clips it.
- * Esc, the close button or a click on the scrim closes it; focus returns to
- * whatever opened it, and page scroll is locked while it is up.
- */
 export function ProjectTheater({
   project,
   onClose,
@@ -20,7 +12,6 @@ export function ProjectTheater({
   project: MacProject | null;
   onClose: () => void;
 }) {
-  // Keep the last project mounted through the exit fade.
   const [shown, setShown] = useState<MacProject | null>(project);
   const [open, setOpen] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -33,7 +24,6 @@ export function ProjectTheater({
     if (project) {
       openerRef.current = document.activeElement as HTMLElement | null;
       setShown(project);
-      // Next frame so the entrance transition runs from the closed state.
       const id = requestAnimationFrame(() => setOpen(true));
       track("project_video", { project: project.title });
       return () => cancelAnimationFrame(id);
@@ -51,8 +41,6 @@ export function ProjectTheater({
     if (!project) return;
     lockScroll("theater");
     const id = requestAnimationFrame(() => closeBtnRef.current?.focus({ preventScroll: true }));
-    // Capture phase + stopImmediatePropagation: Esc closes ONLY the theater,
-    // never the CRT project detail sitting under it.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -82,7 +70,6 @@ export function ProjectTheater({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      // Wheel/touch inside the panel must not reach Lenis.
       data-lenis-prevent=""
     >
       <div className="theater-panel">

@@ -1,28 +1,10 @@
-/* Footer: full-width band at the bottom of the page. Holds the
-   jump-link grid, colophon, copyright, and the signature replay.
-   Seam 8 (Footer.tsx header): on wide screens the band is a sheet that
-   feeds up over the stuck keypad, edged with a 1px hairline, and its rows
-   print as they clear the bottom of the screen.
-*/
-
 .portfolio-footer {
   position: relative;
-  /* Solid bg-deep (was a 2-stop vertical gradient down to #c8cacf;
-     felt overdesigned). Separation from the keypad section comes from
-     the 1px ink hairline on top (owner 2026-10-07: the pixel perforation
-     teeth that replaced it on the seam were removed). */
   background: var(--bg-deep);
   border-top: 1px solid var(--ink-hairline);
-  /* Intentional rhythm break: top is 96px (20% tighter than the 120px
-     section norm) and bottom is a lighter 48px — heavier top, lighter
-     terminal bottom so the footer reads as the page's closing band
-     rather than another full-height section. Deliberate, not drift. */
   padding: 72px 6vw 44px;
   margin-top: 0;
   z-index: 5;
-  /* CRITICAL: the parent <main> sets pointer-events:none so the 3D
-     canvas stays interactive. Without this the footer's links and
-     jump buttons are un-clickable AND un-focusable. Re-enable here. */
   pointer-events: auto;
 }
 
@@ -31,32 +13,13 @@
   margin: 0 auto;
 }
 
-/* ── Seam 8: the print ──────────────────────────────────────────────────
-   Each [data-print-row] group is clipped from the right until Footer.tsx
-   toggles .is-printed (its row has cleared the bottom of the screen), then
-   wipes in left to right in 9 hard steps over --t-med: the About boot
-   timing (about.css .card), the owner-approved print voice. A transition
-   on a CLASS TOGGLE, never on a per-frame property; scrolling back up
-   removes the class and un-prints in reverse.
-   The insets bleed 16px past the row box on the other three sides (and on
-   the right once printed): the links sit 6px proud of their column
-   (margin-left: -6px) with a focus ring outside that, and the 07 marker's
-   glyphs overflow its 0.9 line box, so a plain inset(0) would shave them.
-   Keyboard focus prints a row at once (:focus-within, no transition), so
-   a focused link is never invisible. */
 [data-print-row] {
-  /* Right edge at -16px too: a zero-width box at the bleed line (a plain
-     100% left the 16px left bleed showing, the link glyphs and the
-     colophon's dotted rules peeking out of unprinted rows). */
   clip-path: inset(-16px calc(100% + 16px) -16px -16px);
   transition: clip-path var(--t-med) steps(9, end);
 }
 [data-print-row].is-printed {
   clip-path: inset(-16px);
 }
-/* Footer links are print rows themselves: keep their hover colour and nudge
-   transitions alongside the wipe (.footer-link's own transition list would
-   otherwise replace the clip-path one). */
 .footer-link[data-print-row] {
   transition: clip-path var(--t-med) steps(9, end),
     color var(--hover-dur) var(--hover-ease),
@@ -66,25 +29,14 @@
   clip-path: inset(-16px);
   transition: none;
 }
-/* The wipe runs over the row's box, so a short label or link list in a
-   ~350px column would be fully printed in the first 2-3 of the 9 steps and
-   read as a pop. Desktop: the label rows hug their text (the links are
-   max-content already), so the whole wipe crosses the words. (Not on phones, where the links are
-   full-width touch rows; not the signature, whose canvas sizes to its
-   wrapper; not the colophon list or the bottom line, whose rules span the
-   column.) */
 @media (min-width: 769px) and (min-height: 501px) {
   .footer-col-label[data-print-row] {
     width: fit-content;
   }
 }
-/* A cut jump lands printed: Footer.tsx sets .print-snap for the landing
-   render so the rows do not wipe in after the cover lifts. */
 .print-snap [data-print-row] {
   transition: none;
 }
-/* No motion: every row printed (also before the seam mounts, so there is
-   never a frame of clipped rows). */
 @media (prefers-reduced-motion: reduce) {
   [data-print-row] {
     clip-path: none;
@@ -92,29 +44,12 @@
   }
 }
 
-/* Terminal landmark: the footer is the page's final section but carried
-   no Offbit marker like About/Work/Other above it, leaving it visually
-   underweight. "06" matches the Elsewhere jump-link index and gives the
-   closing band the same big-Dot anchor the sections use — ghosted to
-   --ink-faint (vs the sections' full --ink) so it reads as a watermark
-   anchoring the band rather than competing with the live links, with the
-   accent ↑ glyph pointing back up the page. */
 .footer-marker {
-  /* Number → solid pixel face (numbers are pixel now, headers are dotted). */
   font-family: var(--font-pixel);
   font-weight: 700;
-  /* EXCEPTION to the shared --hdr-num tag scale: every other section pairs
-     a tiny number tag with a GIANT wordmark, but the footer's colophon has
-     NO wordmark — the "06" is the lone header anchor here. Shrinking it to
-     the 13-22px tag would leave a lost, broken-looking mark on the closing
-     band, so the footer keeps the BIG numeral (the previous shared-header
-     size) as a standalone watermark. Ghosted to --ink-faint below since
-     it's a watermark on the dark band. */
   font-size: clamp(72px, 8.5vw, 128px);
   line-height: 0.9;
   letter-spacing: 0.01em;
-  /* Ghosted on the dark band: full --ink here would shout; a faint ink
-     reads as a watermark anchoring the corner. */
   color: var(--ink-faint);
   margin: 0 0 var(--space-5) 0;
   display: inline-flex;
@@ -124,8 +59,6 @@
   pointer-events: none;
 }
 .footer-marker::after {
-  /* ↑ (vs the sections' ↓): this is the terminus — the glyph points the
-     reader back to the top of the page. */
   content: "↑";
   color: var(--accent);
   font-family: var(--font-body, system-ui);
@@ -135,7 +68,6 @@
   transform: translateY(-0.15em);
 }
 
-/* 3-column grid on desktop. Stacks on mobile. */
 .footer-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1.4fr;
@@ -144,25 +76,16 @@
 }
 
 .footer-col-label {
-  /* Was an <div>; now an <h3> for landmark structure; strip UA
-     heading margins/size so the visual treatment is unchanged. */
   margin: 0 0 var(--space-4h) 0;
   font-family: var(--font-pixel);
   font-size: var(--fs-label);
   letter-spacing: 0.01em;
   text-transform: lowercase;
-  /* Base --accent (#ff4f00) on the bg-deep band is < 2.6:1, fails AA
-     for this 10.5px label. --accent-text is the on-palette darkened
-     orange that clears 4.5:1. */
   color: var(--accent-text);
   font-weight: 700;
   line-height: 1;
 }
 
-/* All three column HEADERS + rows still top-align (the signature lives BELOW
-   the Elsewhere links, not above the header, so it never pushes the rows out of
-   line). The signature fills the space under the 4 Elsewhere links so the left
-   column runs to roughly the taller Index column's length. */
 .footer-elsewhere-sign {
   margin-top: var(--space-5);
   max-width: 100%;
@@ -179,8 +102,6 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-4);
-  /* Slight horizontal padding so the focus ring + hover offset have
-     breathing room and the hit target is comfortable. */
   padding: 3px 6px;
   margin-left: -6px;
   background: transparent;
@@ -194,31 +115,18 @@
   cursor: pointer;
   text-decoration: none;
   width: max-content;
-  /* Hover/focus feedback: colour + the `transform` nudge, NO delay, so
-     hover-in and hover-out are both immediate on every row. The scroll-in
-     reveal animates the separate `translate` property + opacity (below), so
-     its stagger delay can never leak into the hover. */
   transition: color var(--hover-dur) var(--hover-ease),
     transform var(--hover-dur) var(--hover-ease);
 }
-/* Hover only where hover is real: a tap on a touch screen fires a sticky
-   synthetic :hover that left the row orange + nudged. */
 @media (hover: hover) {
   .footer-link:hover {
-    /* International Orange (--accent #ff4f00), not the lighter --accent-hot
-       sibling — the résumé + footer links hover to the true brand orange. */
     color: var(--accent);
-    /* Editorial nudge toward the glyph: purely transform, no layout
-       shift, and disabled under prefers-reduced-motion (global block). */
     transform: translateX(3px);
   }
   .footer-link:hover .footer-link-num {
     color: var(--accent);
   }
 }
-/* Visible keyboard focus ring (was entirely absent; links had zero
-   focus indicator). Accent ring + tint backplate reads clearly on the
-   bg-deep band without relying on colour alone. */
 .footer-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -228,11 +136,6 @@
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
   letter-spacing: 0.18em;
-  /* The glyph/index is the primary affordance in this 3-col grid — the
-     thing that says "this row is navigable" (cf. Work's accent metrics).
-     Give it accent presence by DEFAULT (was muted-until-hover), so the
-     warm marker reads as the editorial through-line, not just a hover
-     reward. Hover then drives it to the hotter accent. */
   color: var(--accent-text);
   font-weight: 500;
   min-width: 18px;
@@ -242,14 +145,6 @@
   color: var(--accent);
 }
 
-/* Colophon is now a real description list (<dl> of <dt>/<dd> pairs)
-   for correct key→value semantics. UA margins reset below.
-   ONE shared key column: each row used to be its own grid with a
-   minmax(72px, max-content) key track, so a longer key ("LOCATION") pushed
-   only its own value right and the values didn't line up. The rows are now
-   subgrids of a single max-content | 1fr grid, so every value starts on the
-   same x (the widest key sets it). Fallback without subgrid: a fixed key
-   track wide enough for the longest key. */
 .footer-meta {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -284,14 +179,13 @@
   line-height: 1;
 }
 .footer-meta-val {
-  margin: 0; /* reset UA <dd> indent */
+  margin: 0;
   font-family: var(--font-body);
   font-size: var(--fs-sub);
   color: var(--ink);
   letter-spacing: -0.01em;
 }
 
-/* Copyright row. */
 .footer-bottom {
   display: flex;
   justify-content: space-between;
@@ -311,57 +205,30 @@
   color: var(--ink);
 }
 .footer-mark {
-  /* Was opacity:0.7 stacked on the muted ink (~0.43 effective alpha)
-     which dropped below AA on the bg-deep band. Use --ink-muted
-     directly; it is the AA-safe muted token. */
   color: var(--ink-muted);
 }
 
-/* Intermediate: keep Colophon's wider column but tighten the gap so
-   the three columns don't crowd between ~769–1024px. */
 @media (max-width: 1024px) and (min-width: 769px) and (min-height: 501px) {
   .footer-grid {
     gap: 40px;
   }
 }
 
-/* Compact (mirrors motion.ts MQ.compact): phones, incl. a phone on its side
-   (landscape, <=500px tall), whose links were 26px tall on the desktop grid. */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
   .portfolio-footer {
-    /* Bottom pad must clear BOTH the home-indicator inset AND the fixed
-       jump-to-top FAB (bottom-right): it sits ~14px up and is 44px tall,
-       i.e. a ~58px chrome strip across the bottom. The footer is the
-       terminal section where scroll STOPS, so its copyright row was left
-       resting BEHIND that FAB (the "MADE WITH ORANGE CRAYON" tagline was
-       clipped). 80px + inset leaves a comfortable margin above the chrome. */
     padding: 72px 6vw calc(80px + env(safe-area-inset-bottom, 0px));
     margin-top: 48px;
   }
   .footer-grid {
-    /* Multi-column footer collapses to a single stacked column on
-       phones. 1fr keeps each column full-width so nothing forces a
-       horizontal scroll. */
     grid-template-columns: 1fr;
     gap: 40px;
     margin-bottom: var(--space-7);
   }
   .footer-elsewhere-sign {
-    /* On stacked phones the signature sits under the Elsewhere links; a small
-       top gap keeps it tied to the column without a wide void. */
     margin-top: var(--space-4);
   }
 
-  /* TOUCH TARGETS (#20): on desktop the jump-link buttons + elsewhere links
-     render ~34px tall (6px padding + ~22px line-box), BELOW the 44px
-     touch floor. Bump to a full 44px min-height with vertical padding
-     so the whole cell is tappable, and centre the label vertically.
-     Drop the desktop `width: max-content` so each link fills the column —
-     a full-width 44px row is a far bigger (mis-tap-proof) target than one
-     sized to its short label, and the index+label left-align cleanly. */
   .footer-nav {
-    /* 8px → 12px so stacked full-width rows have ~56px pitch (44px row +
-       12px gap) and read as discrete targets, not a contiguous block. */
     gap: var(--space-3);
   }
   .footer-link {
@@ -370,15 +237,9 @@
     padding-bottom: 10px;
     width: 100%;
     justify-content: flex-start;
-    /* baseline alignment collapses the line box on a multi-line flex
-       item; switch to center so num + label sit mid-target. */
     align-items: center;
   }
 
-  /* READABILITY (#21): the colophon VALUES are real content (tech stack,
-     location, the accent name), not labels — lift them to 16px body so
-     they clear the mobile legibility floor. The KEYS (.footer-meta-key)
-     stay at the 11px mono tag size; they're labels, not prose. */
   .footer-meta-val {
     font-size: var(--fs-body);
     line-height: 1.45;
@@ -392,12 +253,8 @@
   }
 }
 
-/* Narrow phones (360×640 and below): tighten the outer padding a touch
-   so the stacked columns keep comfortable margins without crowding,
-   and keep the 44px touch floor intact. */
 @media (max-width: 400px) {
   .portfolio-footer {
-    /* Same HUD-pill clearance as the ≤768 block (see note there). */
     padding: 64px 5vw calc(80px + env(safe-area-inset-bottom, 0px));
   }
   .footer-grid {
@@ -405,10 +262,6 @@
   }
 }
 
-/* Reduced motion: drop the hover translate so no element shifts for
-   users who opt out of motion. (Transitions are already neutralised by
-   the global reduced-motion reset in index.css; this kills the static
-   transform target too.) */
 @media (prefers-reduced-motion: reduce) {
   .footer-link:hover {
     transform: none;

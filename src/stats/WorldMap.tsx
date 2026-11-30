@@ -1,6 +1,3 @@
-// Country choropleth for the Poddle Insights tabs. Loaded lazily (with its
-// pre-projected shapes, world.json from scripts/build-world-map.mjs) only when a
-// tab that shows it opens, so the first paint of /admin does not carry it.
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import world from "./world.json";
 
@@ -9,7 +6,6 @@ export type MapRow = { cc: string; label: string; value: number; sub?: string };
 const W: { w: number; h: number; shapes: Record<string, string>; dots: [string, number, number][] } = world as never;
 const fmt = new Intl.NumberFormat("en");
 
-// One hue: neutral land, then any visitor at a visible floor, up to --blue.
 const LAND = [0x3a, 0x3e, 0x45];
 const BLUE = [0x7c, 0xbc, 0xff];
 function shade(n: number, max: number) {

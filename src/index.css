@@ -1,5 +1,3 @@
-/* Offbit (Power Type™): local font files at /public/fonts/offbit/.
-   Two families: solid (Offbit) and dotted (Offbit Dot). */
 @font-face {
   font-family: "Offbit";
   src: url("/fonts/offbit/OffBit-Bold.woff2") format("woff2");
@@ -29,76 +27,9 @@
   font-display: swap;
 }
 
-/* ===================================================================
- * DESIGN SYSTEM (READ FIRST, applies to every UI surface)
- * ===================================================================
- *
- * Vibe: retro-futurism. Apple/IBM mid-80s industrial design swatches,
- * Teenage Engineering spec sheets, NASA program documentation. Crisp,
- * slightly cold, technical. **Cool white surfaces, near-black ink,
- * signature orange accent.** That is the whole palette.
- *
- * HARD RULES
- * ----------
- *   1. NO warm cream backgrounds. Ever. If you see #f4f1ea, #f8f6f3,
- *      #fbf8f4, #f8f5ee, #f4dec0, #fff8ec, etc., it's a bug. Replace
- *      with var(--bg-page) or var(--bg-surface).
- *   2. Use the tokens, not raw hex. New UI must pull from var(--*)
- *      below. Raw hex is only acceptable when extending the system on
- *      purpose (and then add a token).
- *   3. Ink alphas: use the cool stack, rgba(13, 14, 16, ...). The old
- *      rgba(26, 23, 20, ...) (walnut) and rgba(21, 23, 26, ...) are
- *      legacy; convert when you see them.
- *   4. Orange (#ff4f00, International Orange) is the ONLY chromatic colour in UI. No teals,
- *      purples, secondary accents. White + ink + orange. Period.
- *
- * TOKENS (defined below in :root)
- * -------------------------------
- *   Surfaces: --bg-page #eef0f3, --bg-surface #ffffff,
- *             --bg-elevated #f7f8fa, --bg-deep #d8dade
- *   Ink:      --ink #0d0e10, --ink-muted, --ink-faint, --ink-hairline
- *   Accent:   --accent #ff4f00, --accent-hot #ff6a2a, --accent-tint
- *   Type:     --font-display / --font-body / --font-mono Geist,
- *             --font-dot Offbit Dot, --font-pixel Offbit
- *   Sizes:    --fs-mono 11, --fs-meta 13, --fs-sub 14, --fs-body 16,
- *             --fs-body-lg 17; section headers use --hdr-num / --hdr-title
- *   Space:    --space-1..8 (4, 8, 12, 16, 24, 32, 48, 64) +
- *             --space-4h 20 (mid step in the 16→24 gap)
- *   Radii:    none — the site is sharp-cornered (radius 0) everywhere
- *   Motion:   --ease-out, --ease-soft, --ease-entrance, --ease-bounce;
- *             --t-fast 180, --t-base 280, --t-med 400, --t-slow 540;
- *             --stagger 60 (per-item reveal step)
- *
- * COMPONENT NORMS
- * ---------------
- *   Chip:      flat --bg-page or --bg-surface, ink-hairline border,
- *              sharp corners (the blur-glass pill was retired).
- *   Card:      --bg-surface (or --bg-elevated for secondary), 1px
- *              ink-hairline border, sharp corners (TE/industrial).
- *   Button:    border + color = --accent, transparent bg; on hover bg
- *              fills accent, color goes white. Geist 14px 600,
- *              sentence case.
- *
- * LOADING SCREEN
- * --------------
- *   html.loading-active paints the wrapper var(--accent) so the boot
- *   loader's orange field has no gap. Cool palette resumes when
- *   loading-active drops.
- *
- * Found a deviation? Fix it. Add a one-line comment with what you
- * replaced. The user explicitly rejected warm cream as the top issue.
- * ===================================================================*/
-
 :root {
   color-scheme: dark;
 
-  /* ------------------------------------------------------------------
-   * Type: single source of truth via `var(--font-*)`.
-   * Offbit Dot/Offbit: local Power Type files for hero + display.
-   * Geist: industrial-modern grotesque (headings + body).
-   * --font-mono is Geist too (no monospace face); HUD labels, tech
-   * tags and readouts use it with tabular-nums for column alignment.
-   * ----------------------------------------------------------------*/
   --font-dot: "Offbit Dot", monospace;
   --font-pixel: "Offbit", monospace;
   --font-display:
@@ -108,112 +39,58 @@
   --font-mono:
     "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* HUD micro-scale (photo card labels, cursor readouts). */
   --text-xs: 10px;
   --text-base: 12px;
 
-  /* Label voice: lowercase Offbit Bold, the room callout's voice. Owner
-     2026-10-05: no tracked all-caps sans labels or eyebrows. Dates and
-     readouts use Geist sentence case at --fs-meta instead. */
   --fs-label: 16px;
   --fs-label-sm: 14px;
 
-  /* -- Surfaces ------------------------------------------------------ */
-  --bg-page: #eef0f3;                /* cool off-white wrapper */
-  --bg-surface: #ffffff;             /* pure white cards / panels */
-  --bg-elevated: #f7f8fa;            /* slight elevation tint */
-  --bg-deep: #d8dade;                /* deeper cool grey (footer) */
+  --bg-page: #eef0f3;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f7f8fa;
+  --bg-deep: #d8dade;
 
-  /* -- Ink (cool near-black) ---------------------------------------- */
   --ink: #0d0e10;
   --ink-muted: rgba(13, 14, 16, 0.62);
   --ink-faint: rgba(13, 14, 16, 0.32);
   --ink-hairline: rgba(13, 14, 16, 0.10);
 
-  /* -- Accent (orange: only chromatic colour in UI) ----------------
-     Brand orange is INTERNATIONAL ORANGE (#ff4f00) — the saturated
-     aerospace/Golden-Gate red-orange — not the old softer terracotta
-     (#e87040). --accent-hot stays a lighter sibling for hover lifts;
-     --accent-deep is a darkened int'l orange that still clears the
-     large-display-text contrast bar on the light bg. */
   --accent: #ff4f00;
   --accent-hot: #ff4f00;
-  --accent-deep: #c23d00;            /* deeper int'l orange — readable as large display text (~4.6:1 on --bg-page) */
+  --accent-deep: #c23d00;
   --accent-tint: rgba(255, 79, 0, 0.10);
-  /* Accent darkened toward ink for SMALL text that must pass WCAG AA.
-     Base --accent (#ff4f00) on --bg-page is only ~2.83:1, fine for
-     large/bold display, fails 4.5:1 for small text. This mix lands
-     ~5:1 and stays on-palette (accent toward ink, no new hue). Use it
-     for accent-colored labels/eyebrows/numerals at body size. */
   --accent-text: color-mix(in srgb, var(--accent) 66%, var(--ink));
-  /* LARGE-text accent: WCAG only requires 3:1 for large/bold display text
-     (>=24px, or >=18.7px bold), so the small-text --accent-text (~5:1) is
-     overkill there and reads as a muddy dark orange. This lighter mix lands
-     ~3.4:1 — passes the large-text bar with margin while staying visibly,
-     on-brand orange. Use ONLY for big display numbers/metrics, never body. */
   --accent-text-lg: color-mix(in srgb, var(--accent) 85%, var(--ink));
 
-  /* -- Spacing scale ------------------------------------------------
-   * 4px progression. --space-4h (20px) breaks up the first LOOSE gap
-   * (16→24 is 1.5×); the tighter 12→16 step gets no token (snap, don't
-   * splinter). Snap guidance for orphan spacing values:
-   *   • 10px       → --space-2 (8) or --space-3 (12)
-   *   • 14px       → --space-4 (16) or --space-3 (12); pick by rhythm
-   *   • 18px       → --space-4h (20)
-   *   • 20/22px    → --space-4h (20)
-   *   • 26/28px    → --space-5 (24) or --space-6 (32)
-   *   • 36px       → --space-6 (32) or --space-7 (48)
-   *   • 56px       → --space-7 (48) or --space-8 (64) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-4h: 20px; /* mid step, breaks the loose 16→24 gap */
+  --space-4h: 20px;
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
   --space-8: 64px;
 
-  /* -- Motion easings + durations -----------------------------------
-   * Coherent motion spine. Four duration steps + a stagger unit, four
-   * named easings. Sections reference these verbatim instead of minting
-   * ad-hoc ms/curves. Snap guidance for existing call-sites:
-   *   • 200ms        → --t-fast   (≈imperceptible, do not reserve)
-   *   • 320/360/380  → --t-med    (or --t-base if it reads brisk)
-   *   • 420/440/480/520 → --t-med (or --t-slow for the longest reveals)
-   *   • cubic-bezier(0.2, 0.7, 0.2, 1)  is already --ease-soft (reuse it)
-   *   • cubic-bezier(0.22, 0.61, 0.36, 1) → --ease-entrance
-   *   • cubic-bezier(0.34, 1.56, 0.64, 1) → --ease-bounce
-   * The cursor's bespoke 0.34,1.4,0.64,1 stays inline (intentionally
-   * distinct, see .moveable-cursor__ring). Long ambient loops (38s/42s
-   * drifts, infinite pulses) are NOT motion-spine values and stay literal.
-   * --t-med fills the 280→540 gap (a 1.93× jump, 26 ad-hoc uses). */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-entrance: cubic-bezier(0.22, 0.61, 0.36, 1); /* gentle reveal in/up */
-  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);   /* overshoot pop */
+  --ease-entrance: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --t-fast: 180ms;
   --t-base: 280ms;
-  --t-med: 400ms;   /* mid reveal step (closes the 280→540 gap) */
+  --t-med: 400ms;
   --t-slow: 540ms;
-  --stagger: 60ms;  /* per-item reveal step: item-i delay = i * --stagger */
+  --stagger: 60ms;
 
-  /* -- Motion spine v2 (additive; mirrored 1:1 in src/motion.ts) ------------
-   * Duration scale: --t-press 120 < --t-fast 180 < --t-base 280 < --t-med 400
-   *   < --t-morph 420 < --t-slow 540. Snap rule for any ad-hoc value:
-   *   <=150ms -> --t-press, 151-220 -> --t-fast, 221-320 -> --t-base,
-   *   321-450 -> --t-med (layout morphs -> --t-morph), 451-700 -> --t-slow.
-   * Ambient loops (marquees, bobs, stepped dither) are exempt. */
-  --t-press: 120ms;       /* press/active feedback, tiny hover fills */
-  --t-morph: 420ms;       /* layout morphs (grid-template-rows, height) */
-  --t-handoff: 320ms;     /* hero -> About clear */
-  --t-cover-in: 120ms;    /* scroll-cover in (stepped) */
-  --t-cover-out: 200ms;   /* scroll-cover out */
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* both ends on screen (morphs, travel) */
-  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);     /* exits */
-  --ease-steps-4: steps(4, jump-end);            /* pixel-voice opacity steps */
-  --stagger-max: 5;       /* unitless cap: delay = min(var(--i),var(--stagger-max))*var(--stagger) */
-  /* Semantic aliases: use these in NEW css so intent is explicit. */
+  --t-press: 120ms;
+  --t-morph: 420ms;
+  --t-handoff: 320ms;
+  --t-cover-in: 120ms;
+  --t-cover-out: 200ms;
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-steps-4: steps(4, jump-end);
+  --stagger-max: 5;
   --reveal-dur: var(--t-slow);
   --reveal-ease: var(--ease-out);
   --reveal-lift: 16px;
@@ -224,65 +101,33 @@
   --exit-dur: var(--t-fast);
   --exit-ease: var(--ease-in);
 
-  /* Editorial type scale (separate from `--text-*` HUD micro-scale).
-   * --fs-sub closes the 13→16 gap (14px, the densest mid-range orphan,
-   * 7 uses). --fs-body-lg is the existing 17px body voice used by
-   * `.portfolio-section p` — tokenized at its CURRENT value so adopting
-   * it changes nothing visually. Snap guidance for orphan sizes:
-   *   • 9px/9.5px  → --text-xs (10px) [HUD micro] or --fs-mono if editorial
-   *   • 10.5px     → --text-sm (11px) / --fs-mono
-   *   • 12/12.5px  → --text-base (12px)
-   *   • 14px       → --fs-sub
-   *   • 15px       → --fs-sub (14) or --fs-body (16); pick by context
-   *   • 17px       → --fs-body-lg  (do NOT snap to --fs-body: that's a
-   *                  −1px sitewide body change, a deliberate non-edit)
-   *   • 18px       → --fs-body (16) or --fs-lead floor; context call */
   --fs-mono: 11px;
   --fs-meta: 13px;
-  --fs-sub: 14px;   /* dense 13→16 mid-range step */
+  --fs-sub: 14px;
   --fs-body: 16px;
-  --fs-body-lg: 17px; /* editorial body voice (current .portfolio-section p) */
+  --fs-body-lg: 17px;
 
-  /* Legacy alias: prefer --ink in new CSS. */
   --wrapper-ink: var(--ink);
 
-  /* Defaults for scroll-choreography vars (overwritten on every
-     scroll-rAF by installScrollChoreography() in App.tsx).
-     --hero-to-about (0..1) drives the hero→About pixel-zoom dive: the
-     whole composition scales up and steps through contrast buckets, then
-     --hero-opacity dissolves it. See hero-composition.css. */
   --hero-opacity: 1;
   --hero-to-about: 0;
 }
 
-/* Scroll-driven hero layer consumes a CSS variable instead of receiving opacity
-   via React state on every scroll frame. Keeps App.tsx from re-rendering on
-   scroll. */
 .scroll-layer--hero {
   opacity: var(--hero-opacity, 1);
-  /* Opaque orange field: the hero OWNS the first screen and the next section
-     rises behind it, so dissolving --hero-opacity reveals the content instead of
-     an opaque section sliding up over the hero as a wall. (z-index is set above
-     the content in App.tsx.) The ring shader paints over this; this backs its
-     transparent gaps + covers the page before the ring lazy-loads. */
   background: var(--accent);
 }
 * {
   box-sizing: border-box;
 }
 
-/* Disable text + image selection globally, including inside the
-   monitor OS. The site is an experience, not a document; selection
-   highlights only get triggered by accident (e.g. double-click on a
-   widget label) and break the polish. Inputs / textareas / contenteditable
-   regions opt back in below so typing UIs still work. */
 html,
 body {
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
   user-select: none;
-  -webkit-touch-callout: none; /* suppresses iOS long-press menu */
+  -webkit-touch-callout: none;
 }
 
 img,
@@ -312,21 +157,7 @@ body,
   color: var(--ink);
 }
 
-/* (The fixed body::before film-grain overlay was removed, 2026-10-05: every
-   section paints an opaque #eef0f3 above it, so the grain only ever showed in
-   the gaps between sections, as slightly darker #e8eaed bars, e.g. under a
-   pinned section easing away on release (owner: "mismatched color bars
-   between each section"). It also cost a full-viewport layer per frame.) */
-
 html, body { min-height: 100%; }
-/* Horizontal scroll should never appear; vertical scroll drives the
-   portfolio. `clip` (vs `hidden`) kills any horizontal overflow WITHOUT
-   creating a scroll container, so position:sticky / fixed chrome and
-   the GSAP pins keep working, and there's no stray sideways scrollbar
-   from a sub-pixel-wide section. Vertical stays scrollable.
-   overscroll-behavior-y: contain stops mobile pull-to-refresh and
-   scroll-chaining into parent/overlay surfaces. text-size-adjust pins
-   iOS Safari from auto-inflating body text on rotate. */
 html {
   overflow-x: clip;
   overflow-y: auto;
@@ -339,9 +170,6 @@ body {
   overscroll-behavior-y: contain;
 }
 
-/* During loading the wrapper paints orange so there's no white flash
-   between #boot-screen removal and the BootLoader painting.
-   main.tsx adds html.loading-active synchronously before React mounts. */
 .app-wrapper {
   background: var(--bg-page);
   transition: background var(--t-med) var(--ease-out);
@@ -350,14 +178,13 @@ html.loading-active .app-wrapper {
   background: var(--accent);
 }
 
-/* Hide native scrollbars. The section dial is the only scroll indicator. */
 html {
-  scrollbar-width: none;        /* Firefox */
-  -ms-overflow-style: none;     /* IE / old Edge */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
-  display: none;                /* WebKit (Chrome / Safari / new Edge) */
+  display: none;
   width: 0;
   height: 0;
 }
@@ -367,35 +194,16 @@ canvas {
   touch-action: none;
 }
 
-/* MOBILE SCROLL TRAP FIX: on touch devices, any full-viewport canvas
-   with touch-action:none silently eats every vertical swipe that lands
-   on it (the Mac/Hobbies/Keypad scene canvases in normal flow), leaving
-   the page un-scrollable with no
-   visual cue. Scroll must always win on touch: allow vertical pan
-   everywhere; horizontal / multi-touch gestures still reach the scene.
-   (keypad.css already shipped this exact fix for its own canvas.)
-   any-pointer (not pointer): a touchscreen laptop's PRIMARY pointer is
-   the mouse, so `pointer: coarse` misses it — but its touch input hits
-   the same trap. touch-action only affects touch, so this is free for
-   the mouse path. */
 @media (any-pointer: coarse) {
   canvas {
     touch-action: pan-y;
   }
 }
 
-/* Hide the custom cursor while the LoadingScreen is up. The main thread
-   is heavily blocked during scene init (shader compile / texture upload),
-   which makes the parallax-tracked cursor visibly stutter. The overlay
-   toggles this class on the root element. */
 html.loading-active .moveable-cursor {
   display: none;
 }
 
-/* Lock the page during loading. Window-level wheel/touch listeners
-   bypass DOM hit-testing so we need both overflow:hidden AND
-   touch-action:none. App.tsx's input handlers ALSO check
-   loading-active before firing the intro, belt-and-braces. */
 html.loading-active,
 html.loading-active body {
   overflow: hidden;
@@ -403,21 +211,6 @@ html.loading-active body {
   overscroll-behavior: none;
 }
 
-/* Hide the OS cursor SITE-WIDE so only the custom MoveableCursor shows — this
-   beats the per-element `cursor: pointer` rules that would otherwise let the
-   native hand reappear over links/buttons. Clickable DETECTION no longer keys
-   on the computed cursor (it uses an interactive selector), so forcing none is
-   safe. body included so the Mac/Hobbies canvases' inline pointer is hidden too
-   (the JS still reads the inline string for the spark variant).
-   Gated to fine-pointer devices ONLY: MoveableCursor mounts behind the very
-   same query (App.tsx: useFinePointer(), i.e. MQ.finePointer in motion.ts;
-   the width plays no part), so on touch / hybrid-primary devices where it is
-   NOT mounted the OS pointer is never hidden. This is the ONLY place the OS
-   cursor is hidden (the app wrapper no longer carries an inline
-   cursor:none). Also keyed on
-   html.custom-cursor, which MoveableCursor adds on its first pointermove: the
-   page can't know where the pointer is until then, so the OS arrow shows on
-   boot instead of no cursor at all. */
 @media (hover: hover) and (pointer: fine) {
   html.custom-cursor *,
   html.custom-cursor *::before,
@@ -426,10 +219,6 @@ html.loading-active body {
   }
 }
 
-/* Custom pointer (MoveableCursor.tsx): the voxel arrow, drawn on a small
-   canvas around the tip (voxelArt.ts). JS places the 0×0 root at the pointer
-   (the tip is the hotspot) and toggles opacity for the reveal; every state
-   (rest, swing, hover sparks, press, click burst) is drawn on the canvas. */
 .moveable-cursor {
   position: fixed;
   left: 0;
@@ -446,21 +235,11 @@ html.loading-active body {
   display: block;
 }
 
-/* Brand mark (RoomHUD.tsx): the top-left signature on a SOLID WHITE TILE.
-   Same surface language as the SectionDial bar top-right (.snc-dial: flat
-   white rectangle, transparent 2px ring that eases in orange on hover, 1px
-   lift, soft orange bloom) so the top strip reads as one bar with a tile at
-   each end. The tile is what masks the section corner headers that scroll
-   beneath it — previously the bare orange strokes collided with the orange
-   "01" tag and the wordmark. */
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
   box-sizing: border-box;
-  /* Solid white, no backdrop-filter: the tile is opaque enough to hide the
-     headers beneath, and a live blur re-samples every scroll frame (a real
-     Safari scroll-perf cost). */
   background: #fff;
   outline: 2px solid transparent;
   outline-offset: 3px;
@@ -472,9 +251,6 @@ html.loading-active body {
     box-shadow var(--hover-dur) var(--hover-ease),
     transform var(--hover-dur) var(--hover-ease);
 }
-/* Hover lives in @media (hover: hover) (design-system.md, "Breakpoints and
-   mobile"): on touch a tap leaves :hover stuck on until the next tap
-   elsewhere, so the tile sat lifted + ringed after every brand tap. */
 @media (hover: hover) {
   .brand-mark:hover {
     outline-color: var(--accent);
@@ -498,8 +274,6 @@ html.loading-active body {
   }
 }
 
-/* Glass HUD buttons: hover/active reactivity for the inline-styled
-   JumpToTop icon button. */
 .hud-btn {
   transition:
     background var(--hover-dur) var(--hover-ease),
@@ -515,8 +289,6 @@ html.loading-active body {
     color: var(--accent) !important;
     box-shadow: 0 4px 14px -8px rgba(255, 79, 0, 0.55);
   }
-  /* Compact FAB: the 44px button is a transparent hit box; the hover tint
-     belongs on the 34px face, not on the invisible box around it. */
   .hud-btn--compact:hover {
     background: transparent !important;
     border-color: transparent !important;
@@ -527,9 +299,6 @@ html.loading-active body {
     border-color: rgba(255, 79, 0, 0.55);
   }
 }
-/* Compact FAB face (JumpToTop.tsx): the visible 34px square inside the 44px
-   hit box. Solid surface + a real drop shadow (the HUD top strip's floating
-   treatment), so it reads as chrome hovering over the content it overlaps. */
 .hud-btn-face {
   display: inline-flex;
   align-items: center;
@@ -543,17 +312,6 @@ html.loading-active body {
     border-color var(--hover-dur) var(--hover-ease);
 }
 
-/* Compact top backing (RoomHUD.tsx): a strip of page ground behind the brand
-   tile and the dial, so section content no longer scrolls visibly through the
-   gap between and under the two tiles on a phone. Height = the dial (46px,
-   the taller tile) + its top offset (max(14px, safe-top + 8px), same as
-   hudTopOffset()) + 10px of air. Opaque ground with a hairline and a short
-   soft fade below it (::after) so the cut edge doesn't read as a hard bar.
-   Lives inside the RoomHUD layer (z 30): under the brand tile (its sibling,
-   later in the DOM) and the dial (z 40), above the content and the JumpToTop
-   (z 35 is a different corner). It inherits the HUD reveal (hidden over the
-   hero), fades with the footer dodge, and hides while the spill menu is
-   open (the menu's close X takes the dial's corner on the bare scrim). */
 .hud-top-backing {
   position: absolute;
   top: 0;
@@ -586,13 +344,6 @@ html:has(.navx-spill-root[data-open="true"]) .hud-top-backing {
   outline-offset: 2px;
 }
 
-/* ===================================================================
- * GLOBAL UTILITIES + A11Y SAFETY NETS (added in the pro-max sweep)
- * ===================================================================*/
-
-/* Single global screen-reader-only utility. Sections previously
-   redefined this recipe locally (Keypad, About, Hero, Mac); they can
-   migrate to this class. DOM-real + focusable-safe, off-screen. */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -605,21 +356,12 @@ html:has(.navx-spill-root[data-open="true"]) .hud-top-backing {
   border: 0;
 }
 
-/* Global keyboard focus ring for in-section links. Section content
-   links (.portfolio-section a) had no :focus-visible state; keyboard
-   users got no indication of focus. One accent ring, everywhere. */
 .portfolio-section a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
 }
 
-/* Reduced-motion global safety net. Individual sections handle their
-   own scroll choreography (the heavy GSAP/Lenis work can't be killed
-   by CSS alone (those have JS matchMedia paths), but this catches any
-   stray CSS transition/animation a section forgot to gate. Near-zero
-   durations rather than 0 so state still settles without a visible
-   tween. Honors the user's motion preference site-wide. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -627,29 +369,16 @@ html:has(.navx-spill-root[data-open="true"]) .hud-top-backing {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    /* The net zeroes durations; zero the delays too so staggers don't
-       leave items invisible for their delay (was hand-patched per file). */
     transition-delay: 0s !important;
     animation-delay: 0s !important;
     scroll-behavior: auto !important;
   }
-  /* ...except GSAP pins. ScrollTrigger.refresh() writes a pin-spacer's
-     padding/height (and the pinned element's box) and then measures every
-     LATER trigger synchronously. Under the net above those writes became
-     0.01ms transitions, so the measurement still saw the old box: each pin
-     below About started one About-pin length early (the Contact jump landed
-     on Recents, and the keypad pinned over the photos). transition-property
-     none makes the writes land immediately. */
   .pin-spacer,
   .pin-spacer > * {
     transition-property: none !important;
   }
 }
 
-/* Scroll cover (src/scroll.ts): long programmatic jumps (> 3 viewports) cut
-   behind this instead of blasting through every pin. Same colour as the menu
-   scrim so a cut reads as a CRT channel switch. z 9500: above the HUD (40)
-   and the menu, below the cursor (10000); never shown with the boot loader. */
 .scroll-cover { position: fixed; inset: 0; z-index: 9500; pointer-events: none; opacity: 0; visibility: hidden;
   background: repeating-linear-gradient(to bottom, rgba(13,14,16,.06) 0 1px, transparent 1px 3px), var(--bg-page);
   transition: opacity var(--t-cover-out) var(--ease-out), visibility 0s linear var(--t-cover-out); }
@@ -657,16 +386,7 @@ html:has(.navx-spill-root[data-open="true"]) .hud-top-backing {
   transition: opacity var(--t-cover-in) steps(3, jump-end), visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .scroll-cover { display: none; } }
 
-/* ===================================================================
- * SAFE-AREA HELPERS
- * ===================================================================
- * Safe-area custom properties for the fixed chrome, so notch + home-
- * indicator insets are respected. viewport-fit=cover in index.html is
- * what unlocks env(safe-area-inset-*). (The old <=768px body font-size
- * floor here was a no-op: --fs-body is already 16px. Deleted.) */
 :root {
-  /* Resolve to 0 on devices/browsers without notches. The HUD components
-     use max(gap, env(...) + n) offsets at every width (design-system.md). */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

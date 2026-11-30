@@ -1,20 +1,3 @@
-// scripts/hero-filmstrip.mjs
-//
-// Captures what the hero -> About transition actually LOOKS like in motion:
-// every frame the compositor presents (CDP screencast, real GPU via headless
-// ANGLE/Metal) during a scripted wheel scroll from the top of the page to just
-// past About's arrival, at two speeds. Writes the raw frames plus a labelled
-// contact sheet per speed, and a small JSON with per-frame scrollY and the
-// dive/opacity CSS vars so perceived lag (visual vs scroll) can be read off.
-// Screencast capture is ack-throttled (~15-30fps), so captureFps is NOT the
-// page frame rate; use scripts/motion-trace.mjs (GPU=1) for frame timing.
-//
-//   URL=http://localhost:5173/ node scripts/hero-filmstrip.mjs
-//   OUT=.scratch/film/baseline SPEEDS=slow,fast COLS=6 node scripts/hero-filmstrip.mjs
-//
-// Env: URL (required unless PORT/preview), OUT (.scratch/film), W (1440), H (900),
-//      DPR (1), SPEEDS (slow,fast), COLS (6), SHEET_FRAMES (24), SWIFTSHADER (0|1).
-
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -28,9 +11,6 @@ const SPEEDS = (process.env.SPEEDS || "slow,fast").split(",");
 const COLS = Number(process.env.COLS || 6);
 const SHEET_FRAMES = Number(process.env.SHEET_FRAMES || 24);
 
-// Wheel profiles: [deltaY per event, ms between events]. "slow" ~ a gentle
-// trackpad scroll (~1500px/s), "fast" ~ a decisive flick (~4000px/s). Both stop
-// at 1.35 viewports, then hold so the settle / dissolve tail is captured.
 const PROFILES = { slow: [40, 16], fast: [120, 16] };
 
 const launch = process.env.SWIFTSHADER === "1"
@@ -55,7 +35,7 @@ for (const speed of SPEEDS) {
   }
   console.log(speed, "loaded", Date.now() - T0, "ms");
   await page.mouse.move(W / 2, H / 2);
-  await page.waitForTimeout(2500); // let the hero entrance finish
+  await page.waitForTimeout(2500);
 
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
@@ -64,15 +44,11 @@ for (const speed of SPEEDS) {
     frames.push({ t: Date.now() - t0, data: f.data, scrollY: f.metadata.scrollOffsetY });
     cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
   });
-  // Sample page-side state alongside (scroll + the vars the transition reads).
   await page.evaluate(() => {
     const log = (window.__film = []);
     const t0 = performance.now();
     const cs = () => getComputedStyle(document.documentElement);
     const tick = () => {
-      // Prefer the hero's debug mirror (spec §5 O8): once the hero stops
-      // writing per-frame vars on :root the computed vars go flat. Fall back
-      // to the vars for baseline builds that predate the mirror.
       const hm = window.__heroMotion;
       const row = { t: performance.now() - t0, y: window.scrollY };
       if (hm) {
@@ -92,20 +68,11 @@ for (const speed of SPEEDS) {
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 960, everyNthFrame: 1 });
   await page.waitForTimeout(300);
   const target = 1.35 * H;
-  // Closed loop: keep wheeling at the profile's rhythm until the page has
-  // actually travelled `target`, not until we've SENT `target`. Headless
-  // Chromium at DPR2 delivers only about half of each wheel delta, so an
-  // open-loop count left the DPR2 run frozen mid-dive (maxY 660 of 1215).
-  // "Travelled" is Lenis's target (smoothing would make window.scrollY lag
-  // and overshoot) via the window.__scroll debug handle; builds without it
-  // (main baseline) fall back to scrollY once the smoothing has settled.
   const scrollGoal = () =>
     page.evaluate(() => {
       const l = window.__scroll?.getLenis?.();
       return l && Number.isFinite(l.targetScroll) ? { y: l.targetScroll, exact: true } : { y: window.scrollY, exact: false };
     });
-  // Goal = what the open-loop phase travels at DPR1 (whole steps past target:
-  // 1320 fast / 1240 slow at H=900), so DPR1 and DPR2 films end at the same Y.
   const goal = Math.ceil(target / step) * step;
   let sent = 0;
   const wheelUntil = Date.now() + 15_000;
@@ -116,16 +83,12 @@ for (const speed of SPEEDS) {
   }
   let first = await scrollGoal();
   if (!first.exact) {
-    // Let the smoothing settle before trusting scrollY.
     for (let i = 0, last = -1; i < 20 && first.y !== last; i++) {
       last = first.y;
       await page.waitForTimeout(100);
       first = await scrollGoal();
     }
   }
-  // With Lenis's target, top up any shortfall. Without it, only top up a
-  // clear one (the DPR2 halving): a settled scrollY can sit wherever a
-  // baseline hero settle put it. Once topping up, go all the way to `goal`.
   const short = first.exact ? first.y < goal - 1 : first.y < 0.6 * target;
   while (short && Date.now() < wheelUntil) {
     await page.mouse.wheel(0, step);
@@ -136,15 +99,12 @@ for (const speed of SPEEDS) {
   }
   const reached = await scrollGoal();
   console.log(speed, "wheeled", Date.now() - T0, "ms,", frames.length, "frames so far; sent", sent, "goal", Math.round(reached.y), "of", goal);
-  await page.waitForTimeout(2200); // settle / dissolve tail
+  await page.waitForTimeout(2200);
   await cdp.send("Page.stopScreencast");
   const pageLog = await page.evaluate(() => window.__film);
   await ctx.close();
 
-  // Raw frames.
   frames.forEach((f, i) => writeFileSync(`${dir}/f${String(i).padStart(4, "0")}.jpg`, Buffer.from(f.data, "base64")));
-  // Contact sheet: SHEET_FRAMES evenly spaced frames across the motion window
-  // (first frame where scroll moved -> last frame where anything changed).
   const moving = frames.findIndex((f) => f.scrollY > 2);
   const start = Math.max(0, moving - 1);
   const pick = [];

@@ -1,5 +1,3 @@
-// The Loading card of the stats panel: page-load timings, a merged flame graph of the sampled JS profiles,
-// clicks, and per-load waterfall + flame chart. Data: ./perf.ts (Poddle's collector, the Poddle key).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, KeyRound, X } from "lucide-react";
 import { KeyError } from "./data";
@@ -44,14 +42,10 @@ const remember = (k: string, v: string) => {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* not remembered */
   }
 };
 
-// ---- flame graph canvas (icicle for the merged tree, flame chart for one load) ----
-
 type Block = { depth: number; x0: number; x1: number; frame: Frame; total: number; self: number | null };
-// by package: the site's own code (src/) is orange, each npm package its own colour, the browser grey
 const PALETTE = ["#ffb347", "#f2d16b", "#7cc4a4", "#52a8ff", "#a78bfa", "#f472b6", "#5eead4", "#c4b5fd", "#93c5fd"];
 function colorOfPkg(pkg: string) {
   if (!pkg) return "#3a3a3a";
@@ -62,7 +56,6 @@ function colorOfPkg(pkg: string) {
 }
 const colorOf = (f: Frame) => colorOfPkg(packageOf(f.file));
 
-// where the time went, by package (self time): the flame graph's legend
 function Legend({ rows }: { rows: [string, number][] }) {
   const total = rows.reduce((a, r) => a + r[1], 0) || 1;
   return (
@@ -204,8 +197,6 @@ function Flame({ blocks, span, unit }: { blocks: Block[]; span: [number, number]
   );
 }
 
-// ---- waterfall ----
-
 function Waterfall({ v }: { v: View }) {
   const L = v.load;
   if (!L) return <div className="list-empty">The load part never arrived (the tab closed before it settled).</div>;
@@ -282,8 +273,6 @@ function Waterfall({ v }: { v: View }) {
     </div>
   );
 }
-
-// ---- one load ----
 
 function LoadDetail({ id, keyStr, onClose }: { id: string; keyStr: string; onClose: () => void }) {
   const [v, setV] = useState<View | null>(null);
@@ -398,8 +387,6 @@ function Tile({ label, v, text }: { label: string; v: number | null; text?: stri
   );
 }
 
-// ---- the card ----
-
 type St = { status: "nokey" } | { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; rows: LoadRow[] };
 
 export function Loading({ range, tick, onKeys }: { range: number; tick: number; onKeys: () => void }) {
@@ -473,7 +460,7 @@ export function Loading({ range, tick, onKeys }: { range: number; tick: number; 
                 remember("stats.perfSite", s);
               }}
             >
-              {s === "poddleball.com" ? "playpoddle.com" : s /* the stored label stays poddleball.com (Poddle server/site.js STATS_LABEL) */}
+              {s === "poddleball.com" ? "playpoddle.com" : s }
             </button>
           ))}
         </div>

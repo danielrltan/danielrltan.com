@@ -1,20 +1,8 @@
-/**
- * Single source of truth for the four social destinations. Read by the
- * Contact section's accessible list + mobile chips (Keypad.tsx) and by the
- * 3D keycaps (KeypadModel.tsx), so the links can't drift apart.
- */
 export interface Social {
   label: string;
-  /** Accessible name announced to screen readers. */
   aria: string;
   href: string;
-  /** Short host shown under the label on the mobile chips. */
   host: string;
-  /**
-   * Name of the keycap node in keypad.glb that opens this link. Each social
-   * node carries the matching icon material/texture (linkedin → LinkedIn,
-   * github → GitHub), so node names map straight through.
-   */
   node: string;
 }
 

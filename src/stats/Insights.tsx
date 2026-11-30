@@ -1,11 +1,8 @@
-// The Poddle admin section of the stats panel: Live, Players, Play, Audience, Behaviour.
-// Data: src/stats/data.ts (loadLive / loadInsights), anonymous totals only.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Eye, KeyRound } from "lucide-react";
 import { KeyError, loadInsights, loadLive, type InsResult, type Insights as Ins, type Live, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
 
-// The map and its shapes are one lazy chunk, fetched when a tab shows it.
 const WorldMap = lazy(() => import("./WorldMap"));
 
 const TABS = ["Live", "Players", "Play", "Audience", "Behaviour"] as const;
@@ -43,7 +40,6 @@ function country(cc: string) {
   try {
     name = names?.of(up) ?? up;
   } catch {
-    /* keep the code */
   }
   return { flag, name };
 }
@@ -79,13 +75,9 @@ function lsSet(k: string, v: string) {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* not remembered */
   }
 }
 
-// ---- small parts ---------------------------------------------------------------
-
-/** Hover, focus or tap shows a short explanation; fixed so no card edge clips it. */
 export function Hint({ text, children }: { text: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -189,7 +181,6 @@ const countryRows = (rows: { cc: string; n: number }[], share: boolean): BarRow[
   });
 };
 
-/** Country choropleth; rows without a shape ('c:other', '??') stay in the list only. */
 function CountryMap({ rows, unit, share }: { rows: { cc: string; n: number }[]; unit: string; share: boolean }) {
   const mapRows = useMemo(() => {
     const total = rows.reduce((a, r) => a + r.n, 0);
@@ -210,7 +201,6 @@ function CountryMap({ rows, unit, share }: { rows: { cc: string; n: number }[]; 
   );
 }
 
-/** Day columns, optionally stacked. Hover or tap a column for its numbers. */
 type Series = { name: string; color: string };
 export function DayChart({ days, series, values, dec = 0 }: { days: string[]; series: Series[]; values: number[][]; dec?: number }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -267,7 +257,6 @@ function Legend({ series }: { series: Series[] }) {
   );
 }
 
-/** Labelled vertical columns (hours of the day, session lengths). */
 export function Hist({ items, every = 1, unit }: { items: { label: string; value: number; tip?: string }[]; every?: number; unit: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...items.map((i) => i.value));
@@ -310,8 +299,6 @@ function Seg<T extends string | number>({ value, options, onChange, label }: { v
     </div>
   );
 }
-
-// ---- Live ------------------------------------------------------------------------
 
 const MODES: Record<string, string> = { human: "Human", bot: "Matt", tour: "Tournament", tourbot: "Tournament Matt" };
 const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
@@ -381,8 +368,6 @@ function LiveTab({ data }: { data: Live }) {
     </>
   );
 }
-
-// ---- Players ---------------------------------------------------------------------
 
 function Cohorts({ rows }: { rows: Ins["retention"] }) {
   if (!rows.length) return <div className="list-empty">None yet</div>;
@@ -482,8 +467,6 @@ function PlayersTab({ d }: { d: Ins }) {
   );
 }
 
-// ---- Play ------------------------------------------------------------------------
-
 const KINDS: { k: string; name: string; color: string }[] = [
   { k: "bot", name: "Matt", color: "#52a8ff" },
   { k: "human", name: "Human", color: "#3fb950" },
@@ -539,8 +522,6 @@ function PlayTab({ d }: { d: Ins }) {
     </>
   );
 }
-
-// ---- Who (audience lens) ---------------------------------------------------------
 
 const DIMS = [
   { dim: "country", name: "Country", group: "Country" },
@@ -664,8 +645,6 @@ function WhoSelect({ segments, value, onChange }: { segments: Segment[]; value: 
   );
 }
 
-// ---- Audience --------------------------------------------------------------------
-
 function AudienceTab({ d, segments, seg, onPick }: { d: Ins; segments: Segment[]; seg: string; onPick: (s: string) => void }) {
   const days = d.daily.map((x) => x.day);
   const sessions = d.daily.reduce((a, x) => a + x.sessions, 0);
@@ -712,8 +691,6 @@ function AudienceTab({ d, segments, seg, onPick }: { d: Ins; segments: Segment[]
     </>
   );
 }
-
-// ---- Behaviour -------------------------------------------------------------------
 
 function BehaviourTab({ d }: { d: Ins }) {
   const [q, setQ] = useState("");
@@ -770,8 +747,6 @@ function BehaviourTab({ d }: { d: Ins }) {
   );
 }
 
-// ---- the card --------------------------------------------------------------------
-
 type Fetch<T> = { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; data: T };
 
 export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: string; onKeys: () => void }) {
@@ -791,7 +766,6 @@ export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: str
   const whoTab = tab === "Play" || tab === "Audience" || tab === "Behaviour";
   const segments = (ins.status === "ok" ? ins.data.segments : undefined) ?? [];
   const segKnown = ins.status === "ok" && ins.data.segments != null;
-  // a remembered choice that is no longer offered goes back to Everyone
   const activeSeg = segKnown && segments.some((s) => s.seg === seg && s.seg !== "c:other") ? seg : "";
   useEffect(() => {
     if (segKnown && seg && !activeSeg) {
@@ -935,7 +909,6 @@ function Static({ d, tab, segments, seg, onPick }: { d: Ins; tab: Tab; segments:
   );
 }
 
-/** Fill anything the server left out so the tabs never trip on a missing field. */
 function normalise(d: Partial<Ins>): Ins {
   return {
     days: d.days ?? 30,

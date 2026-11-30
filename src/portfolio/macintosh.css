@@ -1,37 +1,13 @@
-/* Macintosh section: a full-viewport sticky stage with the CRT centre-stage,
-   section marker + heading in the top-right rail. A clicked project tile
-   dollies the camera into the CRT and paints its detail on the screen.
-
-   Seam overhaul (2026-10-06): on desktop the section's HEIGHT, overflow,
-   z-index and the curtain margin over About come from src/seams/stack.css
-   (keyed on data-seam-stack; 100svh + --seam-mac-hold, overflow-x clip so the
-   inner .mac-sticky can stick). The rules below are the narrow / reduced-
-   motion base, where the section is plain flow and nothing sticks. */
-
 .portfolio-mac {
   position: relative;
   height: 100vh;
   height: 100svh;
   overflow: hidden;
-  /* Block, unpadded: the shared .portfolio-section flex centring and 140px
-     padding would push the in-flow .mac-sticky off the section top (it must
-     start flush with it to stick at top 0) and shrink it to zero width. The
-     narrow block below restores its own flex column and padding. */
   display: block;
   padding: 0;
-  /* Solid page bg so the global body::before dot texture doesn't bleed through
-     the transparent 3D canvas and read as a darker "viewport" band against the
-     solid-bg sections around it (Work/keypad). This section was the only one
-     left transparent; the alpha canvas still composites over the same --bg-page
-     tone, so the 3D scene is unchanged — only the empty backdrop now matches. */
   background: var(--bg-page);
 }
 
-/* Visually-hidden but DOM-real + focusable accessible content (the
-   project <nav> list). Mirrors the Keypad section's sr-only recipe so
-   screen readers, keyboard users, and crawlers reach the real work even
-   though the visible tiles live in a <canvas> texture. Scoped so it
-   never leaks the off-screen clip onto other sections. */
 .portfolio-mac .sr-only {
   position: absolute;
   width: 1px;
@@ -43,9 +19,6 @@
   white-space: nowrap;
   border: 0;
 }
-/* …but when an sr-only control receives keyboard focus, bring it into
-   view so a sighted keyboard user can see what they're activating
-   (standard "focusable skip-link" treatment). */
 .portfolio-mac .sr-only a:focus-visible,
 .portfolio-mac .sr-only button:focus-visible {
   position: fixed;
@@ -68,22 +41,11 @@
   outline-offset: 2px;
 }
 
-/* The stage wrapper: one viewport tall. stack.css makes it sticky on
-   desktop and softHold writes its `translate` around the hold's edges. It is
-   the positioning box for the stage, the corner header and the CRT hotspots
-   (all placed in viewport/canvas px), so they ride the hold together. */
 .mac-sticky {
   position: relative;
   height: 100%;
 }
 
-/* The sheet's leading edge (seam 2): a static two-row hard pixel shadow cast
-   onto About as the opaque Projects sheet rises over it. 8px of ink at 12%,
-   then a flat 8px offset row at 6%; no blur, no gradient (the owner's ground
-   is flat). (6% / 3% read as no edge at all: 241 then 247 over the white
-   cards and nothing over the room, so About looked cut off, not covered.) Only while the curtain exists: both sections' seam flags, desktop
-   gate (narrow sets overflow:visible, so an ungated strip would paint above
-   Projects on phones). */
 @media (width > 900px) and (height > 500px) and (prefers-reduced-motion: no-preference) {
   .portfolio-about[data-seam-stack] + .portfolio-mac[data-seam-stack]::before {
     content: "";
@@ -102,17 +64,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  /* Stage spans the full viewport now (was 60%); the orbit ring
-     extends ~2 units past the Mac on each side, and with the camera
-     at z=5.2 those cards need the full width or they clip behind the
-     right column. The right column is positioned absolutely above
-     the canvas so it overlays cleanly. */
   width: 100%;
   height: 100%;
   pointer-events: auto;
-  /* Hidden until the section approaches (Macintosh.tsx's stage-reveal
-     trigger, a viewport ahead of the sheet's top edge), so nothing is drawn
-     for a section far below. */
   opacity: 0;
   transition: opacity var(--t-med) var(--ease-out);
 }
@@ -120,17 +74,11 @@
   opacity: 1;
 }
 
-/* Tech ticker is the MOBILE fallback for the 3D orbit. On desktop
-   TechStackTicker returns null and this slot is hidden via display:
-   none so it doesn't reserve space; the consolidated ≤900px block
-   below shows it. */
 .mac-ticker-slot {
   display: none;
   pointer-events: none;
 }
 
-/* Flat tech-stack scroller: a native swipe row pinned at the top of
-   the section on mobile, replacing the 3D orbit ring around the Mac. */
 .tech-ticker {
   position: absolute;
   top: 10vh;
@@ -138,15 +86,9 @@
   right: 0;
   height: 60px;
   z-index: 3;
-  /* USER-SWIPEABLE horizontal scroller (the ticker only renders at <=900px).
-     Native touch pan, momentum scroll, hidden scrollbar — no auto-marquee, no
-     edge-fade mask (the partial chip at the edge already hints "more"). */
   overflow-x: auto;
   overflow-y: hidden;
   pointer-events: auto;
-  /* pan-x AND pan-y: the strip scrolls sideways under a horizontal swipe,
-     but a vertical swipe that STARTS on it still scrolls the page (pan-x
-     alone swallowed it: a 60px dead band mid-page). */
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
@@ -163,14 +105,9 @@
   height: 100%;
   width: max-content;
   white-space: nowrap;
-  /* Side padding so the first/last chip can scroll clear of the edge. */
   padding: 0 max(6vw, var(--safe-left, 0px));
 }
 
-/* Flat spec-sheet chips matching the hero meta chips: solid surface,
-   hairline, sharp corners. The previous glass pill with a colored dot
-   per tech was the canonical vibe-coded badge (user call: dots are
-   the biggest tell); the label alone carries the chip. */
 .tech-ticker-chip {
   flex: 0 0 auto;
   display: inline-flex;
@@ -189,39 +126,15 @@
   line-height: 1;
 }
 
-/* Right column overlays the canvas as a compact editorial header
-   in the top-right. The orbit + Mac live center-stage of the
-   canvas, so the heading needs to stay clear of the rotation arc
-   (rightmost card at world X ≈ 2.25 ≈ ~80% of viewport width on a
-   1440px screen). The column sits in the top-right corner and is
-   intentionally narrow so the orbit is the visual centerpiece. */
 .mac-col {
   position: absolute;
-  /* Clear of the section dial above it (74px) on short windows too. */
   top: max(var(--top-strip-clear, 86px), 9vh);
   right: 3vw;
   z-index: 2;
-  /* Widened (was 300px) to host the GIANT corner wordmark: "THE KIT"
-     wraps to two huge stacked lines (THE / KIT) right-aligned into the
-     empty upper-right space, clear of the centred orbit. A fluid width
-     (capped at ~46vw) lets the big title breathe without crossing into
-     the orbit arc. Reset the .portfolio-col inheritance too: that shared
-     class adds margin-left:50vw + padding:0 8vw + width:50vw, none of
-     which this absolute top-right rail wants. (A later edit accidentally
-     moved this reset block into .is-detail-open, which let
-     margin-left:50vw through and CENTERED the header — keep it here.) */
   width: min(46vw, 540px);
   margin: 0;
   padding: 0;
   text-align: right;
-  /* Fades while a project detail is open (see .is-detail-open below):
-     during the dolly-in the header floated over the black CRT edge in
-     the corner, barely legible — read as broken. This transition is for
-     that class toggle ONLY: nothing writes .mac-col's own opacity per
-     frame. The scroll-driven descent fade rides the children instead
-     (--mac-head-fade, written by Macintosh.tsx, deliberately untransitioned:
-     no CSS smoother stacked on a scroll-written value), so the two fades
-     multiply and never fight. */
   transition: opacity var(--t-med) var(--ease-out);
 }
 .mac-col.is-detail-open {
@@ -236,63 +149,28 @@
 .mac-col h2 {
   pointer-events: auto;
 }
-/* Children must not punch through the faded parent (child
-   pointer-events:auto overrides a parent's none — the same invisible
-   hit-island bug the hero wordmark had). */
 .mac-col.is-detail-open .section-marker,
 .mac-col.is-detail-open .section-index,
 .mac-col.is-detail-open h2 {
   pointer-events: none;
 }
 
-/* Bold corner header: a SMALL "02" tag + a GIANT "THE KIT" wordmark
-   anchored TOP-RIGHT, right-aligned so it stacks into the empty upper-
-   right space (clear of the centred orbit). The number rides the small
-   --hdr-num tag scale; the wordmark rides the giant --hdr-title scale but
-   with a slightly reduced local max so the two-word title wraps to two
-   huge lines (THE / KIT) inside the fluid rail without crossing the orbit
-   arc. UPPERCASE + 0.9 line-height + margin-bottom:0 keep the pair tight. */
 .portfolio-mac .section-marker {
   font-size: var(--hdr-num, clamp(13px, 1.4vw, 22px));
   line-height: 0.9;
   margin-bottom: 0;
-  /* The shared .section-marker is an inline-flex with an "↓" ::after; in
-     this top-right rail it's the corner number tag only, so suppress the
-     arrow and let it sit flush right above the wordmark below. */
   display: block;
 }
 .portfolio-mac .section-marker::after {
   content: none;
 }
 .portfolio-mac h2 {
-  /* "Projects" is a single word now (was the two-line "THE KIT"). Keep it on
-     ONE line (no mid-word break) and size it down from the old 132px so the
-     right-aligned wordmark stays tucked in the top-right corner, clear of the
-     centred Mac + orbit arc — it was overrunning left into the model. */
   font-size: clamp(40px, 6.2vw, 92px);
-  /* Clear gap under the eyebrow: the pixel title's line-height:0.9 overflows
-     its box UPWARD, so a 2px gap let the wordmark overlap the "02 / 06" eyebrow.
-     This margin clears the overflow + leaves real breathing room. */
   margin: var(--hdr-num-gap) 0 0;
   line-height: 0.9;
   white-space: nowrap;
 }
 
-/* Project detail is now rendered INSIDE the CRT (the camera dollies in
-   and the screen texture swaps to the detail view). The old white side
-   drawer + blurred backdrop are gone.
-
-   Two thin DOM layers remain so the canvas-drawn detail stays usable:
-
-   1. .mac-detail-a11y: a visually-hidden but DOM-real region carrying
-      the open project's title/meta/blurb/tags + the REAL clickable
-      live/repo <a> for assistive tech + crawlers (the CRT canvas is
-      invisible to AT). Same clip recipe as .sr-only.
-
-   2. .mac-crt-controls: a transparent overlay positioned over the CRT
-      screen face so the canvas-painted "VIEW LIVE →" button + "‹ BACK"
-      hint are actually clickable (real <a> + <button> sitting on top of
-      their painted echoes). */
 .mac-detail-a11y {
   position: absolute;
   width: 1px;
@@ -304,8 +182,6 @@
   white-space: nowrap;
   border: 0;
 }
-/* The real live/source links inside the a11y region must be reachable
-   by keyboard; surface them on focus like the sr-only nav does. */
 .mac-detail-a11y a:focus-visible {
   position: fixed;
   top: 16px;
@@ -327,39 +203,21 @@
   outline-offset: 2px;
 }
 
-/* CRT controls overlay. The wrapper spans the viewport but is
-   pointer-transparent; only the close + link hotspots inside catch
-   clicks. They are positioned by INLINE px styles (left/top/width/height)
-   computed in Macintosh.tsx from the screen face's live projected
-   on-screen rect; the detail-zoom now lands DEAD-ON/SQUARE, so the
-   hotspots sit exactly over the painted close glyph (title bar, top-left)
-   and the painted "View live" button (panel, bottom-left). The visible
-   faces are painted on the CRT canvas; these DOM elements are
-   transparent-but-clickable, with a focus ring for keyboard users.
-   Sharp corners (no border-radius) to match the rigid modern-OS UI. */
 .mac-crt-controls {
   position: absolute;
   inset: 0;
   z-index: 56;
   pointer-events: none;
 }
-/* Scoped under .mac-crt-controls (0,2,0): the shared
-   `.portfolio-section a` rule (0,1,1) silently BEAT the bare
-   `.mac-crt-link` (0,1,0), painting the "invisible" hotspot as a
-   visible orange underlined "Source" floating beside the CRT's
-   painted button (user screenshot). Same specificity bug class as the
-   Other titles. */
 .mac-crt-controls .mac-crt-close,
 .mac-crt-controls .mac-crt-link,
 .mac-crt-controls .mac-crt-video {
   position: absolute;
-  /* Transparent: the CRT canvas paints the visible face; this is the
-     clickable hotspot sitting on top of it. */
   color: transparent;
   background: transparent;
   text-decoration: none;
   border: 0;
-  border-radius: 0; /* sharp corners, rigid OS */
+  border-radius: 0;
   padding: 0;
   cursor: pointer;
   pointer-events: auto;
@@ -368,61 +226,17 @@
     box-shadow var(--hover-dur) var(--hover-ease),
     background-color var(--hover-dur) var(--hover-ease);
 }
-/* NO DOM hover glow. The hover feedback is painted ON THE CANVAS (the detail
-   painter brightens the BACK / CTA when hoveredControl matches), so it
-   barrel-distorts with the bulged button and stays aligned. A flat DOM glow was
-   a rectangle that drifted off the curved/bulged button and overshot it
-   (owner: "these hover elements aren't correctly placed"). These hotspots are
-   now invisible hover/click detectors only; keyboard focus still rings below. */
 .mac-crt-close:focus-visible,
 .mac-crt-video:focus-visible,
 .mac-crt-link:focus-visible {
-  /* Draw the keyboard focus ring directly over the painted control. */
   outline: 2px solid var(--accent, #ff4f00);
   outline-offset: 2px;
 }
 
-/* NARROW path: no camera detail-zoom (CameraFramer parks the framing and
-   the CRT swaps texture in place), so the invisible-hotspot trick can't
-   reliably sit over the painted labels. Narrow gets the visible project
-   accordion below instead (its own back/live/source controls). */
-
-/* ── MOBILE PROJECT LIST (narrow only) ─────────────────────────────
-   The real, reliable TAP PATH on touch. The CRT tiles are a 3D-raycast
-   canvas (small, hover-less, fiddly on a phone, invisible to AT), so the
-   narrow path renders this list of large project buttons beneath the Mac.
-   Hidden on desktop (the orbit/dolly cinematic owns project selection
-   there). Each row is a ≥44px touch target with an active (not hover)
-   state, in the cool retro-futurism palette. */
 .mac-project-list {
-  display: none; /* desktop: the 3D tiles + dolly own selection */
+  display: none;
 }
 
-/* ── NARROW / MOBILE (≤ 900px) ─────────────────────────────────────
-   The top-right editorial overlay + 3D orbit cinematic only works when
-   there's enough horizontal room for the orbit ring AND a side rail.
-   Below ~900px the side rail collapses to a sliver, while the orbit
-   (hidden on mobile) leaves the canvas blank. So at narrow widths we
-   abandon the overlay entirely and switch to a deliberate VERTICAL
-   STACK:
-
-     ┌──────────────────────────────┐
-     │ 02 · STACK + PROJECTS         │  ← header: normal full-width
-     │ The kit.                      │     flow block, left-aligned
-     ├──────────────────────────────┤
-     │  ‹ flat tech ticker marquee › │  ← TechStackTicker (mobile)
-     ├──────────────────────────────┤
-     │                              │
-     │        [ 3D Mac, landed ]    │  ← canvas fills the rest; the
-     │         screen on, tiles     │     Mac renders LANDED + facing
-     │                              │     user (no scroll-orbit). Tap
-     └──────────────────────────────┘     tiles to open the work.
-
-   The section never holds at these widths (stack.css gates the hold to
-   the complement of this query), so the wrapper becomes a normal-flow
-   auto-height column instead of a 100vh overflow:hidden stage.
-   Query = MQ.narrow (≤900, or a phone on its side), the same one
-   useMacNarrow() reads, so layout + behaviour always agree. */
 @media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
   .portfolio-mac {
     height: auto;
@@ -431,30 +245,17 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    /* Restore normal section breathing room (the desktop hold path
-       zeroes this out via the 100vh stage). 64px top+bottom matches the
-       shared mobile section rhythm so the About→Mac→Work gaps stay even
-       (was 96/64, which made the About→Mac gap read larger than its
-       neighbours). */
     padding: 64px 0;
   }
-  /* The desktop sticky wrapper dissolves into the column so the header,
-     ticker, stage and list keep their flex `order` as siblings. */
   .mac-sticky {
     display: contents;
   }
 
-  /* Header is a normal in-flow block at the TOP: full content width,
-     left-aligned, no absolute positioning, no narrow rail. */
   .mac-col {
     position: static;
     inset: auto;
     width: auto;
     max-width: none;
-    /* Match the shared .portfolio-col gutter so the header aligns with
-       every other section's copy on mobile. max() folds in the safe-area
-       inset so copy never slides under a notch in landscape (0px on
-       non-notched devices, so alignment is unchanged there). */
     padding-block: 0;
     padding-left: max(6vw, var(--safe-left, 0px));
     padding-right: max(6vw, var(--safe-right, 0px));
@@ -463,10 +264,6 @@
     backdrop-filter: none;
     order: 1;
   }
-  /* Mobile: the header is a normal in-flow left-aligned block on the shared
-     mobile header pair (sections.css): the "02" tag on --hdr-num-mobile, the
-     wordmark on --hdr-title-mobile, and ONE index (the mono "02 / 07 ·
-     PROJECTS" eyebrow is desktop-only). */
   .portfolio-mac .section-marker {
     font-size: var(--hdr-num-mobile, clamp(13px, 3.4vw, 18px));
   }
@@ -476,16 +273,11 @@
   .portfolio-mac h2 {
     font-size: var(--hdr-title-mobile, clamp(40px, 12.5vw, 64px));
     margin-top: var(--hdr-num-gap-mobile);
-    /* Stacked layout has full width; the word must stay intact (no
-       hyphenation, no mid-word break) and scale down instead. keep-all +
-       hyphens:none prevent the pixel glyphs from fracturing into a second
-       line on narrow phones. */
     white-space: normal;
     overflow-wrap: normal;
     word-break: keep-all;
     hyphens: none;
   }
-  /* Flat ticker sits between the header and the Mac. */
   .mac-ticker-slot {
     display: block;
     order: 2;
@@ -498,34 +290,18 @@
     top: auto;
   }
 
-  /* Stage becomes a normal-flow block with a real height so the Mac
-     canvas has somewhere to render (the desktop absolute/100vh stage
-     would collapse to 0 height in a flex column). The landed Mac is
-     framed to fill this box. Trimmed 72vh→58vh so the Mac stays large +
-     the CRT tiles legible while the project tap-list below it lands in
-     the same screen; the user sees "here's the Mac, here's how to open
-     a project" without a long scroll. */
   .mac-stage {
     position: relative;
     order: 3;
     width: 100%;
     height: min(58vh, 460px);
-    /* On mobile there's no scroll gate driving data-stage-visible,
-       so force the canvas visible. */
     opacity: 1;
   }
 
-  /* The visible mobile project list (below) is the touch/keyboard/crawler
-     source of truth on narrow, so suppress the desktop sr-only project nav
-     here to avoid announcing the same projects twice to screen readers. */
   .portfolio-mac > nav.sr-only {
     display: none;
   }
 
-  /* MOBILE PROJECT LIST: the primary touch tap path, directly under the
-     Mac. Each button is a full-width row, comfortably ≥44px, with a clear
-     active (pressed) state instead of hover. touch-action:manipulation
-     kills the 300ms tap delay. */
   .mac-project-list {
     display: flex;
     flex-direction: column;
@@ -536,19 +312,11 @@
     padding-block: 0;
     padding-left: max(6vw, var(--safe-left, 0px));
     padding-right: max(6vw, var(--safe-right, 0px));
-    /* Re-enable input: <main> is a pointer-events:none pass-through and
-       NOTHING above this list opted back in, so real taps never reached
-       the buttons (programmatic .click() in tests masked it — the same
-       invisible-input bug as the trophy wall). The user-reported
-       "OPEN buttons don't even work". */
     pointer-events: auto;
   }
   .mac-project-list li {
     margin: 0;
   }
-  /* Each project is an ACCORDION ITEM: the bordered card is the item; the
-     header button + the drop-open panel live inside it so an open row reads as
-     one connected card (sharp corners — spec-sheet voice). */
   .mac-acc-item {
     background: var(--bg-surface, #fff);
     border: 1px solid var(--ink-hairline, rgba(13, 14, 16, 0.1));
@@ -564,9 +332,6 @@
       border-color: var(--accent, #ff4f00);
     }
   }
-  /* Header row = the whole tappable disclosure control. Borderless (the item
-     carries the border); full-width, >=44px (min-height 60), touch active
-     state, no 300ms tap delay. */
   .mac-project-btn {
     display: flex;
     align-items: center;
@@ -585,7 +350,6 @@
     touch-action: manipulation;
     transition: background-color var(--t-fast) ease;
   }
-  /* Touch active state (no hover dependency): clear pressed feedback. */
   .mac-project-btn:active {
     background: var(--accent-tint, rgba(255, 79, 0, 0.1));
   }
@@ -624,17 +388,12 @@
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.15;
-    /* Allow up to two lines instead of single-line ellipsis: long titles
-       like "Interactive 3D Portfolio" were clipped mid-word. The
-       min-height:60px row has slack for a second line. */
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  /* Chevron: rotates 180deg + goes accent on open. Mirrors the Work accordion
-     so the two tap-to-expand sections read as one system. */
   .mac-acc-chevron {
     flex: 0 0 auto;
     display: inline-flex;
@@ -650,12 +409,6 @@
     color: var(--accent, #ff4f00);
   }
 
-  /* Drop-open detail panel: grid-rows 0fr -> 1fr. The height SNAPS (one
-     layout per tap; animating grid-template-rows re-laid-out the page below
-     on every frame) and the content inside eases in on opacity + transform
-     only, the same treatment as the narrow Work accordion. The inner wrapper
-     clips so content never spills while collapsed; honoured by
-     reduced-motion below. */
   .mac-acc-panel {
     display: grid;
     grid-template-rows: 0fr;
@@ -663,7 +416,6 @@
   .mac-acc-item.is-open .mac-acc-panel {
     grid-template-rows: 1fr;
   }
-  /* (0,3,0): must beat the blurb's opacity:1 reset below. */
   .mac-acc-item:not(.is-open) .mac-acc-panel-inner > * {
     opacity: 0;
     transform: translateY(-8px);
@@ -681,20 +433,12 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    /* HORIZONTAL padding only. Vertical padding on this element (the grid item)
-       does NOT collapse with grid-template-rows:0fr — it survives as a ~20px
-       min box height, leaving a dead gap below collapsed rows. The open-state
-       vertical breathing is applied via .is-open below so it only exists when
-       the row is actually expanded. */
     padding: 0 16px;
   }
   .mac-acc-item.is-open .mac-acc-panel-inner {
     padding-top: 2px;
     padding-bottom: 18px;
   }
-  /* Scoped under .mac-acc-panel so it beats the sitewide `.portfolio-section p`
-     (0,1,1) — a bare `.mac-acc-blurb` (0,1,0) loses and renders as faded body. */
-  /* Demo-video poster: opens the project theater (ProjectTheater.tsx). */
   .mac-acc-panel .mac-acc-video {
     position: relative;
     display: block;
@@ -744,11 +488,8 @@
     line-height: 1.6;
     color: var(--ink-muted, rgba(13, 14, 16, 0.62));
     text-wrap: pretty;
-    /* Readable measure: full width ran ~100 chars a line on a sideways phone. */
     max-width: 65ch;
   }
-  /* Live / source link: solid orange button, >=44px. Scoped under
-     .mac-acc-panel to beat `.portfolio-section a` (colour + underline). */
   .mac-acc-panel .mac-acc-link {
     align-self: flex-start;
     display: inline-flex;
@@ -808,33 +549,11 @@
   }
 }
 
-/* ── PHONE (≤ 768px): NO SECTION CANVAS ────────────────────────────
-   The keystone (useSectionCanvasMount → false at ≤768px) means the Mac
-   <Canvas> NEVER mounts on a phone, so .mac-stage is now an EMPTY box.
-   The 900px block above reserves it min(58vh,460px) of height — on a
-   phone that's pure dead space (a blank gap where the 3D used to be).
-   Collapse it here so the section reads as a clean editorial stack:
-
-     02 / Stack + Projects → Projects   (header)
-     ‹ tech ticker marquee ›            (.mac-ticker-slot)
-     [ project list ]                   (.mac-project-list — centerpiece)
-
-   GATED AT COMPACT (MQ.compact: ≤768, or a phone on its side), NOT 900:
-   the 769-900px TABLET band STILL mounts the canvas (useSectionCanvasMount
-   bails on MQ.compact only), so it must keep the stage box from the narrow
-   block. Only compact collapses it. The section is already height:auto /
-   overflow:visible / display:flex from the narrow block, so it flows
-   top-to-bottom without a fixed-vh box. */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
-  /* Canvas doesn't mount here → reserve no height, no dead gap. */
   .mac-stage {
     display: none;
   }
 
-  /* With the stage gone, the ticker is the last thing above the project
-     list. Give the list real breathing room under the header + ticker so
-     it lands as the clear centerpiece (was tucked right under a 58vh
-     canvas box). Single-column, generous gaps per the mobile principles. */
   .mac-ticker-slot {
     margin: 24px 0 0;
   }
@@ -844,16 +563,10 @@
   }
 }
 
-/* ── REDUCED MOTION ───────────────────────────────────────────────
-   Macintosh.tsx skips the hold + scroll cinematic (orbit/dolly/
-   boot) for reduced-motion users and lands the Mac immediately. The
-   detail view now renders in the CRT (no drawer/backdrop to flatten). */
 @media (prefers-reduced-motion: reduce) {
   .mac-stage {
     transition: none;
   }
-  /* Mobile project accordion: open/close instantly, no grid-rows/chevron
-     animation (the panel still toggles via the is-open class). */
   .mac-acc-panel,
   .mac-acc-chevron,
   .mac-acc-item.is-open .mac-acc-panel-inner > * {

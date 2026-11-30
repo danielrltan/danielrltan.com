@@ -1,71 +1,11 @@
-/* ======================================================================
-   About — BENTO DASHBOARD
-   ----------------------------------------------------------------------
-   An opaque light-grey bento grid that builds on the hero's cue, then holds
-   still (sticky .about-hold, src/seams/stack.css) while the Projects sheet
-   rises over it.
-   The isometric room render is the feature centerpiece; two info cards sit
-   BEHIND it (occluded by the room silhouette, peeking through its
-   transparent PNG margins).
-
-   DESIGN-SYSTEM NOTES
-   • Only chromatic colour is International Orange (var(--accent)); the
-     readable small-text variant is var(--accent-deep). Everything else is
-     ink / grey / glass.
-   • Section bg is OPAQUE flat var(--bg-page) on purpose: it must read as the
-     same flat ground as the Macintosh section below so the two connect with no
-     seam (the faint dot-grid "rice" was removed for the same reason). Do NOT
-     make this section transparent — the hero hands straight off to it, and a
-     transparent About would expose the fixed orange hero field mid-dissolve.
-     (It also used to mask a fixed full-screen room-render layer behind the app;
-     that layer has since been deleted, but the opaque flat ground stays.)
-   • Cards: flat white surface, hairline border, sharp corners (the glass
-     blur + sheen were dropped for the pixel voice).
-   ====================================================================== */
-
 .portfolio-about {
   position: relative;
   height: 100vh;
   overflow: hidden;
-  /* <main> is pointer-events:none (so it never blocks the fixed hero/scroll
-     layers); EVERY interactive section must re-enable it or its links/buttons
-     silently inherit `none` and become unclickable. Without this the whole
-     About bento — including the Reach channel links + the "Currently @
-     Broadridge" link — swallowed no clicks at all (same footgun that once
-     broke the Work accordion). */
   pointer-events: auto;
-  /* FLAT opaque light-grey ground (no dot-grid). Load-bearing: must stay opaque
-     so the hero hands off cleanly (no orange hero field bleeding through) and so
-     this section reads as the same flat var(--bg-page) as the Macintosh section
-     below — seamless, no seam. (Formerly also masked a fixed room-render layer
-     behind the app, now deleted; the opaque flat ground stays regardless.) */
   background-color: var(--bg-page, #eef0f3);
 }
 
-/* HERO → ABOUT PARKING. For the whole first viewport (scrollY 0 → 1vh) the
-   stage and its warm pool are counter-translated so they sit STILL at the
-   viewport top, under the opaque hero: the hero's pixel iris opens a porthole
-   onto a still room (not a page sliding past), and About's sticky hold takes
-   over at 1.0vh with a zero offset (no velocity step: the room just stays
-   still, then the Projects sheet covers it). It holds at REST too, so the
-   stage is painted (and the room render decoded) under the settled hero,
-   never on the iris's first frames.
-   - Scroll-driven CSS where supported (no JS, compositor). The fill mode is
-     `none`, so past 1vh nothing is left animating or promoted.
-   - Otherwise src/hero/heroWipe.ts scrubs the same translate from Lenis
-     (html[data-hero-park="manual"] turns this block off).
-   - The media query is the exact complement of heroWipe's iris mode
-     (MQ.roomless: ≤600, or a phone on its side, About's facts-first column
-     with no room; and reduced motion): there the hero fades instead and
-     About is not parked. Tablets (601-900) park too: their About is stacked
-     and not held, but at 1.0vh the translate is 0 and the section's flow top
-     is exactly at the viewport top, so the hand-off to normal scrolling is
-     seamless. (height > 500px) drops a phone on its side: a screen wider
-     than 600px and at most 500px tall is always landscape, so this is the
-     same line as MQ.roomless's short-landscape half.
-   Keep the range in sync with the hero spacer (100vh, Hero.tsx) and About's
-   doc top. The warm pool lives on the sticky .about-hold (not the section):
-   a section pseudo-element would slide off at 1.0vh while the stage stays. */
 @supports (animation-timeline: scroll()) and (animation-range: 0px 100vh) {
   @media (width > 600px) and (height > 500px) and (prefers-reduced-motion: no-preference) {
     html:not([data-hero-park="manual"]) .portfolio-about .about-stage,
@@ -84,29 +24,9 @@
     translate: 0 0;
   }
 }
-/* While parked (heroWipe sets html[data-hero-park] below 1.1vh, iris mode
-   only) the stage paints above the section's own top edge, so let it
-   (overflow visible). Both axes: Chromium clips HIT-TESTING to the box in y
-   too when only x is clipped (overflow-x: clip + overflow-y: visible), which
-   left the part of the porthole above the section's top unclickable.
-   Sideways spill (the 1.06 pull-back) is already clipped by body's
-   overflow-x: clip (index.css). Back to hidden (clip on the desk layout,
-   stack.css) a beat after the hold engages (the translate is already 0 at
-   1.0vh, so the 1.0-1.1vh overlap is invisible; it keeps the overflow flip
-   out of the hold-engage frame). */
 html[data-hero-park] .portfolio-about {
   overflow: visible;
 }
-/* THE HOLD (seam overhaul 2026-10-06). .about-hold wraps the stage and is the
-   section's only flex child. Full width, so the stage centres inside it
-   exactly as it used to centre in the section (margin: 0 auto). Its height is
-   the stage's off the desk layout, so align-items: center places it where the
-   stage sat (narrow, tablets, reduced motion: unchanged). On the desk layout
-   stack.css makes it a 100svh sticky inside the 200svh section; it must start
-   at the section's top edge and stick for the full 1.0vh, so the section drops
-   the sitewide 140px padding there (sticky is confined to its parent's
-   CONTENT box: the padding would also unstick it early) and stops centring.
-   Same gate and flag as stack.css, so reverting About deactivates both. */
 .about-hold {
   width: 100%;
 }
@@ -117,26 +37,10 @@ html[data-hero-park] .portfolio-about {
   }
 }
 
-/* Fade path (≤900 / reduced motion: no park, no iris) keeps the hero LAYER a
-   pass-through (a full-viewport hit box would fight touch scrolling), so
-   About itself stops taking pointers while the hero still covers it
-   (html[data-hero-covering], heroWipe.ts): otherwise links that have scrolled
-   into the viewport under the opaque field (e.g. Ivey at 0.7vh, 1440 reduced
-   motion) take invisible clicks. Iris mode always has data-hero-park while
-   covering, and makes the layer itself the hit target instead. */
 html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   pointer-events: none;
 }
 
-/* Faint warm pool behind the centerpiece so the orange room reads as a
-   light source. Pure decoration, no hue beyond the brand orange. The outer
-   dark vignette was removed alongside the dot-grid: it darkened the section
-   edges (incl. the bottom seam), which broke the seamless hand-off to the
-   flat Macintosh section. The pool fades to transparent well before the edge,
-   so the section now meets its neighbour as an unbroken flat field.
-   On the sticky hold so it stays put with the stage; with no position of its
-   own the hold is static off the desk layout, and the pool resolves to the
-   section box there, as before. */
 .portfolio-about .about-hold::after {
   content: "";
   position: absolute;
@@ -150,41 +54,20 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   );
 }
 
-/* ----------------------------------------------------------------------
-   STAGE: a near-full-width, full-height canvas. The banner sits up top and
-   the bento fills the rest (grid is flex:1), so the section reads as a
-   full-screen banner rather than a compact block boxed in the middle. Only
-   reins the width in on ultrawide so line lengths stay readable.
-   ---------------------------------------------------------------------- */
 .about-stage {
   position: relative;
   z-index: 1;
   width: min(1720px, 96vw);
   margin: 0 auto;
-  /* Viewport-definite height (NOT height:100%): the GSAP pin stops the section
-     from being a definite containing block, so height:100% collapsed the stage
-     to its content (~620px) and the bento never filled the screen. 100vh is
-     always definite, giving flex:1 children a real height to fill. */
   height: 100vh;
   display: flex;
   flex-direction: column;
-  /* Banner + bento as ONE block, vertically centred so it fills the viewport
-     like a full-screen banner, without big empty bands above or below. */
-  /* `safe` so an overflowing banner+grid never spills UP under the fixed
-     top strip; it top-aligns instead and the page scrolls it. */
   justify-content: safe center;
   gap: clamp(16px, 2.4vh, 32px);
-  /* Top inset floors at --top-strip-clear (sections.css): this stage is PINNED
-     and centres the banner, so without the floor the "01 — danielrltan.com"
-     crumb + the top of the ABOUT wordmark sat under the fixed brand tile for
-     the whole pin (the top-left overlap the owner flagged). */
   padding: max(var(--top-strip-clear, 86px), clamp(48px, 6vh, 76px)) 0
     clamp(32px, 4.5vh, 52px);
 }
 
-/* ----------------------------------------------------------------------
-   BANNER — big bold "ABOUT" wordmark + the section index / domain meta.
-   ---------------------------------------------------------------------- */
 .about-banner {
   flex: 0 0 auto;
   display: flex;
@@ -192,9 +75,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   gap: var(--hdr-num-gap);
   opacity: 0;
   transform: translateY(var(--reveal-lift));
-  /* Match the card reveal: strong ease-out, brisk --t-med, so the banner
-     leads the bento boot-up crisply instead of drifting in. --reveal-order is
-     set by About.tsx for elements revealed in the same update (stagger). */
   transition:
     opacity var(--t-med) var(--ease-out),
     transform var(--t-med) var(--ease-out);
@@ -204,11 +84,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   opacity: 1;
   transform: none;
 }
-/* "My room in real life!" callout (About.tsx): sits in the banner row's empty
-   right side, under the section dial and above the portrait card, with a pixel
-   arrow curving down-left onto the room. Rides the banner's reveal; above the
-   bento (the room is z 20) so the arrow tip can cross the portrait card's top.
-   Narrow (601-900) keeps it: the room is the first cell right under the banner. */
 .about-banner {
   position: relative;
   z-index: 30;
@@ -223,9 +98,7 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
 }
 .about-room-callout-text {
   position: absolute;
-  /* Clear of the section dial above it (it sat tight under it). */
   top: clamp(14px, 1.6vw, 26px);
-  /* Left-anchored just past the arrow's tail (which ends at ~76.8%). */
   left: 77.9%;
   font-family: var(--font-pixel, "Offbit", monospace);
   font-weight: 700;
@@ -238,9 +111,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
 }
 .about-room-callout-arrow {
   position: absolute;
-  /* Starts just left of the label's first letter and runs long and shallow,
-     curving down to land just above the room's top-right corner.
-     Sized in % of the stage so it scales with the room. */
   top: clamp(12px, 1.3vw, 22px);
   right: 22.54%;
   width: 14.86%;
@@ -248,12 +118,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   fill: var(--accent, #ff4f00);
   overflow: visible;
 }
-/* DRAW-IN (owner 2026-10-06): the callout waits for the bento, then the
-   label lands and the arrow draws itself from the label down to the room,
-   one pixel segment at a time (About.tsx ROOM_ARROW_SEGS, --i in draw order:
-   shaft tail to tip, then both barbs outward). .is-drawn latches when the
-   bento builds (desktop) or on the hero cue (narrow); --draw-wait lets
-   those cells finish first. */
 .about-room-callout {
   --draw-wait: 500ms;
   --draw-step: 9.7ms;
@@ -275,7 +139,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
 @media (max-width: 900px) {
   .about-room-callout { --draw-wait: 420ms; }
   .about-room-callout-text { left: 66.6%; font-size: clamp(15px, 2.6vw, 20px); }
-  /* Room sits centred under the banner here: a shorter run that clears the label. */
   .about-room-callout-arrow { right: 33.88%; width: 13.92%; }
 }
 
@@ -301,9 +164,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   color: var(--ink-muted, rgba(13, 14, 16, 0.62));
   line-height: 1;
 }
-/* Scoped under .portfolio-about so it beats the sitewide `.portfolio-section p`
-   rule (0,1,1) — a bare `.about-banner-title` (0,1,0) loses to it and the big
-   wordmark silently renders as 17px Geist body text. */
 .portfolio-about .about-banner-title {
   font-family: var(--font-dot, "Offbit Dot", monospace);
   font-weight: 700;
@@ -315,9 +175,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   margin: 0;
 }
 
-/* DOM-real <h2> for assistive tech + SEO. Visually hidden because the
-   painted "ABOUT" crumb (aria-hidden) carries the heading visually; this
-   is the standard sr-only recipe, off-screen but present in the a11y tree. */
 .about-sr-heading {
   position: absolute;
   width: 1px;
@@ -330,20 +187,8 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   border: 0;
 }
 
-/* ----------------------------------------------------------------------
-   BENTO GRID
-   ---------------------------------------------------------------------- */
 .about-grid {
   position: relative;
-  /* Content-height rows (flex-grow fights the GSAP-pinned section's height,
-     collapsing the grid). Each row sizes to its tallest card; align-items:
-     stretch makes the shorter cards in a row fill it, so the only space
-     between cards is the 4px gap. */
-  /* Fill the stage with THREE EQUAL rows. The stage is now height:100vh
-     (definite), so flex:1 gives the grid a real height to divide into thirds.
-     Equal 1fr rows + align-items:stretch means every card is the same height as
-     its row and every inter-card gap is a uniform 4px — no card floats short in
-     a taller row (the cause of the uneven gaps). */
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
@@ -355,49 +200,16 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   width: 100%;
 }
 
-/* ----- shared card chrome (flat spec-sheet surface) ----- */
 .card {
   position: relative;
-  /* Reset the UA margin: the dl-based cards (Currently/Studying/…) ship with
-     `dl { margin: 16px 0 }` while the div cards (name/portrait) have none, so
-     the first dl in each column sat 16px low and the inter-card gaps came out
-     uneven. Zeroing it makes every card flush. */
   margin: 0;
-  /* Fill the (equal, definite 1fr) row so every inter-card gap is the 4px grid
-     gap. With 1fr rows this resolves cleanly — unlike the old auto/minmax rows
-     where 100% didn't resolve and cards floated short. */
   height: 100%;
-  /* Solid white spec-sheet surface (was translucent glass + blur + a
-     two-layer soft drop shadow). Every other card on the site is solid
-     --bg-surface with a 1px hairline and a flat ground; the glass + cheap
-     elevation shadow here was the one outlier (user: drop shadows "look
-     cheap"). De-glassed + flattened to match. The floating room keeps its
-     own intentional drop-shadow (see .about-room) to sell its depth. */
   background: var(--bg-surface);
   border: 1px solid var(--ink-hairline, rgba(13, 14, 16, 0.08));
   border-radius: 0;
   overflow: hidden;
-  /* Per-cell reveal: starts slightly down + transparent, rises into place
-     when its progress threshold trips (.is-revealed from About.tsx). */
   opacity: 0;
   transform: translateY(var(--reveal-lift));
-  /* Reveal is an ENTERING element: a strong ease-out (responsive front-loaded
-     move that settles) reads crisper than the gentle --ease-soft, and 400ms
-     lands it with intention instead of drifting for 540ms. (Emil: ease-out
-     for entrances, custom curve, keep it brisk.) Cells crossed in the same
-     scroll update cascade by --reveal-order (About.tsx), capped at 4 steps. */
-  /* POWER-ON (owner, 2026-10-05: "sequential box appearing? improve motion";
-     the old 16px fade-rise of a white card on a near-white page barely read).
-     Each panel now BUILDS: the box fills top to bottom in BOOT_STEPS chunky
-     scanline steps (the site's stepped pixel voice, kept to chrome, never on
-     a sliding photo), an orange scan line rides the build edge (::after),
-     then the contents rise in after it (label, headline, details). Cards
-     crossed in one scroll update cascade by --reveal-order (About.tsx) at
-     --boot-gap, so the order reads as a sequence. */
-  /* Desktop bento: ONE sweep down the whole grid (owner 2026-10-09). About.tsx
-     (timeSweep) times each card off its place in the grid, so the build edge
-     and scan line cross every row at the same speed instead of restarting per
-     card. Narrow keeps the per-cell build on enter (no --sweep-* set). */
   --boot-gap: 110ms;
   --boot-delay: var(--sweep-delay, calc(min(var(--reveal-order, 0), 4) * var(--boot-gap)));
   --boot-dur: var(--sweep-dur, 360ms);
@@ -407,26 +219,16 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
     opacity 120ms linear,
     transform var(--t-med) var(--ease-out);
   transition-delay: var(--boot-delay);
-  /* No permanent will-change: the reveal is a one-shot, latched transition,
-     and the compositor promotes a card only while its transition runs, then
-     releases it. A standing will-change pinned ~8 layers for the session. */
 }
 .card.is-revealed {
   opacity: 1;
   transform: none;
   clip-path: inset(0 0 0 0);
 }
-/* The room card is the floating render: it overflows its cell by design, so
-   it never gets clipped (a clip-path inset(0) would cut the room off); it
-   keeps the plain fade-rise. */
 .card.c-render,
 .card.c-render.is-revealed {
   clip-path: none;
 }
-/* Scan line: a 2px orange bar that rides the build edge down the panel. It
-   shows only while it moves (fill none), so on the desktop sweep it hands off
-   from row to row as one line instead of each card's line lingering.
-   Plays once per reveal (the class latches). */
 .card:not(.c-render)::after {
   content: "";
   position: absolute;
@@ -446,9 +248,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   from { top: 0; opacity: 1; }
   to { top: calc(100% - 2px); opacity: 1; }
 }
-/* Contents rise in after their panel has built: label, then headline, then
-   the details, --boot-item apart. Direct children only (their own hover
-   transitions live on deeper elements). */
 .card .pad > *,
 .card .c-info-body > * {
   opacity: 0;
@@ -469,21 +268,15 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   opacity: 1;
   transform: none;
 }
-/* (Removed the glass top-edge sheen ::before — a white highlight on the old
-   translucent glass. On the solid white surface it's invisible/pointless, so
-   it's dropped for a clean flat card.) */
 .card .pad {
   position: relative;
   z-index: 2;
   height: 100%;
-  /* ONE padding scale for every card so content shares the same inset down each
-     column (the eyebrows used to sit at 24 / 20 / 14px — visibly misaligned). */
   padding: clamp(20px, 1.7vw, 26px);
   display: flex;
   flex-direction: column;
 }
 
-/* Shared eyebrow label. */
 .card .label {
   font-family: var(--font-pixel);
   font-size: var(--fs-label);
@@ -495,13 +288,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   line-height: 1;
 }
 
-/* ===== grid placement: a clean THREE-COLUMN bento =====
-   LEFT (cols 1-4):   name -> now -> study
-   CENTRE (cols 5-8):  render (feature, 4 rows) -> reach
-   RIGHT (cols 9-12):  portrait -> explore -> loc
-   No card's CONTENT overlaps another's. The only overlap is the render's
-   transparent margin + drop-shadow bleeding a touch over the cards beside it
-   (see .c-render) — depth without clipping a single word. */
 .c-name {
   grid-column: 1 / span 4;
   grid-row: 1;
@@ -514,9 +300,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   grid-column: 1 / span 4;
   grid-row: 3;
 }
-/* .c-render is positioned ABSOLUTELY (see the FEATURE RENDER block) — lifted
-   out of the grid so it floats on top of every card. The centre column rows
-   1-2 stay empty for the room to float over. */
 .c-reach {
   grid-column: 5 / span 4;
   grid-row: 3;
@@ -534,9 +317,6 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   grid-row: 3;
 }
 
-/* ----------------------------------------------------------------------
-   NAME + LEDE
-   ---------------------------------------------------------------------- */
 .c-name .pad {
   justify-content: flex-start;
 }
@@ -549,11 +329,9 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
 .c-name .label {
   margin: 0;
 }
-/* Scoped under .portfolio-about to beat the sitewide `.portfolio-section p`. */
 .portfolio-about .about-name-h {
   font-family: var(--font-dot, "Offbit Dot", monospace);
   font-weight: 700;
-  /* One line so the lede below it fits the cell with bottom breathing room. */
   font-size: clamp(26px, 2.7vw, 38px);
   line-height: 1;
   letter-spacing: 0.01em;
@@ -565,18 +343,12 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
 .about-name-h span {
   color: var(--accent, #ff4f00);
 }
-/* Scoped to beat `.portfolio-section p` (else the lede inherits the body
-   override and loses its intended size / line-height). */
 .portfolio-about .about-lede {
   font-family: var(--font-body, "Geist", sans-serif);
-  /* Smaller + tighter so the whole card (eyebrow + heading + lede) clears the
-     cell with real bottom padding instead of running to the edge. */
   font-size: clamp(12.5px, 0.92vw, 13.5px);
   line-height: 1.45;
   font-weight: 400;
   color: var(--ink-muted, rgba(13, 14, 16, 0.78));
-  /* Wide enough to wrap to ~4 lines, still in the card's OUTER (left) half so
-     it clears the floating room's inner edge. */
   max-width: 31ch;
   margin: 12px 0 0;
   text-wrap: pretty;
@@ -586,22 +358,10 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   font-weight: 600;
 }
 
-/* ----------------------------------------------------------------------
-   FEATURE RENDER — the centerpiece.
-   The cell is mostly TRANSPARENT: only the room art is painted, so the
-   transparent PNG margins let the BEHIND cards show through, while the room
-   silhouette occludes the part of those cards it covers.
-   ---------------------------------------------------------------------- */
 .c-render {
-  /* Lifted OUT of grid flow: a big isometric room that FLOATS on top of the
-     whole bento (z-index above every card) for depth, gently bobbing.
-     Positioned with inset — not transform — so the .card reveal's translateY
-     still rises it in; the bob lives on .render-frame so the two never fight. */
   position: absolute;
   left: 22%;
   right: 22%;
-  /* Keep the room within the top two rows so its floor never dips onto the
-     bottom row's cards (it was hiding the "Reach" label). */
   top: -4%;
   height: 70%;
   background: transparent;
@@ -615,18 +375,8 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   position: relative;
   width: 100%;
   height: 100%;
-  /* Gentle vertical bob — the room floats. Lives here (not on .c-render) so it
-     never collides with the cell's reveal translateY. */
   animation: about-room-bob 6.5s ease-in-out infinite;
 }
-/* The bob is ambient: it only runs while About is on screen (.is-onscreen is
-   an IntersectionObserver toggle in About.tsx) AND the hero has cleared
-   (html[data-hero-covering], heroWipe.ts, is set while the hero layer is
-   visible). The parked stage counts as on screen under the hero, so without
-   the second guard the bob would run behind the opaque field at rest; it
-   also keeps the porthole onto a still room during the iris. Same once the
-   Projects sheet has covered About (html[data-about-covered], About.tsx):
-   the room is under an opaque sheet, still "intersecting". */
 .portfolio-about:not(.is-onscreen) .render-frame,
 html[data-hero-covering] .render-frame,
 html[data-about-covered] .render-frame {
@@ -648,31 +398,15 @@ html[data-about-covered] .render-frame {
   height: 100%;
   object-fit: contain;
   object-position: center 50%;
-  /* Scale the room up so it dominates the feature cell (render.webp carries
-     wide transparent margins, so unscaled it read as a small floating object
-     in a big empty column). overflow:visible on the cell lets the transparent
-     margin spill harmlessly. */
   transform: scale(1.3);
-  /* A deeper, softer drop-shadow sells the "floating above the cards" read. */
   filter: drop-shadow(0 36px 38px rgba(13, 14, 16, 0.32));
   z-index: 3;
 }
 
-/* ----------------------------------------------------------------------
-   BEHIND CARDS — peek out from behind the room silhouette.
-   Low z-index; the render cell (z5) + room art (z3) occlude their inner
-   edges. They reach UNDER the render cell so the room art clips them.
-   ---------------------------------------------------------------------- */
 .behind {
-  /* Behind-room cards match the flat solid surface too (were more-opaque
-     glass). The room PNG occludes their inner edges by alpha, so no
-     translucency is needed to read the layering. */
   background: var(--bg-surface);
 }
 
-/* ----------------------------------------------------------------------
-   SHARED INFO CARD anatomy (Currently / Exploring / Studying / Reach / Loc)
-   ---------------------------------------------------------------------- */
 .c-info .pad {
   justify-content: flex-start;
 }
@@ -681,8 +415,6 @@ html[data-about-covered] .render-frame {
 }
 .c-info-body {
   margin: 0;
-  /* Fill the space under the label and centre the value in it, so a sparse
-     cell reads as balanced rather than top-hugging with an empty bottom. */
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -704,7 +436,6 @@ html[data-about-covered] .render-frame {
   line-height: 1.4;
 }
 
-/* Currently */
 .c-now .big {
   font-size: clamp(18px, 1.8vw, 24px);
 }
@@ -727,8 +458,6 @@ html[data-about-covered] .render-frame {
 }
 .c-now .pill a {
   color: inherit;
-  /* A real underline (not border-bottom) so it follows each line when the
-     school name wraps on phones, instead of floating under the whole box. */
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -739,7 +468,6 @@ html[data-about-covered] .render-frame {
   }
 }
 
-/* Exploring */
 .c-explore .big {
   font-size: clamp(15px, 1.4vw, 18px);
 }
@@ -761,7 +489,6 @@ html[data-about-covered] .render-frame {
   border-radius: 0;
 }
 
-/* Studying */
 .c-study {
   background: rgba(255, 255, 255, 0.6);
 }
@@ -797,7 +524,6 @@ html[data-about-covered] .render-frame {
   line-height: 1.25;
 }
 
-/* Reach */
 .c-reach {
   background: rgba(255, 255, 255, 0.72);
 }
@@ -823,10 +549,6 @@ html[data-about-covered] .render-frame {
   gap: 12px;
 }
 
-/* ----- COMMS SWITCHBOARD: GitHub / LinkedIn / X as channel rows -----
-   Not buttons. Each row is a link an orange bar wipes across on hover (text
-   flips to ink — 6:1 on #ff4f00, AA-safe), with the handle and an external
-   mark that shoots up-right. Reads like the site's channel dial. */
 .c-reach .reach-channels {
   list-style: none;
   margin: 12px 0 0;
@@ -855,9 +577,6 @@ html[data-about-covered] .render-frame {
   inset: 0;
   z-index: -1;
   background: var(--accent, #ff4f00);
-  /* COLOUR IN-FADE, not a slide. The old scaleX(0->1) wipe read as a templated /
-     "vibe-coded" hover; a straight opacity fade of the orange fill (text inverts
-     to white below) is quieter and more intentional. */
   opacity: 0;
   transition: opacity var(--hover-dur) var(--hover-ease);
 }
@@ -869,10 +588,6 @@ html[data-about-covered] .render-frame {
     opacity: 1;
   }
 }
-/* Opt out of the sitewide text-link hover (`.portfolio-section a:hover
-   { opacity: 0.7 }`, sections.css): it faded the whole row — orange fill AND
-   the inverted white text — to 70%, so the International Orange fill rendered
-   washed-out. The fill in-fade above is the hover cue; keep the row solid. */
 .c-reach .ch a:focus-visible {
   opacity: 1;
 }
@@ -913,7 +628,6 @@ html[data-about-covered] .render-frame {
 .c-reach .ch a:focus-visible .ch-name,
 .c-reach .ch a:focus-visible .ch-handle,
 .c-reach .ch a:focus-visible .ch-go {
-  /* Invert to white on the orange fill (was ink). */
   color: var(--bg-surface, #fff);
 }
 .c-reach .ch a:focus-visible .ch-go {
@@ -949,13 +663,9 @@ html[data-about-covered] .render-frame {
   line-height: 1;
 }
 
-/* Location */
 .c-loc .big {
   font-size: clamp(17px, 1.7vw, 22px);
 }
-/* Secondary location (London, ON / Western). Reads below Toronto as a
-   smaller, muted sibling with a gap above so the two places group apart;
-   the coord line below it carries Western University's coordinates. */
 .c-loc .loc-alt {
   margin-top: 14px;
   font-size: clamp(14px, 1.35vw, 18px);
@@ -970,35 +680,21 @@ html[data-about-covered] .render-frame {
   margin-top: 8px;
 }
 
-/* ----------------------------------------------------------------------
-   PORTRAIT
-   ---------------------------------------------------------------------- */
-/* A SQUARE photo + name/role beside it = a compact profile card (not a big
-   cropped landscape). Sharp-cornered to match the blocky site. */
 .c-portrait .pad,
 .c-portrait {
   padding: 0;
 }
 .portrait-wrap {
   display: flex;
-  /* Stack photo over caption, both hugging the right edge (clear of the room). */
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
   gap: 12px;
   width: 100%;
   height: 100%;
-  /* Same padding scale as every other card so the photo + caption share the
-     right inset with Exploring / Location below it. */
   padding: clamp(20px, 1.7vw, 26px);
 }
 .about-portrait {
-  /* Definite square. height:auto is REQUIRED — the <img> carries an HTML
-     height="800" attribute (a presentational hint = height:800px) that would
-     otherwise beat aspect-ratio and stretch the photo into a tall sliver,
-     blowing the auto row up to 800px. Modest size: a profile photo, not a crop. */
-  /* Sized to fit the card height under the unified padding (photo + caption +
-     gap must clear the row, ~218px, minus 2x padding). */
   width: clamp(104px, 8.5vw, 124px);
   height: auto;
   aspect-ratio: 1;
@@ -1031,8 +727,6 @@ html[data-about-covered] .render-frame {
   color: var(--ink-muted, rgba(13, 14, 16, 0.55));
   line-height: 1;
 }
-/* The shared .portfolio-section a rule adds an accent underline; the bento
-   uses bespoke link treatments per-card, so neutralise the base here. */
 .portfolio-about a {
   border-bottom: none;
 }
@@ -1042,14 +736,6 @@ html[data-about-covered] .render-frame {
   }
 }
 
-/* ----------------------------------------------------------------------
-   MIRRORED COLUMNS around the central floating room.
-   The big room floats over the bento's centre and overlaps the side cards'
-   INNER edges. So the LEFT column hugs the left and the RIGHT column hugs the
-   right — content always lives on the OUTER half, clear of the room, and the
-   only thing the room ever covers is empty card padding. Reads as a deliberate
-   symmetric control panel with the room as its core.
-   ---------------------------------------------------------------------- */
 .c-portrait .portrait-info {
   align-items: flex-end;
   text-align: right;
@@ -1067,49 +753,21 @@ html[data-about-covered] .render-frame {
   justify-content: flex-end;
 }
 
-/* ======================================================================
-   TABLET / MEDIUM (≤1040px): the dense 12-col bento needs more room than
-   a narrow laptop gives. Loosen the centerpiece a touch and let the stage
-   breathe; the full single-column collapse happens at ≤900px below.
-   ====================================================================== */
 @media (max-width: 1040px) {
   .about-lede {
     max-width: none;
   }
 }
 
-/* ======================================================================
-   SHORT DESKTOP / LAPTOP HEIGHTS (≥901px wide, ≤900px tall — i.e. every
-   real MacBook usable height: 1440×900 → ~812, 1280×800 → ~720, 1512 14"
-   → ~860 once the browser chrome is subtracted).
-
-   THE BUG: the bento divides the stage into THREE equal 1fr rows. On a short
-   viewport each row compresses below the densest card's intrinsic content
-   height — the Reach card (email + 4 switchboard channel rows ≈ 214px) — and
-   `.card { overflow: hidden }` then CLIPS its bottom channels off the frame
-   (owner: "things get clipped off frames of the bento boxes" on Mac). Measured
-   clip was 13–46px on 1512×860 / 1440×812 / 1280×800 / 1280×720.
-
-   THE FIX: reclaim vertical space (smaller ABOUT wordmark + tighter stage and
-   card insets so every row gets taller) AND compact the Reach switchboard so
-   the four channels clear the shorter row. Desktop MONITORS (≥901px tall) keep
-   the roomier approved layout untouched — this only engages on short screens.
-   ====================================================================== */
-/* min-height 501: a phone on its side (≤500 tall) gets the stacked layout. */
 @media (min-width: 901px) and (min-height: 501px) and (max-height: 900px) {
   .about-stage {
-    /* Trim the top/bottom bands so the grid claims the reclaimed height —
-       but never above the fixed brand tile (see --top-strip-clear). */
     padding: max(var(--top-strip-clear, 86px), clamp(20px, 3vh, 40px)) 0
       clamp(16px, 2.4vh, 30px);
     gap: clamp(10px, 1.5vh, 18px);
   }
-  /* Cap the giant wordmark so the banner stops eating a sixth of a short
-     viewport (frees ~30px straight into the grid rows). */
   .portfolio-about .about-banner-title {
     font-size: clamp(38px, 4.8vw, 70px);
   }
-  /* Tighter card inset → more usable content height in every cell. */
   .card .pad,
   .portrait-wrap {
     padding: clamp(13px, 1.2vw, 19px);
@@ -1117,8 +775,6 @@ html[data-about-covered] .render-frame {
   .c-info dt.label {
     margin-bottom: 9px;
   }
-  /* Reach is the densest card; compact the switchboard rows so the four
-     channels + the email row clear the (now shorter) row with no clipping. */
   .c-reach .reach-channels {
     margin-top: 7px;
   }
@@ -1128,46 +784,22 @@ html[data-about-covered] .render-frame {
   }
 }
 
-/* ======================================================================
-   MOBILE BUILD-OUT (≤900px): collapse the bento to a single readable
-   column. The render becomes a smaller hero at the top; every card stacks
-   full-width beneath it. The GSAP pin is SKIPPED on mobile (About.tsx) — the
-   pinned, internally-scrolling stage was a nested scroll-trap (rubber-band)
-   inside the page pin. The column now flows + scrolls with the page like
-   Work, and each cell rises in once as it enters (About.tsx useReveal).
-   The query is MQ.narrow (≤900, or a phone on its side), the same one
-   About.tsx reads, so layout + behaviour always agree.
-   ====================================================================== */
 @media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
-  /* Auto height (NOT 100vh/100svh): the section is no longer pinned on
-     mobile, so it should grow with the stacked column and scroll as part of
-     the page — never box its content into one viewport with an inner scroll. */
   .portfolio-about {
     height: auto;
     min-height: 100svh;
   }
   .about-stage {
     width: 100%;
-    /* #27: trim the top inset (was 96px) so the first card isn't pushed below
-       the fold; keep a safe-area cushion on notched devices. */
-    /* Top inset clears the 44px brand tile at 14px (+ safe area) with air
-       beneath it — see --top-strip-clear-mobile in sections.css. */
-    /* Sides fold in the safe-area insets (a notched phone on its side). */
     padding: var(--top-strip-clear-mobile, calc(72px + env(safe-area-inset-top, 0px)))
       max(20px, env(safe-area-inset-right, 0px))
       calc(48px + env(safe-area-inset-bottom, 0px))
       max(20px, env(safe-area-inset-left, 0px));
-    /* Top-anchored editorial flow that grows with the column. NO inner scroll:
-       the old `overflow-y:auto; height:100svh` was a rubber-band scroll-trap
-       captured inside the page pin. The page itself scrolls the column now. */
     justify-content: flex-start;
     height: auto;
     gap: 16px;
   }
 
-  /* The shared mobile header pair (sections.css): the "ABOUT" wordmark on
-     --hdr-title-mobile, and ONE index, the orange "01" tag on
-     --hdr-num-mobile (the rule + domain crumb is desktop-only). */
   .portfolio-about .about-banner-title {
     font-size: var(--hdr-title-mobile, clamp(40px, 12.5vw, 64px));
   }
@@ -1182,8 +814,6 @@ html[data-about-covered] .render-frame {
     align-items: flex-start;
     gap: var(--hdr-num-gap-mobile);
   }
-  /* Enter reveal (useReveal latches .is-revealed as a cell crosses the line):
-     cells that enter together cascade by their batch index --i. */
   .about-banner {
     transition-delay: calc(min(var(--i, 0), var(--stagger-max)) * var(--stagger));
   }
@@ -1192,16 +822,9 @@ html[data-about-covered] .render-frame {
     transition-delay: var(--boot-delay);
   }
 
-  /* Single readable column: drop the 12-col grid, stack everything. */
   .about-grid {
-    /* COMPACT 2-COLUMN grid (was a tall single-column card stack — the owner
-       flagged "millions of cards / screen bloat" on mobile). The intro, photo,
-       and reach span full width; the four small facts pair up 2-per-row, which
-       roughly halves the scroll and reads scannable instead of bloated. */
     display: grid;
     grid-template-columns: 1fr 1fr;
-    /* Content-height rows: the desktop's three equal 1fr rows stretched
-       every row to the tallest card's height. */
     grid-template-rows: none;
     grid-auto-rows: auto;
     gap: 8px;
@@ -1209,7 +832,6 @@ html[data-about-covered] .render-frame {
     max-height: none;
     flex: 0 0 auto;
   }
-  /* Reset desktop grid placement / margins. */
   .about-grid > .card,
   .c-name,
   .c-portrait,
@@ -1221,11 +843,6 @@ html[data-about-covered] .render-frame {
     grid-row: auto;
     margin: 0;
   }
-  /* Intro, portrait, reach, studying and location span the full width;
-     Currently | Exploring pair up. Studying (two stacked facts) beside
-     Location left Location stretched to Studying's height with a big empty
-     band on a portrait phone; full width, each keeps a two-up split INSIDE
-     the card instead, so neither card is taller than its content. */
   .c-name,
   .c-portrait,
   .c-reach,
@@ -1237,21 +854,16 @@ html[data-about-covered] .render-frame {
   .c-explore {
     grid-column: span 1;
   }
-  /* Reach sits between Studying and Location in the DOM; order it LAST so
-     the facts read [Currently | Exploring], Studying, Location, then Reach. */
   .c-reach {
     order: 1;
   }
   .c-study .study-split {
     margin-top: 0;
   }
-  /* Full-width fact cards read top-down (no centring in a stretched cell). */
   .c-study .c-info-body,
   .c-loc .c-info-body {
     justify-content: flex-start;
   }
-  /* LOCATION: the two places side by side (Toronto | London, ON), each with
-     its sub line beneath. */
   .c-loc .c-info-body {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1275,37 +887,18 @@ html[data-about-covered] .render-frame {
     margin-top: 0;
     padding-top: 8px;
   }
-  /* Unify card padding on mobile: the old fixed 18px 20px override broke the
-     vertical rhythm against the other stacked cards (which use the shared
-     clamp(20px, 1.7vw, 26px) inset). Match that scale so every stacked card
-     shares one padding. */
   .c-now .pad,
   .c-explore .pad {
     padding: clamp(20px, 1.7vw, 26px);
   }
 
-  /* Cheap near-opaque card surface for the stacked mobile column. */
   .card {
     background: rgba(255, 255, 255, 0.92);
   }
-  /* The .behind tuck (0.72) only exists for desktop occlusion peek-through; on
-     a single column there's nothing overlapping these cards, so match the
-     regular mobile card surface. (Specificity-equal to .card but later in
-     source, so it lands.) */
   .behind {
     background: rgba(255, 255, 255, 0.92);
   }
 
-  /* #27: viewport-relative media heights so the first real content isn't
-     shoved below the fold by a fixed-tall hero. */
-  /* Render: a compact hero at the top of the column (no longer an occluding
-     centerpiece — depth doesn't read on a single stacked column). */
-  /* TABLETS (601-900): the room is About's centrepiece and the hero's pixel
-     iris opens onto it, so it stays, as the FIRST full-width cell (order -1:
-     straight under the "ABOUT" banner, above the name card) so it sits in
-     the middle of the first viewport where the iris opens. In flow (not the
-     desktop's floating absolute layer), sized off the width, with a lighter
-     up-scale so its transparent margins don't spill onto the cards around it. */
   .c-render {
     order: -1;
     position: relative;
@@ -1313,11 +906,8 @@ html[data-about-covered] .render-frame {
     right: auto;
     top: auto;
     grid-column: 1 / -1;
-    /* Width-sized, but never taller than most of a short landscape screen. */
     height: min(clamp(300px, 58vw, 520px), 70svh);
     z-index: 1;
-    /* Floats on the page ground like the desktop room, not in a white card
-       (the stacked .card surface below would otherwise paint it). */
     background: transparent;
     border: none;
   }
@@ -1325,8 +915,6 @@ html[data-about-covered] .render-frame {
     transform: scale(1.12);
   }
 
-  /* Portrait sizes to its content (a fixed card height let the grid row
-     outgrow the card, leaving a ~60px hole under it at 320px). */
   .c-portrait {
     height: auto;
   }
@@ -1334,18 +922,11 @@ html[data-about-covered] .render-frame {
     height: auto;
   }
 
-  /* #11 READABILITY: a flat 16px body for the lede, full card width. Scoped
-     like the base rule (.portfolio-about .about-lede, 0,2,0): a bare
-     .about-lede here lost on specificity and phones got 12.5px capped at
-     31ch. */
   .portfolio-about .about-lede {
     font-size: var(--fs-body, 16px);
     line-height: 1.5;
-    /* Full card width on a phone (the card is narrower than this); a
-       readable measure on a sideways phone / tablet. */
     max-width: 65ch;
   }
-  /* #11: bump content VALUES to the 16px content floor; the study sub to 14px. */
   .c-study .val,
   .c-reach .ch-handle {
     font-size: 16px;
@@ -1354,9 +935,6 @@ html[data-about-covered] .render-frame {
     font-size: 14px;
   }
 
-  /* #26 LAYOUT: reset the desktop mirrored / right-aligned treatments to a
-     consistent LEFT-aligned column on mobile (the room no longer floats over
-     the inner edges, so right-hugging just reads as ragged). */
   .portrait-wrap {
     flex-direction: row;
     align-items: center;
@@ -1380,38 +958,26 @@ html[data-about-covered] .render-frame {
     justify-content: flex-start;
   }
 
-  /* #9 TOUCH: give every comms-channel row a 44px hit area (the block only
-     sized .mail / .pill a before). The vertical padding is folded into the
-     min-height so the row stays tight while still being tappable. */
   .c-reach .ch a {
     min-height: 44px;
     padding-top: 0;
     padding-bottom: 0;
     align-items: center;
   }
-  /* #9 TOUCH: tap press-state for the hover-only orange wipe — there is no
-     hover on touch, so :active fires the same bar fill on press. */
   .c-reach .ch a:active::before {
     opacity: 1;
   }
-  /* Match the desktop hover: text inverts to white on the orange press fill. */
   .c-reach .ch a:active .ch-name,
   .c-reach .ch a:active .ch-handle,
   .c-reach .ch a:active .ch-go {
     color: var(--bg-surface, #fff);
   }
 
-  /* Touch target: the Ivey link. */
   .c-now .pill a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
   }
-  /* EMAIL: one unbroken inline run (NOT inline-flex, which made "hello@",
-     the accent span and ".com" separate flex items that wrapped into
-     columns at 320px). It may wrap only at the <wbr>s in About.tsx (after
-     the @, before .com), with overflow-wrap:anywhere as a last resort for
-     the whole address. Block padding keeps a 44px hit area. */
   .c-reach .mail {
     display: inline-block;
     max-width: 100%;
@@ -1420,8 +986,6 @@ html[data-about-covered] .render-frame {
     word-break: normal;
     overflow-wrap: anywhere;
   }
-  /* The "Replies < 24h" hint drops to its own line when the address and
-     hint can't share one. */
   .c-reach .reach-primary {
     flex-wrap: wrap;
     align-items: center;
@@ -1430,19 +994,12 @@ html[data-about-covered] .render-frame {
   }
 }
 
-/* PHONES (MQ.roomless: ≤600, or a phone on its side): drop the room-render
-   poster. It was the single biggest bloat block in the stacked phone column
-   (owner: "millions of cards / screen bloat"); phones stay facts-first +
-   compact, and the hero fades instead of opening the iris (heroWipe.ts reads
-   the same query). */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   .c-render {
     display: none;
   }
 }
 
-/* Smallest phones (≤360px): trim the stage padding so cards never force
-   horizontal scroll. */
 @media (max-width: 360px) {
   .about-stage {
     padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -1453,11 +1010,6 @@ html[data-about-covered] .render-frame {
   }
 }
 
-/* ======================================================================
-   prefers-reduced-motion: plain 100vh flow (no hold) and no cell may
-   slide/fade. About.tsx force-reveals every cell; here we neutralise
-   the transitions so the dashboard is instantaneous + fully readable.
-   ====================================================================== */
 @media (prefers-reduced-motion: reduce) {
   .about-banner,
   .card,

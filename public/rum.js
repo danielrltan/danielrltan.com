@@ -1,14 +1,3 @@
-// Page-load diagnostics (NOTES 232; privacy 2 and 7). One copy serves playpoddle.com, another danielrltan.com (public/rum.js there): keep them the same.
-// Loaded with <script async> first in <head>: it never holds up the parser, and the profiler still starts before most of the page's code. It reads what the browser already measured
-// (navigation phases, paints, the files fetched, long main-thread frames and the scripts in them, how long each click took to answer) and sends it
-// twice to the collector: the load part once the page has settled, the fin part when the tab is hidden or closed. For a sample of Chromium loads it
-// also records a JS Self-Profiling trace from here to 3 s after load (the page must be served with Document-Policy: js-profiling) and uploads it gzipped.
-// Nothing is stored in the browser; the id is random per load. URLs leave without their query string or fragment. data-clicks="targets" adds which
-// element was clicked (by data-rum, id or class, never its text); without it a click is described by its tag alone.
-// The load part also names where the visit came from (the referrer's origin only, and a ?ref= / ?utm_source= tag): the collector counts other sites'
-// page views from it (NOTES 233). Named events: the page pushes [name, { props }] onto window.rumEvents (danielrltan.com's src/analytics.ts track());
-// each fin part carries the ones not sent yet, as [name, detail], detail = the props' values in key order, URLs without query.
-// <script async src="/rum.js" data-endpoint="https://playpoddle.com/api/perf" data-profile="0.5" data-clicks="targets"></script>
 (function () {
   'use strict';
   var me = document.currentScript, ds = (me && me.dataset) || {};
@@ -16,7 +5,7 @@
   var P = window.performance;
   if (!P || !P.getEntriesByType || !window.JSON) return;
   var host = location.hostname;
-  if (!window.__rumForce && (navigator.webdriver || host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:')) return;   // tests and dev servers are not visitors (a test sets window.__rumForce)
+  if (!window.__rumForce && (navigator.webdriver || host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:')) return;
 
   var id = (function () { var a = new Uint8Array(8); (window.crypto || window.msCrypto).getRandomValues(a); var s = ''; for (var i = 0; i < 8; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16); return s; })();
   var page = location.pathname;
@@ -31,17 +20,15 @@
       .filter(Boolean).join(' · ').slice(0, 80);
   }
 
-  // ---- the profiler: a sample of loads, Chromium only ----
   var prof = null, profErr = '';
   if (RATE > 0 && Math.random() < RATE) {
     if (typeof window.Profiler !== 'function') profErr = 'unsupported';
     else try { prof = new window.Profiler({ sampleInterval: 10, maxBufferSize: 10000 }); } catch (e) { profErr = String(e && e.name || 'error').slice(0, 40); }
   }
 
-  // ---- observers ----
   var lcp = null, cls = 0, loafLoad = [], loafLater = [], ev = {}, clicks = [], loaded = false;
   function observe(type, fn, opts) { try { var o = new PerformanceObserver(function (l) { l.getEntries().forEach(fn); }); o.observe(Object.assign({ type: type, buffered: true }, opts || {})); return o; } catch (e) { return null; } }
-  function describe(el) {                                           // site-authored names only, never the element's text
+  function describe(el) {
     if (!el || el.nodeType !== 1) return '';
     var tag = el.tagName.toLowerCase();
     if (!TARGETS) return tag;
@@ -52,8 +39,6 @@
     var c = typeof el.className === 'string' && el.className.trim().split(/\s+/)[0];
     return c ? tag + '.' + c : tag;
   }
-  // LCP stops at the first scroll or input, as Chromium does on its own: Safari keeps reporting, so a title scrolled into view seconds later became its "LCP"
-  // (user input only: a programmatic scroll such as scroll restoration does not end it). Compared by time, since buffered entries can arrive after the input.
   var lcpEnd = Infinity, lcpStop = function () { if (lcpEnd === Infinity) lcpEnd = P.now(); };
   ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (t) { addEventListener(t, lcpStop, { passive: true, capture: true }); });
   observe('largest-contentful-paint', function (e) { if (e.startTime <= lcpEnd) lcp = { t: r1(e.startTime), el: describe(e.element), u: bare(e.url), z: e.size }; });
@@ -67,7 +52,6 @@
   var haveLoaf = PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.indexOf('long-animation-frame') >= 0;
   if (haveLoaf) observe('long-animation-frame', function (f) { (loaded ? loafLater : loafLoad).push(loafRow(f)); });
   else observe('longtask', function (t) { (loaded ? loafLater : loafLoad).push([r1(t.startTime), r1(t.duration), r1(Math.max(0, t.duration - 50)), null, null, []]); });
-  // interactions: one row per interaction (its slowest event), INP = the slowest of all (close enough for a handful per page)
   observe('event', function (e) {
     if (!e.interactionId) return;
     var row = ev[e.interactionId];
@@ -76,11 +60,10 @@
   }, { durationThreshold: 16 });
   if (TARGETS) document.addEventListener('click', function (e) { if (clicks.length < 200) clicks.push([describe(e.target), r1(P.now())]); }, true);
 
-  // ---- sending ----
   function post(body) {
     var s = JSON.stringify(body);
-    try { if (navigator.sendBeacon && navigator.sendBeacon(END, new Blob([s], { type: 'text/plain' }))) return; } catch (e) { /* fall through */ }
-    try { fetch(END, { method: 'POST', body: s, keepalive: s.length < 60000, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }); } catch (e) { /* nothing to do */ }
+    try { if (navigator.sendBeacon && navigator.sendBeacon(END, new Blob([s], { type: 'text/plain' }))) return; } catch (e) { }
+    try { fetch(END, { method: 'POST', body: s, keepalive: s.length < 60000, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }); } catch (e) { }
   }
   function navPart() {
     var n = P.getEntriesByType('navigation')[0]; if (!n) return {};
@@ -113,17 +96,17 @@
     if (!prof) return; var p = prof; prof = null;
     p.stop().then(function (trace) {
       var body = JSON.stringify(trace), url = END + '/profile?v=' + id + (SITE ? '&s=' + encodeURIComponent(SITE) : '');
-      var go = function (b) { try { fetch(url, { method: 'POST', body: b, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }); } catch (e) { /* gone */ } };
+      var go = function (b) { try { fetch(url, { method: 'POST', body: b, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }); } catch (e) { } };
       if (typeof CompressionStream !== 'function') return void setTimeout(function () { go(body); }, 500);
       new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(function (b) { setTimeout(function () { go(b); }, 500); }, function () { go(body); });
-    }, function () { /* the trace was lost */ });
+    }, function () { });
   }
   function settled() { loaded = true; sendLoad(); stopProfile(); }
   if (document.readyState === 'complete') setTimeout(settled, 3000);
   else addEventListener('load', function () { setTimeout(settled, 3000); });
-  setTimeout(function () { if (!sentLoad) settled(); }, 30000);    // a load that never finishes is the slowest of all: send what there is
+  setTimeout(function () { if (!sentLoad) settled(); }, 30000);
   var fins = 0;
-  function hidden() { if (fins >= 5) return; fins++; if (!sentLoad) { sendLoad(); if (prof) { var p = prof; prof = null; try { p.stop(); } catch (e) { /* gone */ } } } sendFin(); }
+  function hidden() { if (fins >= 5) return; fins++; if (!sentLoad) { sendLoad(); if (prof) { var p = prof; prof = null; try { p.stop(); } catch (e) { } } } sendFin(); }
   addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') hidden(); });
   addEventListener('pagehide', hidden);
 })();

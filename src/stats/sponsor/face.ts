@@ -1,16 +1,10 @@
-// One sponsor's face for one panel, ported from Poddle's web/sponsors.js (drawFace, aspectOf, boardOf, lum; poddle NOTES 351, 388,
-// 401, 406, 510, 1061): the board (the colour the buyer picked, or the panel's own fill), the logo always in its own colours, as
-// uploaded, and the small "sponsored" tag (ink on a light board, white on a dark one; the panel's mark tone on its own fill).
-// Drawn 512 px wide at the panel's aspect.
 import { PANELS } from "./boards";
 import { place, type Fit, clipOuter } from "./logoFit";
 
 const aspect = 27.8 / 5 / 2.4, endAspect = 16.5 / 3 / 2.4, beltAspect = 40.86 / 5 / 2.4, endBeltAspect = 28.78 / 3 / 2.4;
 const panelById = (id: number) => PANELS.find((p) => p.id === id) ?? PANELS[3];
 
-/** The buyer's board colour ('#rrggbb'), or null (the panel's own). */
 export const boardOf = (mode: unknown) => (typeof mode === "string" && /^#[0-9a-f]{6}$/i.test(mode) ? mode : null);
-/** Relative luminance of '#rrggbb'. */
 export const lum = (h: string) => {
   const n = parseInt(h.slice(1), 16),
     c = (v: number) => ((v /= 255), v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -22,7 +16,6 @@ export const aspectOf = (id: number) => {
   return k === "belt" ? (P.wall === "east" || P.wall === "west" ? beltAspect : endBeltAspect) : k === "end" ? endAspect : aspect;
 };
 
-/** board: the buyer's '#rrggbb' (an older row's `mode` works too: anything else is the panel's own fill). */
 export function drawFace(c: HTMLCanvasElement, img: CanvasImageSource & { width: number; height: number }, board: string | null | undefined, panel = 3, aspect_ = aspect, fit: Fit = null) {
   const P = panelById(panel), W = 512, H = Math.round(W / aspect_), end = P.kind === "end";
   c.width = W;
@@ -36,7 +29,7 @@ export function drawFace(c: HTMLCanvasElement, img: CanvasImageSource & { width:
   const L = place({ x: W * 0.1, y: H * cy - (H * bh) / 2, w: W * 0.8, h: H * bh }, img.width, img.height, fit, outer);
   g.save();
   clipOuter(g, outer);
-  g.drawImage(img, L.x, L.y, L.w, L.h); // as uploaded
+  g.drawImage(img, L.x, L.y, L.w, L.h);
   g.restore();
   g.globalAlpha = 0.75;
   g.fillStyle = word;

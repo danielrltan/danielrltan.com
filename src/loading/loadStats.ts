@@ -1,24 +1,8 @@
-/**
- * Real numbers for the loader's speed readouts. The 0→100 count is a paced
- * timeline (TIMELINE_FLOOR_MS), so the loader pairs it with what the browser
- * actually did: wall-clock since navigation start, bytes and files fetched,
- * and the network rate.
- *
- * Cached and cross-origin (no Timing-Allow-Origin, e.g. Google Fonts) entries
- * report transferSize 0; we fall back to encodedBodySize and count them as
- * cached so nothing claims a network speed it didn't see.
- */
 export interface LoadStats {
-  /** ms since navigation start (performance.now() origin). */
   elapsedMs: number;
-  /** bytes fetched (transferSize, else encodedBodySize). */
   bytes: number;
-  /** resources seen, document included. */
   files: number;
-  /** of `files`, how many came from cache (or reported no size). */
   cached: number;
-  /** average network rate in bytes/s over the time spent fetching; 0 if
-   *  everything came from cache. */
   bytesPerSec: number;
 }
 
@@ -40,7 +24,6 @@ function add(e: PerformanceResourceTiming) {
   } else cached++;
 }
 
-/** Idempotent: starts the buffered observer once per page. */
 export function startLoadStats() {
   if (started || typeof performance === "undefined") return;
   started = true;

@@ -12,7 +12,6 @@ import "./stats.css";
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
 
-// localStorage can throw (private windows, blocked storage): the page still works, keys just aren't remembered.
 const store = {
   get: (k: string) => {
     try {
@@ -26,7 +25,6 @@ const store = {
       if (v) localStorage.setItem(k, v);
       else localStorage.removeItem(k);
     } catch {
-      /* not remembered */
     }
   },
 };
@@ -36,7 +34,7 @@ type SiteDef = {
   name: string;
   url: string;
   icon: string;
-  keyName: string; // localStorage key
+  keyName: string;
   keyLabel: string;
   load: (key: string, range: number) => Promise<SiteStats>;
 };
@@ -106,7 +104,6 @@ function Chart({ days }: { days: Day[] }) {
           className="tip"
           style={{
             left: `${((hover! + 0.5) / days.length) * 100}%`,
-            // keep it inside the card at either end of the chart
             transform: `translateX(${hover! < days.length * 0.2 ? 0 : hover! > days.length * 0.8 ? -100 : -50}%)`,
           }}
         >
@@ -223,9 +220,8 @@ function SiteCard({ site, range, tick, onKeys }: { site: SiteDef; range: Range; 
   );
 }
 
-// one field per distinct key (both sites read the Poddle key)
 const KEYS = SITES.filter((s, i) => SITES.findIndex((x) => x.keyName === s.keyName) === i);
-store.set("stats.umamiKey", ""); // the old Umami key: no longer used
+store.set("stats.umamiKey", "");
 
 function Keys({ onDone }: { onDone: () => void }) {
   const [vals, setVals] = useState(() => Object.fromEntries(KEYS.map((s) => [s.keyName, store.get(s.keyName)])));

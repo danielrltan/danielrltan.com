@@ -12,55 +12,20 @@ import { readLoadStats, startLoadStats } from "./loadStats";
 import { createVoxelBuild } from "./voxelBuild";
 import "./boot-loader.css";
 
-/**
- * Live loading overlay shown during html.loading-active.
- *
- * The voxel build (voxelBuild.ts, owner's pick 2026-10-05): a 3×3×3 cube of
- * voxel blocks assembles on a turntable as the pixel count climbs 0 → 100 on
- * the International Orange scrim, with blocks placed and the real elapsed time
- * under it. When the count reaches 100 it does NOT immediately leave (owner:
- * the insta-fade "looked vibecoded"). It HOLDS while the hero composes BEHIND
- * the scrim (the scrim is z-9000, the hero z-3/z-11), then the scrim FADES OUT
- * to reveal the fully-ready hero: a real crossfade. The moment that fade
- * STARTS the loader dispatches `loader-reveal-start`, so the hero's entrance
- * plays over the fading scrim. Scroll stays locked (html.loading-active) the
- * whole time; the loader dispatches `loader-revealed` once it has faded, which
- * is the page unlock (see AssemblyController). Same orange as the hero, so no
- * colour jump.
- */
-
-/** Slack on the provider's (100 ms-stepped) combinedPct before the count's own
- *  clock is capped by it: never bites on a healthy load, holds the count if the
- *  provider's timeline is paused (hidden tab). One emit interval. */
 const COUNT_CAP_SLACK = 100 / TIMELINE_FLOOR_MS;
-/** The count never shows 100 until climaxReady actually lands. */
 const COUNT_PRE_CLIMAX_MAX = 0.99;
 const outQuad = (t: number) => 1 - (1 - t) * (1 - t);
 
 export function BootLoader() {
   const { combinedPct, climaxReady } = useAssembly();
-  // reveal: the loader has begun fading out (revealing the hero beneath it).
-  // gone: the fade finished → unmount.
   const [reveal, setReveal] = useState(false);
   const [gone, setGone] = useState(false);
 
-  // The count clock writes what it shows here; the voxel build reads it every frame.
-  // No React commit per frame (the count used to setState ~every frame).
   const liveRef = useRef({ combinedPct, climaxReady });
   liveRef.current = { combinedPct, climaxReady };
   const shownRef = useRef({ p: 0, n: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
 
-  // Count clock (motion spec W7.13): elapsed-time driven, eased with
-  // outQuad (see below) over TIMELINE_FLOOR_MS (it decelerates into 100 rather than
-  // chasing the provider's 8%-steps), capped so it never runs ahead of a
-  // paused provider or reaches 100 early, forced to 100 at climaxReady.
-  //
-  // Reading of "capped by combinedPct": combinedPct IS elapsed / floor, so
-  // min(outCubic(e / floor), combinedPct) would just be the stepped linear
-  // value and the easing would vanish. The cap is applied to the LINEAR input
-  // instead (with one emit interval of slack), which keeps its real job:
-  // holding the count while the provider's timeline is paused.
   useEffect(() => {
     const t0 = performance.now();
     let raf = 0;
@@ -74,13 +39,6 @@ export function BootLoader() {
           clamp01((performance.now() - t0) / TIMELINE_FLOOR_MS),
           pct + COUNT_CAP_SLACK,
         );
-        // SCALE (not clamp) into 0..0.99 and floor: a clamped outCubic
-        // saturated at lin ~0.75 and then sat on 99 for the last ~0.3 s of
-        // the floor plus the stable-frame wait. Scaled + floored, 99 only
-        // shows once the linear clock reaches the end of the floor. outQuad
-        // rather than outCubic: still decelerates into the top, but its tail
-        // is shallow enough that no integer below 99 holds for more than
-        // ~120 ms (outCubic held 98 for ~260 ms).
         p = COUNT_PRE_CLIMAX_MAX * outQuad(lin);
       }
       const n = done ? 100 : Math.floor(p * 100 + 1e-6);
@@ -97,15 +55,11 @@ export function BootLoader() {
     };
   }, []);
 
-  // The voxel build: every frame (the turntable keeps turning through the hold
-  // and the fade) until the loader unmounts.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     startLoadStats();
     const g = createVoxelBuild(stage, reducedMotion.value);
-    // Readouts freeze the frame the count lands on 100: the hold and the fade
-    // after it are not load time.
     let final: ReturnType<typeof readLoadStats> | null = null;
     let raf = 0;
     const loop = (now: number) => {
@@ -121,11 +75,6 @@ export function BootLoader() {
     };
   }, []);
 
-  // HOLD → REVEAL. Once the count reaches 100 (climaxReady), keep it on screen
-  // and wait for BOTH a deliberate beat (HERO_HOLD_MS) AND the hero having
-  // composed behind the scrim (`hero-composed`), whichever is later. Only then
-  // fade the loader out to reveal the ready hero. Failsafe: reveal anyway if the
-  // compose signal stalls, so the loader can't get stuck on screen.
   useEffect(() => {
     if (!climaxReady) return;
     let heroReady = false;
@@ -150,10 +99,6 @@ export function BootLoader() {
     };
   }, [climaxReady]);
 
-  // The fade has started (this effect runs on the commit that applies
-  // .is-complete, for the normal and the failsafe path alike): tell the hero
-  // so its entrance plays over the fading scrim. After the fade has run, unlock
-  // the page (AssemblyController listens for `loader-revealed`) and unmount.
   const revealStartSentRef = useRef(false);
   useEffect(() => {
     if (!reveal) return;

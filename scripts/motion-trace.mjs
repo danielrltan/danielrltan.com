@@ -1,57 +1,9 @@
-// scripts/motion-trace.mjs
-//
-// Frame-timing harness for the scroll choreography. Drives a REAL wheel scroll
-// (page.mouse.wheel, small steps, human-ish pacing, deterministic pauses) from
-// the top of the page to the bottom, so Lenis smoothing, GSAP scrub, sticky holds, seams,
-// snaps and the hero->About settle are all exercised exactly as a visitor
-// triggers them, and records per-frame timing bucketed by section.
-//
-//   npm run build && npm run test:motion                       # vite preview on :4191 (auto-started)
-//   URL=http://localhost:5173/ npm run test:motion             # against a running dev server
-//   DPR=2 RUNS=3 OUT=.scratch/motion-dpr2.json npm run test:motion
-//   GPU=1 npm run test:motion                                  # real GPU (ANGLE/Metal on macOS), still headless
-//
-// Env: URL, W (1440), H (900), DPR (1), TIER (standard; "" = auto probe),
-//      GPU (0|1), RUNS (1), STEP (wheel deltaY, 100), SEED (1), PAUSE_MS (700),
-//      OUT (.scratch/motion-trace.json), PORT (4191), MAX_S (480, drive time cap),
-//      TRACE (0|1: also record a Chromium trace and count COMPOSITOR frames
-//      presented vs dropped per bucket from PipelineReporter events; this is
-//      what catches raster/GPU-side jank such as SVG filter rasterization that
-//      never blocks the main thread, so rAF alone cannot see it).
-//
-// What it measures, per bucket (section at viewport centre + an overlapping
-// "hero-to-about" window, scrollY 0..1.2*innerHeight) and overall:
-//   - rAF frame intervals: p50/p95/p99/max ms, % > 20ms, % > 33ms, and an
-//     estimated dropped-frame count (sum of round(dt/idle)-1, where idle is the
-//     rAF cadence measured before the drive; headless Chromium runs at ~8.3ms).
-//   - long-animation-frame entries (fallback: longtask): count, total/blocking
-//     ms, and the top script sources so one-off canvas mounts can be told apart
-//     from per-frame cost.
-//   - scroll response lag (first wheel after >=200ms idle -> first rAF where
-//     scrollY changed), tracking lag (input target px - scrollY px, per frame
-//     while wheeling), and settle tail per pause (last wheel -> scrollY stable,
-//     plus where it settled vs where the input pointed: a large drift means a
-//     snap or the hero settle intervened).
-//   - hero path: whether data-hero-lite (the cheap no-SVG-filter path) was on at
-//     start or latched mid-run (adaptive degrade in App.tsx), plus the
-//     data-hero-px / data-hero-diving timeline. A before/after comparison is
-//     ONLY valid if both sides ran the same hero path.
-//
-// CAVEATS. rAF deltas measure main-thread cadence; raster / GPU filter cost only
-// shows up through pipeline back-pressure. The default mode renders with
-// SwiftShader (CPU), which is CPU-bound much like the software-rasterized SVG
-// filters, so timings are NOT absolute truth but RELATIVE before/after
-// comparisons on the same machine and mode are meaningful. GPU=1 uses the real
-// GPU (new headless, ANGLE Metal) and is closer to a visitor's laptop. Note that
-// at DPR > 1.4 the site pre-selects data-hero-lite, so a DPR2 run never
-// exercises the hero's feMorphology filters.
-
 import { chromium } from "playwright";
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-const PORT = Number(process.env.PORT || 4191); // NOT 4190: it is on the fetch/Chromium unsafe-port list (sieve);
+const PORT = Number(process.env.PORT || 4191);
 const URL = process.env.URL || `http://localhost:${PORT}/`;
 const W = Number(process.env.W || 1440);
 const H = Number(process.env.H || 900);
@@ -65,9 +17,8 @@ const PAUSE_MS = Number(process.env.PAUSE_MS || 700);
 const OUT = process.env.OUT || ".scratch/motion-trace.json";
 const LOADER_TIMEOUT_MS = 45_000;
 const TRACE = process.env.TRACE === "1";
-const MAX_S = Number(process.env.MAX_S || 480); // drive time cap (SwiftShader runs are slow)
+const MAX_S = Number(process.env.MAX_S || 480);
 
-// Same selectors as scripts/smoke-test.mjs (mirrors sectionRegistry).
 const SECTIONS = [
   ["Hero", ".portfolio-section--hero"],
   ["About", ".portfolio-about"],
@@ -82,7 +33,6 @@ const HERO_WINDOW = "hero-to-about";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Deterministic jitter so runs are comparable.
 function mulberry32(a) {
   return () => {
     a |= 0;
@@ -93,15 +43,14 @@ function mulberry32(a) {
   };
 }
 
-// ── In-page instrumentation (installed before any app code runs) ────────────
 function initScript(sections) {
   const mt = (window.__mt = {
     sections,
-    ranges: [], // [{name, top, bottom}] section doc ranges, sorted by top; refreshed by ResizeObserver
+    ranges: [],
     y: 0,
     attrEvents: [],
-    wheels: [], // [t]
-    responses: [], // ms
+    wheels: [],
+    responses: [],
     samples: { t: [], y: [], sec: [], lag: [] },
     loaf: [],
     loafType: null,
@@ -111,10 +60,9 @@ function initScript(sections) {
     pending: null,
   });
 
-  // documentElement is null when init scripts run; attach once <html> exists.
   let html = document.documentElement;
   const watched = ["data-hero-lite", "data-hero-px", "data-hero-diving", "data-tier", "class", "style"];
-  mt.heroCurve = []; // [{t, y, v}] each change of --hero-to-about (the dive progress var)
+  mt.heroCurve = [];
   const attach = () => new MutationObserver((recs) => {
     for (const r of recs) {
       if (r.attributeName === "style") {
@@ -127,7 +75,6 @@ function initScript(sections) {
       }
       const v = html.getAttribute(r.attributeName);
       if (r.attributeName === "class") {
-        // only log loader lift / lenis presence transitions
         const s = `${html.classList.contains("loading-active") ? "loading " : ""}${html.classList.contains("lenis") ? "lenis" : ""}`;
         if (mt._cls === s) continue;
         mt._cls = s;
@@ -147,12 +94,6 @@ function initScript(sections) {
     });
     mo.observe(document, { childList: true });
   }
-  // Hero dive curve from the hero's debug mirror (spec §5 O8). The observer
-  // above only sees --hero-to-about while the hero writes it on <html style>;
-  // a hero that scopes its vars never fires it, so poll window.__heroMotion
-  // every frame and push on change. The observer stays as the fallback for
-  // baseline builds without the mirror (once the mirror exists the poll owns
-  // heroCurve, so the two never both push).
   const pollHero = () => {
     const hm = window.__heroMotion;
     if (hm && typeof hm.dive === "number") {
@@ -172,7 +113,7 @@ function initScript(sections) {
     (e) => {
       const t = e.timeStamp;
       const maxY = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-      if (t - mt.lastWheelT > 300) mt.target = window.scrollY; // resync after idle (settle/snap moved us)
+      if (t - mt.lastWheelT > 300) mt.target = window.scrollY;
       mt.target = Math.min(maxY, Math.max(0, mt.target + e.deltaY));
       if (mt.sampling) {
         mt.wheels.push(t);
@@ -184,16 +125,6 @@ function initScript(sections) {
     { passive: true, capture: true },
   );
 
-  // Section doc ranges from the registry selectors. Since the seam overhaul
-  // (2026-10-06) every section root is in flow and carries its own hold
-  // (sticky stage inside a tall root, src/seams/stack.css), so the root's doc
-  // top/bottom IS the section's range; there are no pin-spacers to measure.
-  // Two roots overlap where a sheet rises over its neighbour (Projects over
-  // About, the footer over the keypad): secAt() picks the last range whose top
-  // the viewport centre has passed, i.e. the sheet on top, which is the one on
-  // screen. Builds from before the overhaul (pin-spacers, e.g. the baseline
-  // dist) are NOT bucketed the same way any more; compare them by their own
-  // motion-before.json, taken with the old harness.
   mt.computeRanges = () => {
     const out = [];
     for (const [name, sel] of sections) {
@@ -232,7 +163,7 @@ function initScript(sections) {
     mt.y = window.scrollY;
     mt.sampling = true;
     mt.t0 = performance.now();
-    performance.mark("motion-trace-t0"); // clock anchor for TRACE=1
+    performance.mark("motion-trace-t0");
     requestAnimationFrame(frame);
     if (typeof ResizeObserver !== "undefined" && !mt._ro) {
       mt._ro = new ResizeObserver(() => mt.computeRanges());
@@ -267,7 +198,6 @@ function initScript(sections) {
           start: e.startTime,
           dur: e.duration,
           block: e.blockingDuration ?? Math.max(0, e.duration - 50),
-          // LoAF phase split: script vs style/layout vs paint/commit tail
           scriptMs: (e.scripts || []).reduce((a, x) => a + x.duration, 0),
           layoutMs: e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : null,
           renderMs: e.renderStart ? e.startTime + e.duration - e.renderStart : null,
@@ -286,7 +216,6 @@ function initScript(sections) {
   }
 }
 
-// ── Stats ──────────────────────────────────────────────────────────────────
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : NaN);
 const r1 = (x) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 
@@ -322,7 +251,6 @@ function analyse(raw, vh) {
     if (S.y[i] <= heroMax) buckets[HERO_WINDOW].dts.push(dt);
     buckets.overall.dts.push(dt);
   }
-  // assign each long frame to the sample nearest its start
   const findIdx = (t) => {
     let lo = 0,
       hi = S.t.length - 1;
@@ -344,7 +272,6 @@ function analyse(raw, vh) {
   const perBucket = {};
   for (const [k, b] of Object.entries(buckets)) {
     perBucket[k] = frameStats(b.dts, raw.idle, b.loaf);
-    // top script sources inside long frames for this bucket
     const agg = {};
     for (const e of b.loaf) for (const s of e.scripts) {
       const key = `${s.inv} @ ${s.src}`;
@@ -356,11 +283,9 @@ function analyse(raw, vh) {
       .map(([key, ms]) => `${ms}ms ${key}`);
   }
 
-  // tracking lag
   const lags = S.lag.filter((x) => Number.isFinite(x)).map(Math.abs).sort((a, b) => a - b);
   const resp = raw.responses.slice().sort((a, b) => a - b);
 
-  // pauses: gaps in wheel stream >= 300ms
   const pauses = [];
   const wh = raw.wheels;
   const settleAfter = (tLast, tNext) => {
@@ -388,8 +313,6 @@ function analyse(raw, vh) {
   let dist = 0;
   for (let i = 1; i < S.y.length; i++) dist += Math.abs(S.y[i] - S.y[i - 1]);
 
-  // Worst individual frames (rAF intervals) and long animation frames, with
-  // where they happened, so one-off mounts can be told apart from steady cost.
   const worstFrames = [];
   for (let i = 1; i < S.t.length; i++) worstFrames.push({ i, dt: S.t[i] - S.t[i - 1] });
   worstFrames.sort((a, b) => b.dt - a.dt);
@@ -433,7 +356,6 @@ function analyse(raw, vh) {
   };
 }
 
-// ── Compositor frames from a Chromium trace (TRACE=1) ──────────────────────
 function compositorFrames(buf, raw, vh) {
   let evs;
   try {
@@ -444,7 +366,7 @@ function compositorFrames(buf, raw, vh) {
   }
   const mark = evs.find((e) => e.name === "motion-trace-t0");
   if (!mark) return null;
-  const off = mark.ts / 1000 - raw.t0; // trace ms -> performance.now ms
+  const off = mark.ts / 1000 - raw.t0;
   const S = raw.samples;
   const names = raw.sections.map((x) => x[0]);
   const findIdx = (t) => {
@@ -487,7 +409,6 @@ function compositorFrames(buf, raw, vh) {
   return b;
 }
 
-// ── One run ─────────────────────────────────────────────────────────────────
 async function oneRun(browser, runIdx) {
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
   const page = await context.newPage();
@@ -520,15 +441,10 @@ async function oneRun(browser, runIdx) {
     });
   await page.evaluate(() => window.__mt.start());
   const ranges = await page.evaluate(() => window.__mt.ranges);
-  // Deterministic pause points: on first reaching each section top (+ one in the hero dive).
   const pausePts = [
     { name: "hero-dive", y: 0.5 * pre.vh },
     ...ranges.filter((r) => r.top > 0).map((r) => ({ name: r.name, y: r.top })),
   ];
-  // Playwright/headless Chromium reports wheel deltaY divided by the device
-  // scale factor (dispatch 100 at DPR2 -> the page sees deltaY 50), while a real
-  // Mac wheel/trackpad reports CSS px. Pre-multiply so Lenis sees STEP CSS px at
-  // any DPR (verified via wheelDeltaMean in the output).
   const dispatch = STEP * DPR;
   const rand = mulberry32(SEED);
   let stuck = 0,
@@ -575,9 +491,6 @@ async function oneRun(browser, runIdx) {
   const a = analyse(raw, pre.vh);
   if (traceBuf) a.compositor = compositorFrames(traceBuf, raw, pre.vh);
   const inRun = raw.attrEvents.filter((e) => e.t >= raw.t0);
-  // Hero dive: how long --hero-to-about takes to travel 0.01 -> 0.99 and how
-  // many discrete pixelation buckets (data-hero-px) it shows on the way. The
-  // bucket rate is the dive's EFFECTIVE animation fps regardless of frame rate.
   const curve = raw.heroCurve.filter((e) => e.t >= raw.t0).map((e) => ({ t: e.t - raw.t0, y: e.y, v: parseFloat(e.v) }));
   const c0 = curve.find((e) => e.v >= 0.01);
   const c1 = curve.find((e) => e.v >= 0.99);
@@ -589,7 +502,6 @@ async function oneRun(browser, runIdx) {
     varWrites: c0 && c1 ? curve.filter((e) => e.t >= c0.t && e.t <= c1.t).length : null,
     pxSteps: pxEv.length,
     pxStepTimesMs: pxEv.map((e) => Math.round(e.t - raw.t0)),
-    // visual update rate while the pixel steps play (first step -> last step)
     pxStepSpanMs: pxEv.length > 1 ? Math.round(pxEv[pxEv.length - 1].t - pxEv[0].t) : null,
     effectiveFps: pxEv.length > 1 ? r1(((pxEv.length - 1) / (pxEv[pxEv.length - 1].t - pxEv[0].t)) * 1000) : null,
   };
@@ -618,7 +530,6 @@ async function oneRun(browser, runIdx) {
   return result;
 }
 
-// ── Median across runs ─────────────────────────────────────────────────────
 function median(xs) {
   const s = xs.filter((x) => x != null && Number.isFinite(x)).sort((a, b) => a - b);
   if (!s.length) return null;
@@ -659,7 +570,6 @@ function printTable(title, sum) {
   );
 }
 
-// ── Main ───────────────────────────────────────────────────────────────────
 async function startPreview() {
   if (process.env.URL) return null;
   const child = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: ["ignore", "pipe", "pipe"] });
@@ -689,7 +599,6 @@ const launch = GPU
 const browser = await chromium.launch(launch);
 let out;
 try {
-  // GPU / renderer meta
   let renderer = null,
     featureStatus = null;
   try {
