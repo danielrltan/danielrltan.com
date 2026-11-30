@@ -49,7 +49,7 @@ export const MAC_PROJECTS: MacProject[] = [
     tags: ["Python", "JavaScript", "MediaPipe", "QNX", "C", "Raspberry Pi"],
     liveHref: "https://devpost.com/software/seeker-q2dzso",
     repoHref: "https://github.com/thisisunkno3n/hackwestern-13",
-    image: "/images/projects/firewatch-hud.webp",
+    image: "/images/projects/firewatch.webp",
     color: "#2f8f5b",
     video: { src: firewatchVideo, loop: firewatchLoop, poster: firewatchPoster },
   },
