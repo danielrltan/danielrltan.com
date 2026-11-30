@@ -38,14 +38,16 @@ html[data-hero-wipe="manual"] .hero-composition {
   display: none;
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 4;
   pointer-events: none;
-  background: #ffffff;
+  image-rendering: pixelated;
 }
 html[data-hero-wipe] .hero-iris-rim {
   display: block;
 }
-@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .hero-iris-rim,
   html[data-hero-wipe] .hero-iris-rim {
     display: none;
