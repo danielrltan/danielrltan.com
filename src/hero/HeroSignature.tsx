@@ -124,7 +124,7 @@ export function HeroSignature() {
         <div className="hero-name-box" aria-hidden />
       </div>
 
-      <div className="hero-iris-rim" aria-hidden="true" />
+      <canvas className="hero-iris-rim" aria-hidden="true" />
 
       <div className="hero-scroll-cue" aria-hidden="true">
         <svg width="46" height="26" viewBox="0 0 9 5" fill="#ffffff" shapeRendering="crispEdges">

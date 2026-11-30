@@ -1,25 +1,16 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { DUR, HERO, MQ, ease, reducedMotion } from "../motion";
+import { DUR, HERO, MQ, SEAM, ease, reducedMotion } from "../motion";
+import { bayer4, cellMask } from "../seams/pixel";
 import { getLenis, onScrollJump } from "../scroll";
 import { heroHandoff, heroState } from "./heroState";
 
 const IRIS_START_VH = HERO.diveStartVh;
 export const IRIS_END_VH = 0.9;
-const HIDE_REMAIN = 0.03;
-const IRIS_CELLS = 15;
 const SEED_Y_MIN = 0.2;
 const SEED_Y_MAX = 0.8;
 const NAME_GUARD_P = 1 / 3;
 const K_MIN = 1.15;
 const K_MAX = 1.8;
-const RIM_LEVELS = [4 / 16, 1 / 16];
-const RIM_OPACITY: Keyframe[] = [
-  { opacity: 0, offset: 0 },
-  { opacity: 1, offset: 0.06 },
-  { opacity: 1, offset: 0.72 },
-  { opacity: 0, offset: 0.95 },
-  { opacity: 0, offset: 1 },
-];
 const CUE_P = 1 / 3;
 const CUE_P_MIN = 1 / 3;
 const CUE_P_MAX = 0.85;
@@ -39,168 +30,62 @@ const SCRUB_CUE_P = 0.35;
 const BUILD_MIN_PX = 0.5;
 const TEARDOWN_VH = 1.1;
 
-const inside = (i: number, j: number, n: number) =>
-  (i + 0.5) * (i + 0.5) + (j + 0.5) * (j + 0.5) <= n * n;
-
-function columnHeights(n: number): number[] {
-  const h: number[] = [];
-  for (let i = 0; i < n; i++) {
-    let k = 0;
-    while (inside(i, k, n)) k++;
-    h.push(k);
-  }
-  return h;
-}
-
-function pixelCircle(n: number): Array<[number, number]> {
-  const h = columnHeights(n);
-  const q: Array<[number, number]> = [[0, h[0]!]];
-  for (let i = 0; i < n; i++) {
-    const hi = h[i]!;
-    const next = i + 1 < n ? h[i + 1]! : 0;
-    q.push([i + 1, hi]);
-    if (next !== hi) q.push([i + 1, next]);
-  }
-  const pts: Array<[number, number]> = [];
-  for (const [x, y] of q) pts.push([x, -y]);
-  for (let i = q.length - 2; i >= 0; i--) pts.push([q[i]![0], q[i]![1]]);
-  for (let i = 1; i < q.length; i++) pts.push([-q[i]![0], q[i]![1]]);
-  for (let i = q.length - 2; i > 0; i--) pts.push([-q[i]![0], -q[i]![1]]);
-  return pts;
-}
-
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const bayer = (i: number, j: number) =>
-  BAYER4[(((j % 4) + 4) % 4) * 4 + (((i % 4) + 4) % 4)]! / 16;
-
-function rimCells(n: number): Array<[number, number]> {
-  const m = 2 * n + RIM_LEVELS.length + 2;
-  const size = 2 * m;
-  const idx = (a: number, b: number) => (b + m) * size + (a + m);
-  const dist = new Int8Array(size * size).fill(-1);
-  for (let b = -m; b < m; b++) {
-    for (let a = -m; a < m; a++) {
-      if (inside(Math.floor(a / 2), Math.floor(b / 2), n)) dist[idx(a, b)] = 0;
-    }
-  }
-  const cells: Array<[number, number]> = [];
-  RIM_LEVELS.forEach((level, k) => {
-    const ring: Array<[number, number]> = [];
-    for (let b = -m + 1; b < m - 1; b++) {
-      for (let a = -m + 1; a < m - 1; a++) {
-        if (dist[idx(a, b)] !== -1) continue;
-        let near = false;
-        for (let db = -1; db <= 1 && !near; db++) {
-          for (let da = -1; da <= 1; da++) {
-            if (dist[idx(a + da, b + db)] === k) {
-              near = true;
-              break;
-            }
-          }
-        }
-        if (near) ring.push([a, b]);
-      }
-    }
-    for (const [a, b] of ring) {
-      dist[idx(a, b)] = k + 1;
-      if (bayer(a, b) < level) cells.push([a, b]);
-    }
-  });
-  return cells;
-}
-
-const HOLE = pixelCircle(IRIS_CELLS);
-const HEIGHTS = columnHeights(IRIS_CELLS);
-const RIM = rimCells(IRIS_CELLS);
-
-function coverCell(sx: number, sy: number, w: number, h: number): number {
-  const corners: Array<[number, number]> = [
-    [sx, sy],
-    [w - sx, sy],
-    [sx, h - sy],
-    [w - sx, h - sy],
-  ];
-  const covers = (c: number) =>
-    corners.every(([dx, dy]) => {
-      const col = Math.ceil(Math.max(0, dx) / c) - 1;
-      return col < IRIS_CELLS && (col < 0 || HEIGHTS[col]! >= Math.max(0, dy) / c);
-    });
-  let lo = 0.5;
-  let hi = Math.hypot(w, h);
-  for (let it = 0; it < 40; it++) {
-    const mid = (lo + hi) / 2;
-    if (covers(mid)) hi = mid;
-    else lo = mid;
-  }
-  return hi;
-}
-
-function remainingFraction(sx: number, sy: number, cell: number, w: number, h: number): number {
-  if (cell <= 0) return 1;
-  let hole = 0;
-  for (let i = 0; i < IRIS_CELLS; i++) {
-    const half = HEIGHTS[i]! * cell;
-    const ch = Math.max(0, Math.min(h, sy + half) - Math.max(0, sy - half));
-    if (ch <= 0) continue;
-    const a = i * cell;
-    const b = (i + 1) * cell;
-    const right = Math.max(0, Math.min(w, sx + b) - Math.max(0, sx + a));
-    const left = Math.max(0, Math.min(w, sx - a) - Math.max(0, sx - b));
-    hole += (right + left) * ch;
-  }
-  return Math.max(0, 1 - hole / (w * h));
-}
+const f1 = (v: number) => (Math.round(v * 10) / 10).toString();
 
 type Geometry = {
   w: number;
   vh: number;
   sx: number;
   sy: number;
-  cellEnd: number;
+  cell: number;
+  rw: number;
+  rEnd: number;
+  cols: number;
+  rows: number;
   k: number;
   stageLeft: number;
   stageTop: number;
-  holeFrom: string;
-  holeTo: string;
-  rimFrom: string;
-  rimTo: string;
-  cellEasing: string;
   cueP: number;
   hideVh: number;
 };
 
-const f1 = (v: number) => (Math.round(v * 10) / 10).toString();
-const pt = (g: { sx: number; sy: number }, x: number, y: number, cell: number) =>
-  `${f1(g.sx + x * cell)}px ${f1(g.sy + y * cell)}px`;
-
-function holeClip(g: { sx: number; sy: number }, cell: number): string {
-  const hole = HOLE.map(([x, y]) => pt(g, x, y, cell)).join(", ");
-  return `polygon(evenodd, -1% -1%, 101% -1%, 101% 101%, -1% 101%, -1% -1%, ${hole}, ${pt(g, HOLE[0]![0], HOLE[0]![1], cell)}, -1% -1%)`;
+function irisRadius(g: Geometry, d: number): number {
+  return d <= 0 ? 0 : g.rEnd * Math.pow(Math.min(1, d), g.k);
 }
-function rimClip(g: { sx: number; sy: number }, cell: number): string {
-  const c = cell / 2;
-  const parts: string[] = [pt(g, 0, 0, c)];
-  for (const [a, b] of RIM) {
-    parts.push(
-      pt(g, a, b, c),
-      pt(g, a + 1, b, c),
-      pt(g, a + 1, b + 1, c),
-      pt(g, a, b + 1, c),
-      pt(g, a, b, c),
-      pt(g, 0, 0, c),
-    );
+
+function holePath(g: Geometry, R: number): string {
+  const open = R - g.rw;
+  if (open <= 0) return "";
+  const { cell, sx, sy } = g;
+  let out = `M0 0H${f1(g.w)}V${f1(g.vh)}H0Z`;
+  let runA = 0;
+  let runB = -1;
+  let runJ0 = 0;
+  let runJ1 = 0;
+  const flush = () => {
+    if (runB < runA) return;
+    out += `M${runA * cell} ${runJ0 * cell}H${(runB + 1) * cell}V${(runJ1 + 1) * cell}H${runA * cell}Z`;
+  };
+  for (let j = 0; j < g.rows; j++) {
+    const dy = (j + 0.5) * cell - sy;
+    let a = 0;
+    let b = -1;
+    if (Math.abs(dy) <= open) {
+      const half = Math.sqrt(open * open - dy * dy);
+      a = Math.max(0, Math.ceil((sx - half) / cell - 0.5));
+      b = Math.min(g.cols - 1, Math.floor((sx + half) / cell - 0.5));
+    }
+    if (b >= a && runB >= runA && a === runA && b === runB && j === runJ1 + 1) {
+      runJ1 = j;
+      continue;
+    }
+    flush();
+    runA = a;
+    runB = b;
+    runJ0 = runJ1 = j;
   }
-  return `polygon(${parts.join(", ")})`;
-}
-
-function powEasing(k: number): string {
-  const supportsLinear =
-    typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)");
-  if (!supportsLinear) return "cubic-bezier(0.45, 0.05, 0.75, 0.6)";
-  const N = 24;
-  const pts: string[] = [];
-  for (let i = 0; i <= N; i++) pts.push((Math.pow(i / N, k)).toFixed(4));
-  return `linear(${pts.join(", ")})`;
+  flush();
+  return `path(evenodd, "${out}")`;
 }
 
 function revealedFraction(sx: number, sy: number, R: number, w: number, h: number): number {
@@ -310,12 +195,21 @@ export function installHeroWipe(): void {
       roomMid > 0 && roomMid < vh ? roomMid : (Math.max(0, roomTop) + Math.min(vh, roomBottom)) / 2;
     const sx = roomOk ? room.left + room.width / 2 : w / 2;
     const sy = roomOk ? Math.min(vh * SEED_Y_MAX, Math.max(vh * SEED_Y_MIN, roomAim)) : vh / 2;
-    const cellEnd = coverCell(sx, sy, w, vh) * 1.01;
-    const rEnd = cellEnd * IRIS_CELLS;
+    const cell = compactQ.matches ? SEAM.irisCellPhone : SEAM.irisCell;
+    const rw = SEAM.irisRimCells * cell;
+    const cols = Math.ceil(w / cell);
+    const rows = Math.ceil(vh / cell);
+    const rFar = Math.max(
+      Math.hypot(sx, sy),
+      Math.hypot(cols * cell - sx, sy),
+      Math.hypot(sx, rows * cell - sy),
+      Math.hypot(cols * cell - sx, rows * cell - sy),
+    );
+    const rEnd = rFar + rw;
     const nx = Math.max(L, Math.min(sx, R));
     const ny = Math.max(T, Math.min(sy, B));
     const dist = Math.hypot(sx - nx, sy - ny);
-    const allowed = (dist * 0.92) / (1 + 1 / IRIS_CELLS);
+    const allowed = dist * 0.92 + rw - cell * Math.SQRT1_2;
     const k =
       allowed <= 0
         ? K_MAX
@@ -335,33 +229,21 @@ export function installHeroWipe(): void {
         cueP = Math.min(CUE_P_MAX, Math.max(CUE_P_MIN, Math.pow(Math.min(1, d / rEnd), 1 / k)));
       }
     }
-    let lo = 0;
-    let hi = 1;
-    if (HIDE_REMAIN > 0) {
-      for (let it = 0; it < 30; it++) {
-        const mid = (lo + hi) / 2;
-        if (remainingFraction(sx, sy, cellEnd * Math.pow(mid, k), w, vh) <= HIDE_REMAIN) hi = mid;
-        else lo = mid;
-      }
-    }
-    const hideVh = IRIS_START_VH + (IRIS_END_VH - IRIS_START_VH) * hi;
-    const g0 = { sx, sy };
     return {
       w,
       vh,
       sx,
       sy,
-      cellEnd,
+      cell,
+      rw,
+      rEnd,
+      cols,
+      rows,
       k,
       stageLeft,
       stageTop,
       cueP,
-      hideVh,
-      holeFrom: holeClip(g0, 0),
-      holeTo: holeClip(g0, cellEnd),
-      rimFrom: rimClip(g0, 0),
-      rimTo: rimClip(g0, cellEnd),
-      cellEasing: powEasing(k),
+      hideVh: IRIS_END_VH,
     };
   };
   const ensureGeo = () => {
@@ -456,8 +338,68 @@ export function installHeroWipe(): void {
     list.length = 0;
   };
 
+  let lastHole = "";
+  let lastRimKey = "";
+  const rimCanvas = () => q<HTMLCanvasElement>("canvas.hero-iris-rim");
+  const clearIris = () => {
+    const layer = heroLayer();
+    if (layer && lastHole) layer.style.removeProperty("clip-path");
+    lastHole = "";
+    if (lastRimKey) {
+      const c = rimCanvas();
+      const ctx = c?.getContext("2d");
+      if (c && ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, c.width, c.height);
+      }
+    }
+    lastRimKey = "";
+  };
+  const drawIris = (y: number) => {
+    const g = geo;
+    const layer = heroLayer();
+    if (!g || !layer) return;
+    const d = clamp01((y / vh - IRIS_START_VH) / (IRIS_END_VH - IRIS_START_VH));
+    const R = irisRadius(g, d);
+    const hole = holePath(g, R);
+    if (hole !== lastHole) {
+      lastHole = hole;
+      if (hole) layer.style.clipPath = hole;
+      else layer.style.removeProperty("clip-path");
+    }
+    const c = rimCanvas();
+    const ctx = c?.getContext("2d");
+    if (!c || !ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.round(g.w * dpr);
+    const ch = Math.round(g.vh * dpr);
+    const key = `${cw}x${ch}:${Math.round(R * 2)}`;
+    if (key === lastRimKey) return;
+    lastRimKey = key;
+    if (c.width !== cw || c.height !== ch) {
+      c.width = cw;
+      c.height = ch;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (R <= 0) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const { cell, rw, sx, sy } = g;
+    cellMask(ctx, {
+      w: g.cols * cell,
+      h: g.rows * cell,
+      cell,
+      color: [255, 255, 255],
+      state: (i, j) => {
+        const t = (R - Math.hypot((i + 0.5) * cell - sx, (j + 0.5) * cell - sy)) / rw;
+        return t > 0 && t < 1 && bayer4(i & 3, j & 3) / 16 < t ? 2 : 0;
+      },
+    });
+  };
+
   const teardown = () => {
     cancelAll(driven);
+    clearIris();
     built = false;
     heroState.wiping = false;
     root.removeAttribute("data-hero-wipe");
@@ -472,21 +414,13 @@ export function installHeroWipe(): void {
     const comp = q<HTMLElement>(".hero-composition");
     const g = ensureGeo();
     if (!layer || !comp || !g) return;
-    const rim = q<HTMLElement>(".hero-iris-rim");
     const stage = q<HTMLElement>(".portfolio-about .about-stage");
     const s = IRIS_START_VH * vh;
     const e = IRIS_END_VH * vh;
     const sd = hasScrollTimeline;
 
     comp.style.transformOrigin = `${f1(g.sx)}px ${f1(g.sy)}px`;
-    let ok =
-      make(driven, layer, [{ clipPath: g.holeFrom, easing: g.cellEasing }, { clipPath: g.holeTo }], s, e, sd) &&
-      make(driven, comp, [{ scale: "1", easing: PUSH_EASE }, { scale: String(HERO_PUSH) }], s, e, sd);
-    if (ok && rim) {
-      ok =
-        make(driven, rim, [{ clipPath: g.rimFrom, easing: g.cellEasing }, { clipPath: g.rimTo }], s, e, sd) &&
-        make(driven, rim, RIM_OPACITY, s, e, sd);
-    }
+    let ok = make(driven, comp, [{ scale: "1", easing: PUSH_EASE }, { scale: String(HERO_PUSH) }], s, e, sd);
     if (ok && stage && !narrowQ.matches) {
       stage.style.transformOrigin = `${f1(g.sx - g.stageLeft)}px ${f1(g.sy - g.stageTop)}px`;
       ok = make(driven, stage, [{ scale: String(ABOUT_PULL), easing: PULL_EASE }, { scale: "1" }], s, e, sd);
@@ -653,6 +587,7 @@ export function installHeroWipe(): void {
       if (built) {
         verifyRanges();
         if (!hasScrollTimeline) scrub(driven, y);
+        drawIris(y);
       }
       const hide = ratio >= (geo?.hideVh ?? IRIS_END_VH);
       heroState.wiping = built && !hide;
@@ -728,8 +663,7 @@ export function installHeroWipe(): void {
       if (d >= 1 || irisHidden) return 0;
       const g = geo;
       if (!g || d <= 0) return 1;
-      const R = g.cellEnd * IRIS_CELLS * Math.pow(d, g.k);
-      return 1 - revealedFraction(g.sx, g.sy, R, g.w, g.vh);
+      return 1 - revealedFraction(g.sx, g.sy, Math.max(0, irisRadius(g, d) - g.rw), g.w, g.vh);
     },
     get phase() {
       if (!irisMode()) {
@@ -743,7 +677,7 @@ export function installHeroWipe(): void {
     },
     get seed() {
       return geo
-        ? { x: geo.sx, y: geo.sy, k: geo.k, cellEnd: geo.cellEnd, cueP: geo.cueP, hideVh: geo.hideVh }
+        ? { x: geo.sx, y: geo.sy, k: geo.k, cell: geo.cell, rEnd: geo.rEnd, cueP: geo.cueP, hideVh: geo.hideVh }
         : null;
     },
   };
