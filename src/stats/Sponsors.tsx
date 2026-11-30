@@ -66,6 +66,8 @@ const ERR: Record<string, string> = {
   empty: "Every bid is gone: the auction ended empty.",
   bad_request: "Not accepted (check the text: up to 1000 characters).",
   rate: "Too many requests: wait a minute.",
+  changed: "A different bid is on top now: check it again.",
+  paid: "Stripe already took a payment for this auction from a bid no longer on top. Nobody was charged: refund it in Stripe, then approve again.",
 };
 const errText = (e: unknown) => (e instanceof KeyError ? "Key rejected" : ERR[String((e as Error)?.message)] ?? `Failed: ${String((e as Error)?.message ?? e)}`);
 
@@ -528,8 +530,8 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
                 </div>
                 {b && (
                   <div className="spn-acts">
-                    <Act id={`auok${a.id}`} st={st} run={run} go label={`Approve: charge ${usd(b.amount)}`} ask={`Charge ${b.company} ${usd(b.amount)} and put them on ${panelName(a.panel)} for a month?`} fn={() => post({ op: "approve", id: a.id })} ok="Charged, booked" />
-                    <Act id={`auno${a.id}`} st={st} run={run} danger label="Refuse: next bid" ask={`Refuse ${b.company}'s logo? Nothing is charged; the next highest bid wins at its own amount.`} fn={() => post({ op: "refuse", id: a.id })} ok="Refused" />
+                    <Act id={`auok${a.id}`} st={st} run={run} go label={`Approve: charge ${usd(b.amount)}`} ask={`Charge ${b.company} ${usd(b.amount)} and put them on ${panelName(a.panel)} for a month?`} fn={() => post({ op: "approve", id: a.id, bid: b.id })} ok="Charged, booked" />
+                    <Act id={`auno${a.id}`} st={st} run={run} danger label="Refuse: next bid" ask={`Refuse ${b.company}'s logo? Nothing is charged; the next highest bid wins at its own amount.`} fn={() => post({ op: "refuse", id: a.id, bid: b.id })} ok="Refused" />
                   </div>
                 )}
               </div>
