@@ -313,7 +313,7 @@
   border: none;
   box-shadow: none;
   color: #ffffff;
-  font: 400 40px/1 "Offbit", "VT323", monospace;
+  font: 400 40px/1 "Offbit", monospace;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;

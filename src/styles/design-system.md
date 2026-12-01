@@ -74,8 +74,9 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 
 | Token | Family | Use |
 |---|---|---|
-| `--font-display` / `--font-body` | Geist | Headings, body |
-| `--font-mono` | Geist (no monospace face; tabular-nums) | HUD labels, meta, tags |
+| `--font-display` | Geist | Headings, the loader count |
+| `--font-body` | Zalando Sans SemiExpanded | Body copy (owner, 2026-12-01) |
+| `--font-mono` | Zalando Sans SemiExpanded (no monospace face; tabular-nums) | HUD labels, meta, tags |
 | `--font-dot` | Offbit Dot | Hero name, section markers (loud, sparing) |
 | `--font-pixel` | Offbit (solid) | Retro feel without dot rendering |
 
@@ -97,9 +98,11 @@ Section headers share `--hdr-num` (the tiny section number) and
 **Labels: no tracked all-caps sans.** The owner rejected small uppercase,
 letter-spaced Geist labels (2026-10-05). Labels and eyebrows use the room
 callout's voice: Offbit Bold, lowercase, `--fs-label` (16) or `--fs-label-sm`
-(14), `letter-spacing: 0.01em`. Dates, roles and readouts use Geist 500 at
-`--fs-meta`, sentence case, no tracking. Big pixel display type (section
-wordmarks, names, values) and the diegetic Mac CRT text keep their caps.
+(14), `letter-spacing: 0.01em`. Dates, roles and readouts use the body face
+500 at `--fs-meta`, sentence case, no tracking. Big pixel display type
+(section wordmarks, names, values) and the diegetic Mac CRT text keep their
+caps. VT323 is retired (owner, 2026-12-01): the Mac CRT text uses the body
+face.
 
 ---
 

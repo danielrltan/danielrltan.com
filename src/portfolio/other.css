@@ -99,7 +99,7 @@
 
 .hobbies-label {
   display: inline-block;
-  font-family: var(--font-pixel, "Offbit", "VT323", monospace);
+  font-family: var(--font-pixel, "Offbit", monospace);
   font-weight: 700;
   font-size: 26px;
   line-height: 1;
