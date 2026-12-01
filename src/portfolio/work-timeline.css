@@ -448,6 +448,7 @@
   color: var(--ink);
   opacity: 0.78;
   margin: 0;
+  text-wrap: balance;
 }
 .work-acc-bullets {
   list-style: none;
@@ -488,6 +489,7 @@
   line-height: 1.55;
   color: var(--ink);
   opacity: 0.9;
+  text-wrap: pretty;
 }
 .work-acc-bullet-key {
   font-weight: 600;

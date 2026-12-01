@@ -76,7 +76,7 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 |---|---|---|
 | `--font-display` | Geist | Headings, the loader count |
 | `--font-body` | Zalando Sans SemiExpanded | Body copy (owner, 2026-12-01) |
-| `--font-mono` | Zalando Sans SemiExpanded (no monospace face; tabular-nums) | HUD labels, meta, tags |
+| `--font-mono` | Zalando Sans SemiExpanded (no monospace face; tabular-nums on digit-only runs) | HUD labels, meta, tags |
 | `--font-dot` | Offbit Dot | Hero name, section markers (loud, sparing) |
 | `--font-pixel` | Offbit (solid) | Retro feel without dot rendering |
 
@@ -103,6 +103,13 @@ callout's voice: Offbit Bold, lowercase, `--fs-label` (16) or `--fs-label-sm`
 (section wordmarks, names, values) and the diegetic Mac CRT text keep their
 caps. The terminal bitmap face is retired (owner, 2026-12-01): the Mac CRT
 text and the orbiting tech-stack cards use the body face.
+
+Zalando's `tnum` feature also swaps the word space for a figure-width space
+(almost three times as wide), so `font-variant-numeric: tabular-nums` goes
+only on elements that hold digits alone (a counter, a list number), never on
+a line of words. Zalando runs about 9% wider than Geist at the same size with
+the same x-height, so a one-line label that was near its limit in Geist needs
+room or a deliberate wrap (`text-wrap: balance`), not a smaller size.
 
 ---
 
