@@ -57,6 +57,7 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-ctr { font-family: var(--font-pixel); font-weight: 700; line-height: .78; display: flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
 .ph-ctr b { font-size: clamp(64px, 20vw, 88px); display: inline-block; letter-spacing: -.03em; }
 .ph-ctr span { font-size: 24px; color: var(--ink-muted); padding-bottom: 2px; }
+.ph-ctr b, .ph-ctr span { position: relative; top: .07em; }
 .ph-rv .ph-sheet.ph-in .ph-ctr b { animation: ph-ctr-tick .24s steps(3, end) .1s backwards; }
 @keyframes ph-ctr-tick { 0% { translate: 0 -10px; opacity: .3; } 100% { translate: 0 0; opacity: 1; } }
 
