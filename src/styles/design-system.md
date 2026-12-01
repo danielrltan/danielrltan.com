@@ -110,6 +110,9 @@ only on elements that hold digits alone (a counter, a list number), never on
 a line of words. Zalando runs about 9% wider than Geist at the same size with
 the same x-height, so a one-line label that was near its limit in Geist needs
 room or a deliberate wrap (`text-wrap: balance`), not a smaller size.
+Balancing will break a line after a hyphen, so a compound that must stay
+whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
+"OpenAI-backed" in `workData.ts`.
 
 ---
 
