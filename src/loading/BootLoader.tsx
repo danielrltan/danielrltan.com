@@ -8,8 +8,7 @@ import {
 } from "./types";
 import { reducedMotion } from "../motion";
 import { clamp01 } from "../math";
-import { readLoadStats, startLoadStats } from "./loadStats";
-import { createVoxelBuild } from "./voxelBuild";
+import { createBootScene } from "./bootScene";
 import "./boot-loader.css";
 
 const COUNT_CAP_SLACK = 100 / TIMELINE_FLOOR_MS;
@@ -58,14 +57,11 @@ export function BootLoader() {
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    startLoadStats();
-    const g = createVoxelBuild(stage, reducedMotion.value);
-    let final: ReturnType<typeof readLoadStats> | null = null;
+    const g = createBootScene(stage);
     let raf = 0;
-    const loop = (now: number) => {
+    const loop = () => {
       const { p, n } = shownRef.current;
-      if (n >= 100 && !final) final = readLoadStats();
-      g.frame(now, p, n, final ?? readLoadStats());
+      g.frame(p, n);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -120,7 +116,7 @@ export function BootLoader() {
       className={`boot-loader${reveal ? " is-complete" : ""}`}
       aria-hidden="true"
     >
-      <div className="vbuild-stage" ref={stageRef} />
+      <div className="boot-stage" ref={stageRef} />
     </div>
   );
 }
