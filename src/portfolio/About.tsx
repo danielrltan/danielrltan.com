@@ -338,16 +338,26 @@ export function About() {
 
           <dl className="card c-explore c-info">
             <div className="pad">
-              <dt className="label">Exploring</dt>
+              <dt className="label">Building</dt>
               <dd className="c-info-body">
                 <span className="big">
-                  Gaussian
-                  <br />
-                  splatting
+                  <a
+                    href="https://playpoddle.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() =>
+                      track("outbound_link", {
+                        url: "poddle",
+                        context: "about",
+                      })
+                    }
+                  >
+                    Poddle
+                  </a>
                 </span>
                 <span className="tags">
-                  <span className="tag">Splatting</span>
-                  <span className="tag">Semantic segmentation</span>
+                  <span className="tag">Online pickleball</span>
+                  <span className="tag">Motion controls</span>
                 </span>
               </dd>
             </div>

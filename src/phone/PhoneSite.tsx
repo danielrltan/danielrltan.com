@@ -127,12 +127,20 @@ export default function PhoneSite() {
                 </dd>
               </div>
               <div className="ph-spec-row">
-                <dt className="ph-label-sm">exploring</dt>
+                <dt className="ph-label-sm">building</dt>
                 <dd>
-                  <b>Gaussian splatting</b>
+                  <a
+                    className="ph-lnk"
+                    href="https://playpoddle.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={outbound("https://playpoddle.com", "about")}
+                  >
+                    <b>Poddle</b>
+                  </a>
                   <span className="ph-tags">
-                    <span>Splatting</span>
-                    <span>Semantic segmentation</span>
+                    <span>Online pickleball</span>
+                    <span>Motion controls</span>
                   </span>
                 </dd>
               </div>
