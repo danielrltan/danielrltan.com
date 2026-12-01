@@ -268,7 +268,7 @@ export function Seg<T extends string | number>({ value, options, onChange, label
   );
 }
 
-const MODES: Record<string, string> = { human: "Human", bot: "Matt", tour: "Tournament", tourbot: "Tournament Matt" };
+const MODES: Record<string, string> = { human: "Human", bot: "Matt", ghost: "Ghost", tour: "Tournament", tourbot: "Tournament Matt" };
 const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
 function LiveTab({ data }: { data: Live }) {
@@ -308,6 +308,7 @@ function LiveTab({ data }: { data: Live }) {
                     <span className="court-player" key={j}>
                       <span className={p.name ? "" : "dim"}>{p.name ?? "Guest"}</span>
                       {p.bot && <span className="chip static bot">Matt</span>}
+                      {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
                       {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
                     </span>
                   ))}

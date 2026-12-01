@@ -1120,6 +1120,10 @@ h1 {
   color: #ffb347;
   border-color: rgba(255, 179, 71, 0.4);
 }
+.chip.ghost-seat {
+  color: #c9a7ff;
+  border-color: rgba(201, 167, 255, 0.4);
+}
 .chip.st-away,
 .chip.st-afk {
   color: #f2d16b;

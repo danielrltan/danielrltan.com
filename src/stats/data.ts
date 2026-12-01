@@ -102,7 +102,7 @@ async function loadTraffic(site: string, key: string, range: number): Promise<Si
 }
 
 export type KN = { k: string; n: number };
-export type LivePlayer = { name: string | null; bot: boolean; status: string | null };
+export type LivePlayer = { name: string | null; bot: boolean; ghost?: boolean; status: string | null };
 export type LiveCourt = { mode: string; secs: number; score: [number, number]; watchers: number; players: LivePlayer[] };
 export type Live = {
   at: number;
