@@ -237,10 +237,6 @@ export function Footer() {
                 <dd className="footer-meta-val">International Orange · FF4F00</dd>
               </div>
               <div data-print-row="colophon">
-                <dt className="footer-meta-key">Build</dt>
-                <dd className="footer-meta-val">v0.1 · {year}</dd>
-              </div>
-              <div data-print-row="colophon">
                 <dt className="footer-meta-key">Location</dt>
                 <dd className="footer-meta-val">Toronto / London, ON</dd>
               </div>
@@ -250,7 +246,6 @@ export function Footer() {
 
         <div className="footer-bottom" data-print-row="bottom">
           <span className="footer-copy">&copy; Daniel Tan {year}</span>
-          <span className="footer-mark">Made with intent and the orange crab.</span>
         </div>
 
       </div>

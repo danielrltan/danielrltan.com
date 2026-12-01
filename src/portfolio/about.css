@@ -446,14 +446,16 @@ html[data-about-covered] .render-frame {
   border-radius: 0;
   margin-top: 10px;
 }
-.c-now .pill a {
+.c-now .pill a,
+.c-explore .big a {
   color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 @media (hover: hover) {
-  .c-now .pill a:hover {
+  .c-now .pill a:hover,
+  .c-explore .big a:hover {
     color: var(--accent, #ff4f00);
   }
 }
