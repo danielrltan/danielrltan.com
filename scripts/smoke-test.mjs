@@ -803,8 +803,11 @@ async function runAdminScenario(browser) {
   const old = await page.request.get(new globalThis.URL("/stats?x=1", base).toString(), { maxRedirects: 0 });
   check([301, 308].includes(old.status()) && old.headers().location === "/admin?x=1", `/stats redirects to /admin (${old.status()} ${old.headers().location})`);
   await page.goto(new globalThis.URL("/admin", base).toString(), { waitUntil: "load" });
-  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && !!document.querySelector("#sponsors"));
-  check(ok, "/admin mounts the panel with its Sponsors card");
+  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 6);
+  check(ok, "/admin mounts the panel with its section menu");
+  await page.evaluate(() => { location.hash = "#sponsors"; });
+  const sp = await waitFor(page, () => !!document.querySelector("#sponsors") && location.hash === "#sponsors" && !document.querySelector("#sponsors")?.closest(".pane")?.hidden);
+  check(sp, "/admin: the Sponsors section opens from the menu");
   check(await page.evaluate(() => document.querySelector('meta[name="robots"]')?.getAttribute("content") === "noindex, nofollow"), "/admin is noindex");
   check(await page.evaluate(() => !document.querySelector('script[src*="rum.js"]')), "/admin loads no rum.js");
   check(errors.length === 0, `/admin: no page errors${errors.length ? ": " + errors.join(" | ") : ""}`);
