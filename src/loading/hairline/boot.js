@@ -29,7 +29,7 @@ const {
   register,
   solid
 } = HL;
-const D = 30, W = 46, H = 34, DEEP = 1.2, TURN = 0.35;
+const D = 34, W = 34.4, H = 39.6, DEEP = 1.2, TURN = 0.35;
 const GLYPH = {
   D: ["110", "101", "101", "101", "110"],
   A: ["010", "101", "111", "101", "101"],
@@ -39,11 +39,11 @@ const GLYPH = {
   L: ["100", "100", "100", "100", "111"],
   T: ["111", "010", "010", "010", "010"]
 };
-const LINES = ["DANIEL", "TAN"], PX = 1.24, GY = 37.3, GZ = 28.5;
+const LINES = ["DANIEL", "TAN"], PX = 0.85, GY = 27, GZ = 30.76;
 const KEYS_TYPE = [2, 4, 1, 3, 4, 2, 3, 1, 2];
-const KX = 45, KY = 3, KL = 38, KW = 28, KH = 4.5;
+const KX = 45.4, KY = 3.1, KL = 38, KW = 28, KH = 4.5;
 const KEY = 9.4, PITCH = 10.6, CAP = 6.4, NR = 4.8, NH = 7;
-const STEP = 7, GAP = 30, PRESS = 3.2, TAP = 170, R0 = 0.42, R1 = 1.05;
+const STEP = 7, GAP = 30, PRESS = 3.2, TAP = 170, R0 = 0.32, R1 = 0.8;
 const cs = Math.cos(TURN), sn = Math.sin(TURN);
 const tw = (x, y) => [D / 2 + (x - D / 2) * cs - (y - W / 2) * sn, W / 2 + (x - D / 2) * sn + (y - W / 2) * cs];
 const turn = (ring) => ring.map((q) => ({ ...q, u: tw(q.u, q.v)[0], v: tw(q.u, q.v)[1], nu: q.nu * cs - q.nv * sn, nv: q.nu * sn + q.nv * cs }));
@@ -62,7 +62,7 @@ function cord(P) {
 }
 function mount({ stage, svg }, value) {
   const bag = disposer();
-  const C = Cam(45, 0.5, 2.85);
+  const C = Cam(45, 0.5, 3.15);
   const crt = [[0, 0], [D, 0], [0, W], [D, W]].map((p) => tw(...p));
   fit(C, [...crt.map((p) => [...p, 0]), ...crt.map((p) => [...p, H]), [KX + KL, KY, 0], [KX + KL, KY + KW, 0], [KX, KY, 0], [OUT[0], OUT[1], 0]], 200, 166);
   const P = proj(C), front = facing(C);
@@ -71,11 +71,11 @@ function mount({ stage, svg }, value) {
   const g = mk("g", {}, svg);
   const [br, bi] = rings(0, 0, D, W, 5, 1.4);
   put(solid(g), prism(P, front, turn(br), turn(bi), 0, H));
-  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 13, 8, 33, 2.2, 4)), H)), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(4.4, 12.6, 41.6, 32, 3.2, 4), 0), class: "nf" }, g);
-  mk("path", { d: onFace(rrect(5.6, 13.8, 40.4, 30.8, 2.4, 4), DEEP), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(5.5, 8.4, 18, 9.8, 0.7, 2), 0), class: "nf" }, g);
-  mk("path", { d: seg(Q(D, 3, 4.5), Q(D, W - 3, 4.5)), class: "nf lo" }, g);
+  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 9.2, 8.5, 25.2, 2.5, 4)), H)), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(4.2, 17.7, 30.2, 35.3, 3.2, 4), 0), class: "nf" }, g);
+  mk("path", { d: onFace(rrect(5.4, 18.9, 29, 34.1, 2.4, 4), DEEP), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(4.5, 9, 16.33, 10.4, 0.7, 2), 0), class: "nf" }, g);
+  mk("path", { d: seg(Q(D, 3, 4.05), Q(D, W - 3, 4.05)), class: "nf lo" }, g);
   const cells = [], starts = [];
   const cell = (col, row, letter2) => {
     const el = mk("circle", { r: R0, class: "dot off" }, g);
