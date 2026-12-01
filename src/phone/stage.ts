@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { installObjects } from "./objects";
 
-export interface Station {
+interface Station {
   group: THREE.Group;
   object?: THREE.Object3D;
   update?: (dt: number, t: number, st: StageState) => boolean;
   measure?: (vw: number, vh: number) => void;
   drag?: (dx: number) => void;
-  tap?: (ndc: { x: number; y: number }, win: HTMLElement) => boolean;
+  tap?: (ndc: { x: number; y: number }, win: HTMLElement) => void;
   prepare?: (win: HTMLElement) => void;
   warm?: THREE.Texture[];
 }
@@ -185,7 +185,6 @@ export function installStage(root: HTMLElement): () => void {
     const cv = document.createElement("canvas");
     cv.className = "ph-gl";
     cv.setAttribute("aria-hidden", "true");
-    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none";
     cv.width = cv.height = 0;
     host.prepend(cv);
     const shot = SHOTS[el.dataset.shot!];

@@ -60,15 +60,6 @@
   color: var(--hdr-num-color, #c23d00);
   user-select: none;
 }
-.work-ledger-index {
-  font-family: var(--font-pixel);
-  font-size: var(--fs-label);
-  letter-spacing: 0.01em;
-  text-transform: lowercase;
-  color: var(--hdr-eyebrow, var(--ink-muted));
-  font-weight: 700;
-  line-height: 1;
-}
 .portfolio-work .work-ledger-title {
   font-family: var(--font-dot);
   font-weight: 700;
@@ -214,12 +205,9 @@
   gap: clamp(14px, 2.4vw, 36px);
   padding: clamp(18px, 2.7vh, 30px) clamp(10px, 1.4vw, 18px)
     clamp(18px, 2.7vh, 30px) 0;
-  border-radius: 2px;
+  border-radius: 3px;
   transition: background var(--hover-dur) var(--hover-ease),
     transform var(--t-press) var(--ease-out);
-}
-.work-acc-head {
-  border-radius: 3px;
 }
 @media (hover: hover) {
   .work-acc-head:hover {
@@ -520,9 +508,6 @@
   .work-ledger-num {
     font-size: var(--hdr-num-mobile, clamp(13px, 3.4vw, 18px));
   }
-  .work-ledger-index {
-    display: none;
-  }
   .work-ledger-head-text {
     gap: var(--hdr-num-gap-mobile);
   }
@@ -638,10 +623,6 @@
   }
 }
 
-.portfolio-work.is-reduced-motion .work-acc-panel {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   .work-acc-head,
   .work-acc-panel,
@@ -660,11 +641,4 @@
   .portfolio-work .work-acc::after {
     transition: none !important;
   }
-}
-.portfolio-work.is-reduced-motion .work-acc-item {
-  opacity: 1;
-  transform: none;
-}
-.portfolio-work.is-reduced-motion .work-acc::before {
-  transform: translateX(-50%) scaleY(1);
 }

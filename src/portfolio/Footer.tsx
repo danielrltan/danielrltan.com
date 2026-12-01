@@ -80,10 +80,10 @@ export function Footer() {
       requestScrollRefresh();
     };
     write();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(write) : null;
-    ro?.observe(el);
+    const ro = new ResizeObserver(write);
+    ro.observe(el);
     return () => {
-      ro?.disconnect();
+      ro.disconnect();
       root.style.removeProperty("--footer-h");
     };
   }, []);

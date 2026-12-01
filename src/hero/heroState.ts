@@ -1,6 +1,5 @@
 export const heroState = {
   culled: false,
-  wiping: false,
 };
 
 type Flag = "armed" | "cue";

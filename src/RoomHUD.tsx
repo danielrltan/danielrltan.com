@@ -58,7 +58,6 @@ export function hudTopOffset(compact: boolean): string {
 
 export function RoomHUD({ visible }: Props) {
   const isMobile = useIsMobile();
-  const chipH = isMobile ? 34 : TOP_STRIP_CHIP_H;
   const brandFontPx = isMobile ? 18 : BRAND_FONT_PX;
   const topOffset = hudTopOffset(isMobile);
   const leftOffset = isMobile
@@ -110,10 +109,9 @@ export function RoomHUD({ visible }: Props) {
           top: topOffset,
           left: leftOffset,
           width: "auto",
-          height: isMobile ? 44 : chipH,
+          height: isMobile ? 44 : TOP_STRIP_CHIP_H,
           minWidth: 44,
           padding: isMobile ? "0 12px" : "0 16px",
-          zIndex: HUD_Z,
           pointerEvents: dodge ? "none" : "auto",
           opacity: dodge ? 0 : 1,
           color: "var(--accent)",

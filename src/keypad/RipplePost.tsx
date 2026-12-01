@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 const PULSE_SLOTS = 5;
 
-export interface Pulse {
+interface Pulse {
   start: number;
   strength: number;
   x: number;
@@ -64,31 +64,8 @@ const POST_FRAG = `
   uniform vec2 uResolution;
   uniform vec3 uPulses[N];
   uniform float uPulseStr[N];
-  uniform float uToneExposure;
   varying vec2 vUv;
 
-  vec3 RRTAndODTFit(vec3 v) {
-    vec3 a = v * (v + 0.0245786) - 0.000090537;
-    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-    return a / b;
-  }
-  vec3 ACESFilmic(vec3 color) {
-    const mat3 ACESInputMat = mat3(
-      0.59719, 0.07600, 0.02840,
-      0.35458, 0.90834, 0.13383,
-      0.04823, 0.01566, 0.83777
-    );
-    const mat3 ACESOutputMat = mat3(
-      1.60475, -0.10208, -0.00327,
-      -0.53108, 1.10813, -0.07276,
-      -0.07367, -0.00605, 1.07602
-    );
-    color *= uToneExposure / 0.6;
-    color = ACESInputMat * color;
-    color = RRTAndODTFit(color);
-    color = ACESOutputMat * color;
-    return clamp(color, 0.0, 1.0);
-  }
   vec3 lin2srgb(vec3 c) {
     vec3 lo = c * 12.92;
     vec3 hi = 1.055 * pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.4)) - 0.055;
@@ -139,13 +116,11 @@ const POST_FRAG = `
 interface Props {
   pulsesRef: React.MutableRefObject<PulseChannel>;
   samples?: number;
-  toneExposure?: number;
 }
 
 export function RipplePost({
   pulsesRef,
   samples = 4,
-  toneExposure = 1.05,
 }: Props) {
   const { gl, scene, camera } = useThree();
 
@@ -172,7 +147,6 @@ export function RipplePost({
           ),
         },
         uPulseStr: { value: new Array(PULSE_SLOTS).fill(0) },
-        uToneExposure: { value: toneExposure },
       },
       depthTest: false,
       depthWrite: false,

@@ -8,17 +8,6 @@
   background: var(--bg-page);
 }
 
-.portfolio-mac .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 .portfolio-mac .sr-only a:focus-visible,
 .portfolio-mac .sr-only button:focus-visible {
   position: fixed;
@@ -131,12 +120,10 @@
   opacity: var(--mac-head-fade, 1);
 }
 .mac-col .section-marker,
-.mac-col .section-index,
 .mac-col h2 {
   pointer-events: auto;
 }
 .mac-col.is-detail-open .section-marker,
-.mac-col.is-detail-open .section-index,
 .mac-col.is-detail-open h2 {
   pointer-events: none;
 }
@@ -246,15 +233,10 @@
     padding-left: max(6vw, var(--safe-left, 0px));
     padding-right: max(6vw, var(--safe-right, 0px));
     text-align: left;
-    background: none;
-    backdrop-filter: none;
     order: 1;
   }
   .portfolio-mac .section-marker {
     font-size: var(--hdr-num-mobile, clamp(13px, 3.4vw, 18px));
-  }
-  .portfolio-mac .section-index {
-    display: none;
   }
   .portfolio-mac h2 {
     font-size: var(--hdr-title-mobile, clamp(40px, 12.5vw, 64px));

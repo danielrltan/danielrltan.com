@@ -26,7 +26,6 @@ import { track } from "../analytics";
 import { mountSeam, oneShot, smooth, softHold, SEAM, SEAM_MQ } from "../seams";
 import { STINTS } from "./workData";
 
-const WORK_ALL_OPEN = true;
 const SPINE_START = `top ${SEAM.relayDockAt * 100}%`;
 const SPINE_END = "bottom bottom";
 const DWELL_VH = 0.6;
@@ -153,7 +152,7 @@ function measureSpine(list: HTMLElement): SpineGeo {
 const litAt = (fill: number, f: number) => fill >= 1 || fill > f;
 
 function initialOpen(): boolean[] {
-  if (!matches(MQ.narrow) && WORK_ALL_OPEN) return STINTS.map(() => true);
+  if (!matches(MQ.narrow)) return STINTS.map(() => true);
   if (matches(MQ.compact)) return STINTS.map(() => false);
   const first = Math.max(0, STINTS.findIndex((s) => s.current));
   return STINTS.map((_, i) => i === first);
@@ -177,7 +176,7 @@ export function Work() {
   const [entered, setEntered] = useState(reducedMotion);
 
   const isMobile = useMedia(MQ.narrow);
-  const multi = WORK_ALL_OPEN && !isMobile && !reducedMotion;
+  const multi = !isMobile && !reducedMotion;
 
   const [open, setOpen] = useState<boolean[]>(initialOpen);
   const layoutRef = useRef(isMobile);
@@ -224,7 +223,6 @@ export function Work() {
       if (!li) return;
       const on = !!litRef.current[i];
       li.classList.toggle("is-lit", on);
-      li.classList.toggle("is-past", on);
     });
   };
   const setLit = (on: (i: number) => boolean) => {
@@ -503,7 +501,7 @@ export function Work() {
     <section
       ref={sectionRef}
       aria-label="Work experience timeline"
-      className={`portfolio-section portfolio-work${entered ? " is-entered" : ""}${multi ? " is-multi" : ""}${reducedMotion ? " is-reduced-motion" : ""}`}
+      className={`portfolio-section portfolio-work${entered ? " is-entered" : ""}${multi ? " is-multi" : ""}`}
     >
       <div className="work-hold" ref={holdRef}>
       <div className="work-ledger" ref={ledgerRef}>
@@ -543,7 +541,7 @@ export function Work() {
                   itemRefs.current[i] = node;
                 }}
                 style={{ ["--row-i" as string]: i }}
-                className={`work-acc-item${open ? " is-open" : ""}${s.current ? " is-current" : ""}${litRef.current[i] ? " is-lit is-past" : ""}${focusRef.current === i ? " is-focus" : ""}`}
+                className={`work-acc-item${open ? " is-open" : ""}${litRef.current[i] ? " is-lit" : ""}${focusRef.current === i ? " is-focus" : ""}`}
               >
                 <button
                   ref={(node) => {

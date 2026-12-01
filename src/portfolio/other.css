@@ -123,6 +123,8 @@
 
   .other-header {
     padding: var(--top-strip-clear-mobile, calc(max(72px, 9vh) + env(safe-area-inset-top, 0px))) 6vw 0;
+    --reveal-dur: var(--reveal-dur-mobile, var(--t-med));
+    --reveal-lift: var(--reveal-lift-mobile, 12px);
   }
   .other-section-num {
     font-size: var(--hdr-num-mobile, clamp(13px, 3.4vw, 18px));
@@ -131,15 +133,10 @@
     margin-top: var(--hdr-num-gap-mobile);
     font-size: var(--hdr-title-mobile, clamp(40px, 12vw, 64px));
   }
-  .other-header {
-    --reveal-dur: var(--reveal-dur-mobile, var(--t-med));
-    --reveal-lift: var(--reveal-lift-mobile, 12px);
-  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .portfolio-other .other-title {
     font-size: min(var(--hdr-title-mobile, 64px), 11vh);
-    margin-top: var(--hdr-num-gap-mobile);
   }
 }
 

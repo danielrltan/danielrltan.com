@@ -90,7 +90,6 @@ def boolean(target, cutter, op="DIFFERENCE"):
 
 B = SPEC["body"]
 W, H, D = u(B["w"]), u(B["h"]), u(B["d"])
-bottom_z = u(SPEC["screenCenterLocal"][1] / S - SPEC["screenCenterFromBottom"])
 bottom_z = SPEC["screenCenterLocal"][1] - u(SPEC["screenCenterFromBottom"])
 body_center = (0.0, 0.0, bottom_z + H / 2)
 front_y = -D / 2

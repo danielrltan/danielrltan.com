@@ -71,11 +71,15 @@ async function main() {
   }
   await fs.mkdir(OUT, { recursive: true });
 
+  const files = (await walk(INBOX)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!files.some((f) => IMAGE_EXT.has(path.extname(f).toLowerCase()))) {
+    console.error("✘ no photos in photos-inbox/; nothing changed.");
+    process.exit(1);
+  }
+
   for (const f of await fs.readdir(OUT)) {
     if (f.endsWith(".webp") || f === "manifest.json") await fs.unlink(path.join(OUT, f));
   }
-
-  const files = (await walk(INBOX)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const manifest = [];
   const usedNames = new Set();
   let skipped = 0, failed = 0, totalBytes = 0;

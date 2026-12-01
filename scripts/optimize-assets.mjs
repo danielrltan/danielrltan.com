@@ -12,7 +12,6 @@ import {
   prune,
   reorder,
   quantize,
-  textureCompress,
 } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';

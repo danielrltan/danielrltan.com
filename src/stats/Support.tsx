@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, KeyRound, Mail, RotateCcw, Send, Trash2 } from "lucide-react";
-import { adminGet, adminPost, KeyError } from "./data";
+import { adminGet, adminPost, KeyError, lsGet } from "./data";
 
 type Pad = { view: string; orient: boolean; motion: boolean; rates: boolean; perm: string; at: number };
 type Diag = Record<string, string | number | boolean | Pad | undefined> & { pad?: Pad };
@@ -301,13 +301,7 @@ export function Support({
   onKeys: () => void;
   onCounts: (c: SupportCounts | null) => void;
 }) {
-  const keyVal = (() => {
-    try {
-      return localStorage.getItem(keyName) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  const keyVal = lsGet(keyName);
   const [filter, setFilter] = useState<Filter>("Open");
   const [data, setData] = useState<ListRes | null>(null);
   const [bad, setBad] = useState("");

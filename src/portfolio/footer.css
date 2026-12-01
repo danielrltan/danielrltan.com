@@ -204,10 +204,6 @@
 .footer-copy {
   color: var(--ink);
 }
-.footer-mark {
-  color: var(--ink-muted);
-}
-
 @media (max-width: 1024px) and (min-width: 769px) and (min-height: 501px) {
   .footer-grid {
     gap: 40px;

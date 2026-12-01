@@ -1,7 +1,5 @@
 :root {
   --seam-z: 12;
-  --seam-cell: 8px;
-  --seam-line: 2px;
   --seam-about-cover: 100svh;
   --seam-about-dwell: 60svh;
   --seam-play-hold: 110svh;

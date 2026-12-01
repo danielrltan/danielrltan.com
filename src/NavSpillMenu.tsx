@@ -7,7 +7,8 @@ import { useIsMobile } from "./useIsMobile";
 import { jumpToSection, lockScroll, unlockScroll } from "./scroll";
 import { DUR, MQ, ease, matches, reducedMotion, toMs } from "./motion";
 import { clamp01 } from "./math";
-import { MercuryAura, type CursorState, type AuraTarget } from "./MercuryAura";
+import { MercuryAura, pickTarget, type AuraTarget } from "./MercuryAura";
+import type { CursorState } from "./cursorBlob";
 import { getMenuGeometry, warmMenuGeometries } from "./menuGeometries";
 import "./crt-channel-menu.css";
 
@@ -71,27 +72,12 @@ const ASCII_FRAG = `
   }
 `;
 
-function easeOutQuart(t: number): number {
-  return 1 - Math.pow(1 - t, 4);
-}
-function easeOutBack(t: number, s = 1.1): number {
-  const c1 = s;
-  const c3 = s + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
 function hashF(n: number): number {
   const s = Math.sin(n * 53.13) * 7891.23;
   return s - Math.floor(s);
 }
 
-interface Spec {
-  size: number;
-  spin: [number, number, number];
-}
-const CLUSTER_CENTER = new THREE.Vector3(0, 0, 0);
-const _c = new THREE.Vector3();
-const _up = new THREE.Vector3();
-const SPECS: Spec[] = SECTION_REGISTRY.map(() => ({ size: 0.95, spin: [0, 0, 0] }));
+const ICON_SIZE = 0.95;
 const RING_RADIUS = 2.25;
 function ringTarget(i: number, n: number): THREE.Vector3 {
   const ang = Math.PI / 2 - (i / n) * Math.PI * 2;
@@ -116,8 +102,6 @@ const menuDpr = (): number | [number, number] => (matches(MQ.touchPrimary) ? 1 :
 
 const DRIFT_KICK = -1.1;
 const DRIFT_DECAY = 9;
-
-const MENU_LABELS: Record<string, string> = {};
 
 function SpillObject({
   index,
@@ -163,19 +147,14 @@ function SpillObject({
   const prevSpRef = useRef({ x: 0, y: 0, init: false });
   const tiltRef = useRef(0);
 
-  const spec = SPECS[index]!;
   const geometry = getMenuGeometry(index);
-  const hitRadius = useMemo(() => {
-    geometry.computeBoundingSphere();
-    return (geometry.boundingSphere?.radius ?? 1) * 1.5;
-  }, [geometry]);
+  const hitRadius = useMemo(() => (geometry.boundingSphere?.radius ?? 1) * 1.5, [geometry]);
   const target = useMemo(() => {
     const t = ringTarget(index, SECTION_REGISTRY.length);
     t.x *= ringScaleX;
     t.y *= ringScaleY;
     return t;
   }, [index, ringScaleX, ringScaleY]);
-  const start = useMemo(() => SPILL_ORIGIN.clone(), []);
   const arcAmt = useMemo(() => (hashF(index * 4.7 + 3) - 0.5) * 0.7, [index]);
   const material = useMemo(
     () =>
@@ -208,26 +187,26 @@ function SpillObject({
       radFrac = clamp01(p);
     } else if (closing) {
       const openT = (closeMsRef.current - startMsRef.current) / 1000 / SPILL_S;
-      const pAtClose = Number.isFinite(openT) ? easeOutQuart(clamp01(openT)) : 0;
+      const pAtClose = Number.isFinite(openT) ? ease.outQuart(clamp01(openT)) : 0;
       const ce = (now - closeMsRef.current) / 1000;
       p = pAtClose * (1 - ease.inCubic(clamp01(ce / RETRACT_S)));
       radFrac = clamp01(p);
     } else {
       const tRaw = clamp01((now - startMsRef.current) / 1000 / SPILL_S);
-      p = easeOutQuart(tRaw);
-      radFrac = easeOutBack(tRaw);
+      p = ease.outQuart(tRaw);
+      radFrac = ease.outBack(tRaw, 1.1);
     }
 
-    const sz = start.z + (target.z - start.z) * p;
-    const dxT = target.x - start.x;
-    const dyT = target.y - start.y;
+    const sz = SPILL_ORIGIN.z + (target.z - SPILL_ORIGIN.z) * p;
+    const dxT = target.x - SPILL_ORIGIN.x;
+    const dyT = target.y - SPILL_ORIGIN.y;
     const slotAngle = Math.atan2(dyT, dxT);
     const R = Math.hypot(dxT, dyT);
     const cp = clamp01(p);
     const swirl = Math.PI * (0.7 + arcAmt) * (1 - cp);
     const rad = R * radFrac;
-    const curSx = start.x + rad * Math.cos(slotAngle + swirl);
-    const curSy = start.y + rad * Math.sin(slotAngle + swirl);
+    const curSx = SPILL_ORIGIN.x + rad * Math.cos(slotAngle + swirl);
+    const curSy = SPILL_ORIGIN.y + rad * Math.sin(slotAngle + swirl);
 
     const prev = prevSpRef.current;
     let vx = 0;
@@ -255,7 +234,7 @@ function SpillObject({
     m.rotation.set(REST_PITCH + tiltX + swayX, REST_YAW + tiltY + swayY, 0);
     const hoverMul = armRef.current ? 1.54 : 1.0;
     const breath = 1 + Math.sin(tNow * 1.15 + index * 1.7) * 0.035 * idle;
-    const targetScale = spec.size * objScale * clamp01(p) * hoverMul * breath;
+    const targetScale = ICON_SIZE * objScale * clamp01(p) * hoverMul * breath;
     scaleRef.current += (targetScale - scaleRef.current) * (1 - Math.exp(-dtc * 14));
     m.scale.setScalar(scaleRef.current);
 
@@ -267,10 +246,9 @@ function SpillObject({
     const smearTarget = reduced ? 0 : Math.min(0.85, speed * 0.1);
     smearRef.current += (smearTarget - smearRef.current) * (1 - Math.exp(-dtc * 18));
     const s = smearRef.current;
-    const travelAngle = Math.atan2(dyT, dxT);
     const rt = clamp01((p - 0.35) / 0.65);
     const rightWeight = rt * rt * (3 - 2 * rt);
-    sgrp.rotation.z = travelAngle * (1 - rightWeight);
+    sgrp.rotation.z = slotAngle * (1 - rightWeight);
     sgrp.scale.set(1 + s * 1.7, 1 / (1 + s * 0.95), 1);
 
     const ua = material.uniforms.uActive!;
@@ -367,8 +345,6 @@ function SpillField({
     const k = 1 - Math.exp(-dtc * 5);
     rotYRef.current += (ty - rotYRef.current) * k;
     rotXRef.current += (tx - rotXRef.current) * k;
-    g.position.copy(CLUSTER_CENTER);
-    g.scale.setScalar(1);
     g.rotation.y = rotYRef.current;
     g.rotation.x = rotXRef.current;
 
@@ -396,29 +372,9 @@ function SpillField({
     g.rotation.z = dr.z;
 
     const cur = cursor.current;
-    let best = -1;
-    let bestDist = 1e9;
-    if (cur.active && !closing) {
-      const ax = size.width >= size.height ? size.width / size.height : 1;
-      const ay = size.width >= size.height ? 1 : size.height / size.width;
-      const arr = positionsRef.current;
-      for (let i = 0; i < arr.length; i++) {
-        const e = arr[i];
-        if (!e || e.r < 0.0001) continue;
-        _c.copy(e.pos).project(camera);
-        const cx = _c.x * 0.5 + 0.5;
-        const cy = (1 - _c.y) * 0.5;
-        _up.copy(e.pos);
-        _up.y += e.r;
-        _up.project(camera);
-        const rad = Math.abs((1 - _up.y) * 0.5 - cy);
-        const dist = Math.hypot((cx - cur.x) * ax, (cy - cur.y) * ay);
-        if (dist < rad * 1.3 && dist < bestDist) {
-          best = i;
-          bestDist = dist;
-        }
-      }
-    }
+    const ax = size.width >= size.height ? size.width / size.height : 1;
+    const ay = size.width >= size.height ? 1 : size.height / size.width;
+    const best = cur.active && !closing ? pickTarget(positionsRef.current, cur, camera, ax, ay) : -1;
     if (best !== armedRef.current) {
       armedRef.current = best;
       setArmed(best);
@@ -426,12 +382,12 @@ function SpillField({
     }
   });
   return (
-    <group ref={fieldRef} position={CLUSTER_CENTER}>
+    <group ref={fieldRef}>
       {SECTION_REGISTRY.map((s, i) => (
         <SpillObject
           key={s.number}
           index={i}
-          label={MENU_LABELS[s.number] ?? s.label}
+          label={s.label}
           active={i === activeIdx}
           armed={i === armed}
           startMsRef={startMsRef}
@@ -490,13 +446,9 @@ export function NavSpillMenu({ open, activeIdx, onClose, onJump }: Props) {
   const reduced = reducedMotion.value;
 
   useEffect(() => {
-    const w = window as unknown as {
-      requestIdleCallback?: (cb: () => void) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warmMenuGeometries);
-      return () => w.cancelIdleCallback?.(id);
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(warmMenuGeometries);
+      return () => cancelIdleCallback(id);
     }
     const t = window.setTimeout(warmMenuGeometries, 200);
     return () => window.clearTimeout(t);
@@ -669,7 +621,14 @@ export function NavSpillMenu({ open, activeIdx, onClose, onJump }: Props) {
   const objScale = isMobile ? 0.78 - narrow * 0.22 : 1;
 
   return (
-    <div className="navx-spill-root" ref={rootRef} data-open={shown ? "true" : "false"}>
+    <div
+      className="navx-spill-root"
+      ref={rootRef}
+      data-open={shown ? "true" : "false"}
+      role="dialog"
+      aria-modal={open}
+      aria-label="Section menu"
+    >
       <div className="navx-spill-scrim" onClick={onClose} aria-hidden />
       <button
         className="navx-close"

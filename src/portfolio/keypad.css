@@ -7,10 +7,6 @@
   position: relative;
 }
 
-.keypad-section:nth-of-type(odd) {
-  background: var(--bg-page, #eef0f3);
-}
-
 .keypad-hold {
   position: relative;
   height: 100%;
@@ -51,18 +47,6 @@
   height: 100%;
 }
 
-.keypad-section .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
   .portfolio-section.keypad-section {
     height: auto;
@@ -77,9 +61,6 @@
     overflow-x: clip;
   }
 
-  .keypad-section .keypad-stage {
-    display: none;
-  }
   .keypad-section .keypad-hold {
     display: none;
   }

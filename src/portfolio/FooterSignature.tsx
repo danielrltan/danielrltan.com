@@ -1,45 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   loadSignatureData,
   type SignatureData,
   type SignatureEvent,
 } from "../hero/signatureGeometry";
-import { matches, MQ, reducedMotion } from "../motion";
+import { reducedMotion } from "../motion";
+import { useIsMobile } from "../useIsMobile";
 
 interface Props {
   height?: number;
-  color?: string;
   brushRadius?: number;
-  speed?: number;
-  replayRef?: { current: (() => void) | null };
+  replayRef: { current: (() => void) | null };
 }
 
 const STAMP_ALPHA = 0.55;
 const STEP_PX = 4;
-
-const resolveHeight = (base: number): number => (matches(MQ.compact) ? 84 : base);
+const COLOR = "255, 79, 0";
+const SPEED = 2.4;
 
 export function FooterSignature({
   height = 120,
-  color = "255, 79, 0",
   brushRadius = 6,
-  speed = 2.4,
   replayRef,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [effHeight, setEffHeight] = useState(() => resolveHeight(height));
-
-  useEffect(() => {
-    const onMeasure = () => setEffHeight(resolveHeight(height));
-    onMeasure();
-    window.addEventListener("resize", onMeasure);
-    window.addEventListener("orientationchange", onMeasure);
-    return () => {
-      window.removeEventListener("resize", onMeasure);
-      window.removeEventListener("orientationchange", onMeasure);
-    };
-  }, [height]);
+  const effHeight = useIsMobile() ? 84 : height;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -72,6 +58,7 @@ export function FooterSignature({
     let hasPlayed = false;
 
     const render = (sig: SignatureData, animated: boolean) => {
+      cancelAnimationFrame(raf);
       ctx.clearRect(0, 0, w, h);
 
       const bounds = sig.bounds ?? { minX: 0, minY: 0, maxX: 1000, maxY: 300 };
@@ -101,9 +88,9 @@ export function FooterSignature({
       const bctx = brushCanvas.getContext("2d")!;
       bctx.scale(dpr, dpr);
       const grad = bctx.createRadialGradient(r, r, 0, r, r, r);
-      grad.addColorStop(0, `rgba(${color}, ${STAMP_ALPHA})`);
-      grad.addColorStop(0.55, `rgba(${color}, ${STAMP_ALPHA * 0.85})`);
-      grad.addColorStop(1, `rgba(${color}, 0)`);
+      grad.addColorStop(0, `rgba(${COLOR}, ${STAMP_ALPHA})`);
+      grad.addColorStop(0.55, `rgba(${COLOR}, ${STAMP_ALPHA * 0.85})`);
+      grad.addColorStop(1, `rgba(${COLOR}, 0)`);
       bctx.fillStyle = grad;
       bctx.fillRect(0, 0, brushSize, brushSize);
 
@@ -148,11 +135,10 @@ export function FooterSignature({
         return;
       }
 
-      cancelAnimationFrame(raf);
       const startWallMs = performance.now();
       const tick = () => {
         if (cancelled) return;
-        const elapsed = (performance.now() - startWallMs) * speed;
+        const elapsed = (performance.now() - startWallMs) * SPEED;
         while (nextIdx < sig.events.length && sig.events[nextIdx]!.t <= elapsed) {
           drawEvent(sig.events[nextIdx]!);
           nextIdx++;
@@ -171,52 +157,28 @@ export function FooterSignature({
       hasPlayed = true;
     };
 
-    if (replayRef) {
-      replayRef.current = () => {
-        if (cancelled || prefersReduced) return;
-        ctx.clearRect(0, 0, w, h);
-        hasPlayed = false;
-        void ensureRendered(true);
-      };
-      void ensureRendered(false);
-    }
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            obs.disconnect();
-            void ensureRendered(true);
-            break;
-          }
-        }
-      },
-      { threshold: 0.25 },
-    );
-    if (!replayRef) obs.observe(wrap);
+    replayRef.current = () => {
+      if (cancelled || prefersReduced) return;
+      ctx.clearRect(0, 0, w, h);
+      hasPlayed = false;
+      void ensureRendered(true);
+    };
+    void ensureRendered(false);
 
     const onResize = () => {
       setupCanvas();
       if (cachedSig) void ensureRendered(false);
     };
-    window.addEventListener("resize", onResize);
-    window.addEventListener("orientationchange", onResize);
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => onResize())
-        : null;
-    ro?.observe(wrap);
+    const ro = new ResizeObserver(onResize);
+    ro.observe(wrap);
 
     return () => {
       cancelled = true;
-      if (replayRef) replayRef.current = null;
-      obs.disconnect();
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("orientationchange", onResize);
-      ro?.disconnect();
+      replayRef.current = null;
+      ro.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, [effHeight, color, brushRadius, speed, replayRef]);
+  }, [effHeight, brushRadius, replayRef]);
 
   return (
     <div

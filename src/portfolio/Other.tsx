@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { refreshScrollOnLoaderLift } from "./scrollRefresh";
 import { ease, reducedMotion } from "../motion";
 import { mountSeam, oneShot, smooth, softHold, SEAM_MQ } from "../seams";
 import "./sections.css";
@@ -12,6 +11,7 @@ const HobbiesScene = lazy(() =>
   import("../other/HobbiesScene").then((m) => ({ default: m.HobbiesScene })),
 );
 import { useSectionCanvasMount } from "../useSectionCanvasMount";
+import { useIdleGate } from "./honours/useIdleGate";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -32,27 +32,6 @@ const TAGS_IN_MS = 1600;
 const TAGS_OUT_MS = 240;
 
 const IDLE_MOUNT_TIMEOUT_MS = 1200;
-
-function useIdleGate(open: boolean, timeout: number): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (!open) {
-      setReady(false);
-      return;
-    }
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => setReady(true), { timeout });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const id = window.setTimeout(() => setReady(true), 120);
-    return () => window.clearTimeout(id);
-  }, [open, timeout]);
-  return open && ready;
-}
 
 export function Other() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -99,8 +78,6 @@ export function Other() {
       onToggle: (self) => setLive(self.isActive),
     });
     if (presence.isActive) setLive(true);
-
-    const stopLoaderWatch = refreshScrollOnLoaderLift();
 
     const setArrival = (a: number) => {
       if (a === hobbiesMotion.arrival) return;
@@ -226,7 +203,6 @@ export function Other() {
       stopTags();
       setTags(0);
       hold?.kill();
-      stopLoaderWatch();
       stopDoors();
       stopArrival();
       entrance?.kill();

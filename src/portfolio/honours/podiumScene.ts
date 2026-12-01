@@ -9,14 +9,14 @@ export interface PodiumEntry {
   featured?: boolean;
 }
 
-export interface PodiumSceneOptions {
+interface PodiumSceneOptions {
   reduced: boolean;
   onFocus: (index: number | null) => void;
 }
 
 export interface PodiumScene {
   start(): void;
-  setProgress(p: number | null): void;
+  setProgress(p: number): void;
   dispose(): void;
 }
 
@@ -44,8 +44,6 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   if (line) lines.push(line);
   return lines;
 }
-
-type Ctx2D = CanvasRenderingContext2D & { letterSpacing?: string };
 
 export function createPodiumScene(
   host: HTMLElement,
@@ -109,13 +107,12 @@ export function createPodiumScene(
     const c = document.createElement("canvas");
     c.width = Math.round(w * PX);
     c.height = Math.round(h * PX);
-    const g = c.getContext("2d") as Ctx2D;
+    const g = c.getContext("2d")!;
     const ink = onOrange ? "#ffffff" : SLATE;
     const pad = 0.16 * PX;
     g.fillStyle = onOrange ? "rgba(255,255,255,.82)" : DEEP;
     g.font = `600 ${0.15 * PX}px Geist, system-ui, sans-serif`;
     g.fillText(t.category, pad, pad + 0.15 * PX);
-    g.letterSpacing = "0px";
     const metric = t.metric ?? "";
     g.fillStyle = onOrange ? "#ffffff" : "#ff4f00";
     let fs = 0.78 * PX;
@@ -134,7 +131,6 @@ export function createPodiumScene(
       g.fillStyle = onOrange ? "rgba(255,255,255,.85)" : MUTED;
       g.font = `600 ${0.15 * PX}px Geist, system-ui, sans-serif`;
       g.fillText(t.context, pad, y0 + 0.38 * PX + lines.length * 0.3 * PX + 0.08 * PX);
-      g.letterSpacing = "0px";
     }
     return canvasTex(c);
   }
@@ -143,7 +139,7 @@ export function createPodiumScene(
     const c = document.createElement("canvas");
     c.width = Math.round(w * PX);
     c.height = Math.round(h * PX);
-    const g = c.getContext("2d") as Ctx2D;
+    const g = c.getContext("2d")!;
     const pad = 0.14 * PX;
     const mid = c.height / 2;
     g.textBaseline = "middle";
@@ -164,7 +160,6 @@ export function createPodiumScene(
     g.fillStyle = MUTED;
     g.font = `600 ${0.12 * PX}px Geist, system-ui, sans-serif`;
     g.fillText(t.category, x2, top + 0.04 * PX);
-    g.letterSpacing = "0px";
     g.fillStyle = SLATE;
     g.font = `600 ${ts}px Geist, system-ui, sans-serif`;
     tl.forEach((l, k) => g.fillText(l, x2, top + 0.24 * PX + k * 0.22 * PX));
@@ -408,7 +403,6 @@ export function createPodiumScene(
     return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
   };
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-  let born = -1;
   let last = 0;
   let raf = 0;
   let running = false;
@@ -422,7 +416,7 @@ export function createPodiumScene(
   function frame(now: number) {
     raf = 0;
     if (disposed) return;
-    const t = reduced ? 1e6 : prog != null ? prog * READY_MS : born < 0 ? 0 : now - born;
+    const t = reduced ? 1e6 : (prog ?? 0) * READY_MS;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     const f = focusI();
@@ -445,10 +439,6 @@ export function createPodiumScene(
         it.group.rotation.y = it.yaw! * (1 - it.pull);
         it.group.visible = started && t >= it.start;
       }
-    }
-    if (prog == null && started && !ready && t > READY_MS) {
-      ready = true;
-      emitFocus();
     }
     const settledWall =
       prog === 1 && !items.some((it) => Math.abs((ready && it.i === f ? 1 : 0) - it.pull) > 1e-3);
@@ -505,7 +495,6 @@ export function createPodiumScene(
     start() {
       if (started || disposed) return;
       started = true;
-      born = performance.now();
       if (reduced) {
         ready = true;
         emitFocus();
@@ -514,13 +503,6 @@ export function createPodiumScene(
     },
     setProgress(p) {
       if (disposed) return;
-      if (p == null) {
-        prog = null;
-        canvas.classList.remove("is-building");
-        if (started && born < 0) born = performance.now() - READY_MS;
-        wake();
-        return;
-      }
       prog = Math.max(0, Math.min(1, p));
       started = true;
       if (!ready && prog >= READY_ON_P) {

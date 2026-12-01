@@ -1,8 +1,8 @@
 # Design System: Cool retro-futurism
 
 **This file mirrors the design rules encoded in `src/index.css :root`.**
-Future Claude sessions: read both. The .css block-comment is the
-canonical source; this `.md` is an indexable copy for grep / search.
+Future Claude sessions: read both. `src/index.css :root` is the source of
+truth; this `.md` is an indexable copy for grep / search.
 
 ---
 
@@ -41,7 +41,6 @@ orange accent.** That is the whole palette.
 |---|---|---|
 | `--bg-page` | `#eef0f3` | Cool off-white wrapper (body, app-wrapper) |
 | `--bg-surface` | `#ffffff` | Pure white cards / panels |
-| `--bg-elevated` | `#f7f8fa` | Slight elevation tint |
 | `--bg-deep` | `#d8dade` | Deeper cool grey (footer / out-of-grid bands) |
 
 ### Ink
@@ -58,7 +57,7 @@ orange accent.** That is the whole palette.
 | Token | Value | Use |
 |---|---|---|
 | `--accent` | `#ff4f00` | Base orange (International Orange): links, tags, highlights |
-| `--accent-hot` | `#ff6a2a` | Hover / active state |
+| `--accent-hot` | `#ff4f00` | Hover / active state |
 | `--accent-tint` | `rgba(255,79,0,0.10)` | Soft fills (chip backplates, hover fills) |
 
 Small accent text uses `--accent-text` (accent mixed 66% toward ink,
@@ -93,7 +92,7 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 Section headers share `--hdr-num` (the tiny section number) and
 `--hdr-title` (the giant pixel wordmark), set in `sections.css`.
 
-**HUD micro-scale:** `--text-xs` 10, `--text-base` 12.
+**HUD micro-scale:** `--text-base` 12.
 
 **Labels: no tracked all-caps sans.** The owner rejected small uppercase,
 letter-spaced Geist labels (2026-10-05). Labels and eyebrows use the room
@@ -129,10 +128,8 @@ The blur-glass pill was retired with the pixel pass.
 
 ### Card
 
-Used by: `.section-card`, `.project-card`, `.play-item`.
-
 ```css
-background: var(--bg-surface);            /* or var(--bg-elevated) for secondary */
+background: var(--bg-surface);
 border: 1px solid var(--ink-hairline);
 box-shadow:
   0 1px 0 rgba(13, 14, 16, 0.04),
@@ -140,24 +137,6 @@ box-shadow:
 ```
 
 All cards keep sharp corners (TE/industrial).
-
-### Button (primary, `.btn-pill`)
-
-```css
-border: 1px solid var(--accent);
-color: var(--accent);
-background: transparent;
-font-family: var(--font-body);
-font-size: 14px;
-font-weight: 600;
-/* sentence case, no tracking */
-padding: 14px 24px;
-border-radius: 0;
-
-/* hover */
-background: var(--accent);
-color: var(--bg-surface);
-```
 
 ---
 
@@ -174,8 +153,7 @@ the loader completes. No flash.
 
 ## When you find a deviation
 
-Fix it. Add a one-line comment explaining what you replaced. The user
-explicitly rejected warm cream as the top-priority colour issue:
+Fix it. The user explicitly rejected warm cream as the top-priority colour issue:
 
 > "im seeing so much colour mismatch here. i want a cool contrast
 > between the orange and the white background for a retro-futurism
@@ -190,7 +168,7 @@ That's the brief. Cool white + ink + orange. Hold the line.
 
 The rules below are the durable summary of the 2026 motion overhaul. (Its
 working spec, `.scratch/motion-spec.md`, is a local planning file and is not
-committed; everything a contributor needs is here and in the code comments.)
+committed; everything a contributor needs is here.)
 CSS tokens are on `:root` in `src/index.css`; the JS mirror is
 `src/motion.ts` (same names, seconds). Programmatic scroll goes through
 `src/scroll.ts`, which also records the Lenis tuning history.
@@ -247,12 +225,12 @@ Stagger idiom:
 
 ### Scroll core (`src/scroll.ts`)
 
-- `scrollToY(y | el, { preset })`: `"glide"` (default, inOutCubic, 0.45-0.9 s
+- `scrollToY(y, { preset })`: `"glide"` (default, inOutCubic, 0.45-0.9 s
   by distance), `"nudge"` (short outCubic), `"jump"` (glide under 3 viewports,
   covered cut beyond).
 - `jumpToSection(indexOrLabel)`: lands on the section's `pinId` trigger (now
-  a softHold hold trigger, below) at its `data-jump-progress` attribute
-  (wins) or the registry `jumpProgress`; otherwise on the section's doc top.
+  a softHold hold trigger, below) at its `data-jump-progress` attribute;
+  otherwise on the section's doc top.
 - `lockScroll(reason)` / `unlockScroll(reason)`: named locks ("loader",
   "menu", "jump:<seq>"). A smooth request while locked becomes an instant cut.
 - `onScrollJump(cb)`: on a cut's `end`, snap followers to the target in the

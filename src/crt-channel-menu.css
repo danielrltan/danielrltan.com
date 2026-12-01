@@ -1,10 +1,3 @@
-:root {
-  --navx-accent: #ff4f00;
-  --navx-accent-hot: #ff4f00;
-  --navx-accent-deep: #c23d00;
-  --navx-ink: #0d0e10;
-}
-
 .snc-dial {
   position: relative;
   display: inline-flex;
@@ -13,7 +6,7 @@
   user-select: none;
   cursor: pointer;
   background: #ffffff;
-  color: var(--navx-ink);
+  color: var(--ink);
   outline: 2px solid transparent;
   outline-offset: 3px;
   transition: background var(--t-press) var(--ease-out),
@@ -23,17 +16,17 @@
     var(--hud-tr, opacity 0s);
 }
 .snc-dial:active .snc-dial-numblock {
-  background: var(--navx-accent-deep);
+  background: var(--accent-deep);
 }
 @media (hover: hover) {
   .snc-dial:hover {
-    outline-color: var(--navx-accent);
+    outline-color: var(--accent);
     box-shadow: 0 8px 26px -10px rgba(255, 79, 0, 0.5);
     transform: translateY(-1px);
   }
 }
 .snc-dial:focus-visible {
-  outline-color: var(--navx-accent);
+  outline-color: var(--accent);
   box-shadow: 0 8px 26px -10px rgba(255, 79, 0, 0.5);
   transform: translateY(-1px);
 }
@@ -43,7 +36,7 @@
   display: flex;
   align-items: stretch;
   width: 50px;
-  background: var(--navx-accent);
+  background: var(--accent);
 }
 .snc-dial-window {
   position: relative;
@@ -80,19 +73,14 @@
 }
 
 .snc-dial-body {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  align-content: center;
   justify-content: center;
   min-width: 95px;
   box-sizing: border-box;
   padding: 0 12px;
   background: #ffffff;
-}
-.snc-dial-label {
-  font: 650 15px/1 "Geist", system-ui, sans-serif;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: var(--navx-ink);
 }
 
 .snc-dial-trigger {
@@ -114,18 +102,18 @@
 }
 .snc-dial-grid > i {
   display: block;
-  background: var(--navx-accent);
+  background: var(--accent);
   transition: background var(--t-press) var(--ease-out);
 }
 .snc-dial[aria-expanded="true"] .snc-dial-trigger {
-  background: var(--navx-accent-hot);
+  background: var(--accent-hot);
 }
 .snc-dial[aria-expanded="true"] .snc-dial-grid > i {
   background: #ffffff;
 }
 @media (hover: hover) {
   .snc-dial:hover .snc-dial-trigger {
-    background: var(--navx-accent-hot);
+    background: var(--accent-hot);
   }
   .snc-dial:hover .snc-dial-grid > i {
     background: #ffffff;
@@ -149,7 +137,8 @@
   max-width: 30vw;
   padding: 0 9px;
 }
-.snc-dial[data-mobile="true"] .snc-dial-label {
+.snc-dial[data-mobile="true"] .snc-dial-label,
+.snc-dial[data-mobile="true"] .snc-dial-label-ghost {
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -158,7 +147,7 @@
   padding: 0 10px;
 }
 .snc-dial[data-mobile="true"]:active {
-  outline-color: var(--navx-accent);
+  outline-color: var(--accent);
   box-shadow: 0 6px 18px -10px rgba(255, 79, 0, 0.5);
 }
 
@@ -169,28 +158,18 @@
   }
 }
 
-.snc-dial-body {
-  display: grid;
-  grid-template-columns: minmax(0, auto);
-  align-content: center;
-}
 .snc-dial-label,
 .snc-dial-label-ghost {
   grid-area: 1 / 1;
   min-width: 0;
-}
-.snc-dial-label-ghost {
   font: 650 15px/1 "Geist", system-ui, sans-serif;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  color: var(--navx-ink);
+  color: var(--ink);
+}
+.snc-dial-label-ghost {
   opacity: 0;
   pointer-events: none;
-}
-.snc-dial[data-mobile="true"] .snc-dial-label-ghost {
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .hud-chrome {
@@ -295,7 +274,7 @@
   top: 50%;
   width: 17px;
   height: 2.6px;
-  background: var(--navx-ink);
+  background: var(--ink);
 }
 .navx-close::before {
   transform: translate(-50%, -50%) rotate(45deg);
@@ -305,8 +284,8 @@
 }
 @media (hover: hover) {
   .navx-close:hover {
-    background: var(--navx-accent-hot);
-    border-color: var(--navx-accent-hot);
+    background: var(--accent-hot);
+    border-color: var(--accent-hot);
   }
   .navx-close:hover::before,
   .navx-close:hover::after {
@@ -314,7 +293,7 @@
   }
 }
 .navx-close:focus-visible {
-  outline: 2px solid var(--navx-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -340,12 +319,12 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  -webkit-text-stroke: 4.5px var(--navx-ink);
+  -webkit-text-stroke: 4.5px var(--ink);
   paint-order: stroke fill;
   transition: transform var(--t-press) var(--ease-out), color var(--t-press) var(--ease-out);
 }
 .navx-spill-label[data-active="true"] {
-  color: var(--navx-accent-hot);
+  color: var(--accent-hot);
 }
 .navx-spill-label[data-armed="true"] {
   transform: scale(1.4);
@@ -366,7 +345,7 @@
     max-width: 170px;
     text-align: center;
     font-size: 36px;
-    -webkit-text-stroke: 5.5px var(--navx-ink);
-    text-shadow: 0 2.5px 0 var(--navx-ink);
+    -webkit-text-stroke: 5.5px var(--ink);
+    text-shadow: 0 2.5px 0 var(--ink);
   }
 }

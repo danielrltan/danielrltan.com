@@ -155,6 +155,9 @@
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--t-base) var(--ease-out), visibility 0s linear var(--t-base);
+  --focus-ctl-bottom: max(7vh, 40px);
+  --focus-ctl-bottom: max(7svh, 40px);
+  padding-bottom: calc(var(--focus-ctl-bottom) + 64px);
 }
 .recents-focus.is-open {
   opacity: 1;
@@ -180,11 +183,6 @@
   max-height: min(520px, 62svh, calc(100svh - var(--focus-ctl-bottom) - 144px));
   width: auto;
   height: auto;
-}
-.recents-focus {
-  --focus-ctl-bottom: max(7vh, 40px);
-  --focus-ctl-bottom: max(7svh, 40px);
-  padding-bottom: calc(var(--focus-ctl-bottom) + 64px);
 }
 .recents-focus figcaption {
   position: fixed;
@@ -233,9 +231,6 @@
 
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
   .recents-head-plate { width: 100vw; height: 40svh; }
-}
-
-@media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
   .other-gallery-header {
     padding: var(--top-strip-clear-mobile, calc(max(72px, 9vh) + env(safe-area-inset-top, 0px))) 6vw 0;
     grid-template-columns: 1fr;

@@ -20,10 +20,40 @@ export function blobBgColor(): THREE.Color {
 }
 
 export const BLOB_COMPOSITE_GLSL = `
+float hash21(vec2 p) {
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p + 19.19);
+  return fract(p.x * p.y);
+}
+float noise2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float sunion(float sd, float di, float k) {
+  float h = clamp(0.5 + 0.5 * (di - sd) / k, 0.0, 1.0);
+  return mix(di, sd, h) - k * h * (1.0 - h);
+}
 vec3 blobComposite(vec3 bg, vec3 rice, float a) {
   return mix(bg, rice, clamp(a, 0.0, 1.0));
 }
 `;
+
+export const BLOB_VERTEX = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export interface CursorState {
+  x: number;
+  y: number;
+  active: boolean;
+}
 
 export function advanceCursorTrail(
   trail: THREE.Vector2[],

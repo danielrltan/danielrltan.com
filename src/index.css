@@ -39,7 +39,6 @@
   --font-mono:
     "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --text-xs: 10px;
   --text-base: 12px;
 
   --fs-label: 16px;
@@ -47,7 +46,6 @@
 
   --bg-page: #eef0f3;
   --bg-surface: #ffffff;
-  --bg-elevated: #f7f8fa;
   --bg-deep: #d8dade;
 
   --ink: #0d0e10;
@@ -124,8 +122,6 @@
 html,
 body {
   -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
@@ -133,7 +129,6 @@ body {
 img,
 svg {
   -webkit-user-drag: none;
-  user-drag: none;
 }
 
 input,
@@ -141,8 +136,6 @@ textarea,
 [contenteditable="true"],
 [contenteditable=""] {
   -webkit-user-select: text;
-  -moz-user-select: text;
-  -ms-user-select: text;
   user-select: text;
 }
 
@@ -180,7 +173,6 @@ html.loading-active .app-wrapper {
 
 html {
   scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {

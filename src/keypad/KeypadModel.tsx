@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useGLTF } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { track } from "../analytics";
 import { SOCIALS } from "../socials";
@@ -11,7 +11,7 @@ import { makeHoverScreen, type HoverScreen } from "./hoverScreen";
 import { reducedMotion } from "../motion";
 import keypadUrl from "./keypad.glb?url";
 
-useGLTF.preload(keypadUrl);
+useLoader.preload(GLTFLoader, keypadUrl);
 
 const SOCIAL_URLS: Record<string, string> = Object.fromEntries(
   SOCIALS.map((s) => [s.node, s.href]),
@@ -59,7 +59,7 @@ interface KeypadModelProps {
 }
 
 export function KeypadModel({ onReady }: KeypadModelProps = {}) {
-  const { scene } = useGLTF(keypadUrl);
+  const { scene } = useLoader(GLTFLoader, keypadUrl);
   const { camera, size, gl } = useThree();
   const metalEnv = useMemo(() => {
     const pm = new THREE.PMREMGenerator(gl);
@@ -125,8 +125,6 @@ export function KeypadModel({ onReady }: KeypadModelProps = {}) {
           }
           mat.needsUpdate = true;
         }
-        m.castShadow = true;
-        m.receiveShadow = true;
       }
     });
     if (import.meta.env.DEV) {

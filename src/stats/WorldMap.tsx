@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import world from "./world.json";
+import { country } from "./data";
 
 export type MapRow = { cc: string; label: string; value: number; sub?: string };
 
@@ -32,7 +33,7 @@ export default function WorldMap({ rows, unit }: { rows: MapRow[]; unit: string 
   };
 
   const row = tip ? byCc.get(tip.cc) : undefined;
-  const label = tip ? (row?.label ?? tipName(tip.cc)) : "";
+  const label = tip ? (row?.label ?? country(tip.cc).name) : "";
   const bw = box.current?.clientWidth ?? 1;
   const bh = box.current?.clientHeight ?? 1;
 
@@ -89,14 +90,4 @@ export default function WorldMap({ rows, unit }: { rows: MapRow[]; unit: string 
       )}
     </div>
   );
-}
-
-let names: Intl.DisplayNames | null = null;
-function tipName(cc: string) {
-  try {
-    names ??= new Intl.DisplayNames(["en"], { type: "region" });
-    return names.of(cc) ?? cc;
-  } catch {
-    return cc;
-  }
 }

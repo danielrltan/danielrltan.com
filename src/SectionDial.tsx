@@ -72,7 +72,6 @@ export function SectionDial({
     const drum = drumRef.current;
     if (!drum) return;
     drum.style.transform = `rotateX(${rot.toFixed(3)}deg)`;
-    const active = (((Math.round(-rot / ANGLE) % N) + N) % N);
     const faces = drum.children;
     for (let i = 0; i < faces.length; i++) {
       const f = faces[i] as HTMLElement;
@@ -80,8 +79,6 @@ export function SectionDial({
       const c = Math.cos((world * Math.PI) / 180);
       const vis = c <= 0.72 ? 0 : Math.pow((c - 0.72) / 0.28, 1.2);
       f.style.opacity = vis.toFixed(3);
-      if (i === active) f.setAttribute("data-active", "true");
-      else f.removeAttribute("data-active");
     }
   };
 
@@ -204,7 +201,7 @@ export function SectionDial({
       className="snc-dial hud-chrome"
       role="button"
       tabIndex={0}
-      aria-haspopup="menu"
+      aria-haspopup="dialog"
       aria-expanded={menuOpen}
       aria-label={cardAria}
       data-mobile={isMobile ? "true" : "false"}

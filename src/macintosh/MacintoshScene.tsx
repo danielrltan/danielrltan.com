@@ -1,17 +1,18 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useGLTF, OrbitControls, Environment, Lightformer } from "@react-three/drei";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SKILL_LOGOS, liveLinkLabel, type MacProject, type SkillLogo } from "./projects";
-import { useMacNarrow } from "./useMacNarrow";
 import macSpec from "./macSpec.json";
 import { clamp01 } from "../math";
 import { isTuneMode } from "../tuneMode";
-import { DECAY, SEAM, damp, ease, isCoarsePointer } from "../motion";
+import { DECAY, MQ, SEAM, damp, ease, isCoarsePointer, reducedMotion } from "../motion";
+import { useMedia } from "../useMedia";
 import { seamBus } from "../seams/bus";
 import { onScrollJump } from "../scroll";
 import { markSectionCanvasCreated } from "../useSectionCanvasMount";
-import { MAC_BEATS, macBeat, macLandedC, type MacCine } from "./macBeats";
+import { CRT_LAYOUT, MAC_BEATS, macLandedC, type MacCine } from "./macBeats";
 
 const TUNE_MODE = isTuneMode("mac");
 
@@ -34,34 +35,12 @@ export interface ScreenRect {
   videoFrac?: { x: number; y: number; w: number; h: number } | null;
 }
 
-const THRESHOLDS = {
-  orbitStart: MAC_BEATS.orbitStart,
-  orbitEnd: MAC_BEATS.orbitEnd,
-  dissolveStart: MAC_BEATS.dissolveStart,
-  dissolveEnd: MAC_BEATS.dissolveEnd,
-  descentStart: MAC_BEATS.descentStart,
-  descentEnd: MAC_BEATS.descentEnd,
-  spinSettleStart: MAC_BEATS.spinSettleStart,
-  spinSettleEnd: MAC_BEATS.spinSettleEnd,
-  bootStart: MAC_BEATS.bootStart,
-  bootEnd: MAC_BEATS.bootEnd,
-};
-const FLOAT_CLICK_END = MAC_BEATS.floatClickEnd;
-const CAN_OPEN_EPS = MAC_BEATS.canOpenEps;
-
 function orbitAngleFor(p: number): number {
   return (
     clamp01(
-      (p - THRESHOLDS.orbitStart) / (THRESHOLDS.orbitEnd - THRESHOLDS.orbitStart),
+      (p - MAC_BEATS.orbitStart) / (MAC_BEATS.orbitEnd - MAC_BEATS.orbitStart),
     ) * ORBIT_SWEEP
   );
-}
-
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - t, 3);
-}
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 const MAC_HOVER_Y = 0.15;
@@ -94,9 +73,6 @@ const MAC_SCREEN_RECT = {
   w: inch(macSpec.picture.w),
   h: inch(macSpec.picture.h),
 };
-const MAC_SCREEN_TILT_X = 0;
-const SCREEN_LOCAL_W = MAC_SCREEN_RECT.w;
-const SCREEN_LOCAL_PIC_H = MAC_SCREEN_RECT.h;
 const SCREEN_LOCAL_PIC_CENTER: [number, number, number] = [
   MAC_SCREEN_RECT.cx,
   MAC_SCREEN_RECT.cy,
@@ -106,12 +82,7 @@ const SCREEN_LOCAL_PIC_CENTER: [number, number, number] = [
 const MAC_FLOAT_TILT_X = THREE.MathUtils.degToRad(-20);
 const MAC_FLOAT_TILT_Y = THREE.MathUtils.degToRad(11.1);
 const MAC_FLOAT_TILT_Z = THREE.MathUtils.degToRad(-9);
-const TILT_UNWIND_START = THRESHOLDS.descentStart;
-const TILT_UNWIND_END = THRESHOLDS.descentEnd;
 
-const DOLLY_START = MAC_BEATS.dollyStart;
-const DOLLY_END = MAC_BEATS.dollyEnd;
-const ENTRY_END = MAC_BEATS.entryEnd;
 const DOLLY_Z_ENTRY = 9.0;
 const DOLLY_Z_WIDE = 8.5;
 const DOLLY_Z_CLOSE = 2.6;
@@ -121,11 +92,7 @@ const MAC_BODY_CENTER_LOCAL_Y =
   inch(macSpec.body.h) / 2;
 const DOLLY_Y_WIDE = MAC_HOVER_Y + MAC_BODY_CENTER_LOCAL_Y * MAC_GROUP_SCALE;
 const MAC_LANDED_SCREEN_Y = MAC_REST_Y + MAC_SEAT.cy * MAC_GROUP_SCALE;
-const DOLLY_Y_CLOSE = MAC_LANDED_SCREEN_Y;
-const DOLLY_LOOK_Y_WIDE = DOLLY_Y_WIDE;
-const DOLLY_LOOK_Y_CLOSE = DOLLY_Y_CLOSE;
 const ORBIT_RING_Y = DOLLY_Y_WIDE - 0.13;
-const ORBIT_BASE_RADIUS = 2.65;
 
 const DETAIL_RATE = 7.7;
 const DETAIL_FILL = 0.9;
@@ -139,7 +106,7 @@ interface ScreenInfo {
   faceH: number;
 }
 
-useGLTF.preload("/mac.glb");
+useLoader.preload(GLTFLoader, "/mac.glb");
 
 const _scrCenter = new THREE.Vector3();
 const _scrNormal = new THREE.Vector3();
@@ -179,8 +146,8 @@ function LogoOrbit({
       logos.map((logo, i) => {
         const baseAngle =
           (i / logos.length) * Math.PI * 2 + Math.PI / logos.length;
-        const radius = logo.radius ?? ORBIT_BASE_RADIUS;
-        const yOffset = logo.yOffset ?? 0;
+        const radius = logo.radius;
+        const yOffset = logo.yOffset;
         const a = i * 1.61803;
         return {
           mesh: null,
@@ -276,7 +243,10 @@ function LogoSprite({
 
   useEffect(() => {
     register(meshRef.current, matRef.current);
-    return () => register(null, null);
+    return () => {
+      register(null, null);
+      texture.dispose();
+    };
   }, [texture]);
 
   return (
@@ -374,22 +344,16 @@ function drawTracked(
   x: number,
   y: number,
   spacing: number,
-  align: "left" | "right" = "left",
 ) {
   const prevAlign = ctx.textAlign;
   ctx.textAlign = "left";
   const widths = [...text].map((ch) => ctx.measureText(ch).width);
-  const total = widths.reduce((s, wd) => s + wd, 0) + spacing * (text.length - 1);
-  let cx = align === "right" ? x - total : x;
+  let cx = x;
   for (let i = 0; i < text.length; i++) {
     ctx.fillText(text[i]!, cx, y);
     cx += widths[i]! + spacing;
   }
   ctx.textAlign = prevAlign;
-}
-
-function ensureUppercase(text: string): string {
-  return text.toUpperCase();
 }
 
 const CRT_GLASS_GLSL = `
@@ -563,7 +527,7 @@ function MacBody({
   overlayMatRef: React.MutableRefObject<THREE.ShaderMaterial | null>;
   screenInfoRef: React.MutableRefObject<ScreenInfo | null>;
 }) {
-  const { scene } = useGLTF("/mac.glb") as unknown as { scene: THREE.Group };
+  const { scene } = useLoader(GLTFLoader, "/mac.glb") as unknown as { scene: THREE.Group };
   const screenOverlayRef = useRef<THREE.Mesh | null>(null);
   const screenMaskRef = useRef<THREE.Mesh | null>(null);
 
@@ -613,7 +577,6 @@ function MacBody({
     const overlayMat = makeCrtScreenMaterial(screenTexture);
     const overlay = new THREE.Mesh(overlayGeo, overlayMat);
     overlay.position.set(MAC_SCREEN_RECT.cx, MAC_SCREEN_RECT.cy, MAC_SCREEN_RECT.cz);
-    overlay.rotation.x = MAC_SCREEN_TILT_X;
     overlay.renderOrder = 999;
     clone.add(overlay);
     screenOverlayRef.current = overlay;
@@ -624,7 +587,6 @@ function MacBody({
       makeCrtGlassMaterial(),
     );
     maskMesh.position.set(MAC_SEAT.cx, MAC_SEAT.cy, MAC_SEAT.cz);
-    maskMesh.rotation.x = MAC_SCREEN_TILT_X;
     maskMesh.renderOrder = 998;
     clone.add(maskMesh);
     screenMaskRef.current = maskMesh;
@@ -637,11 +599,7 @@ function MacBody({
         MAC_SCREEN_RECT.cy,
         MAC_SCREEN_RECT.cz,
       ),
-      localNormal: new THREE.Vector3(
-        0,
-        -Math.sin(MAC_SCREEN_TILT_X),
-        Math.cos(MAC_SCREEN_TILT_X),
-      ),
+      localNormal: new THREE.Vector3(0, 0, 1),
       aspect: MAC_SCREEN_RECT.w / MAC_SCREEN_RECT.h,
       faceH: MAC_SCREEN_RECT.h,
     };
@@ -740,6 +698,27 @@ function useProjectImages(projects: MacProject[]): number {
   return version;
 }
 
+function drawTicks(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  arm: number,
+  t: number,
+) {
+  const corners: [number, number, number, number][] = [
+    [x, y, 1, 1],
+    [x + w, y, -1, 1],
+    [x, y + h, 1, -1],
+    [x + w, y + h, -1, -1],
+  ];
+  for (const [cx, cy, sx, sy] of corners) {
+    ctx.fillRect(sx < 0 ? cx - arm : cx, sy < 0 ? cy - t : cy, arm, t);
+    ctx.fillRect(sx < 0 ? cx - t : cx, sy < 0 ? cy - arm : cy, t, arm);
+  }
+}
+
 function drawTuiFrame(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -755,16 +734,7 @@ function drawTuiFrame(
   const arm = Math.round(Math.min(w, h) * 0.035) + 8;
   const t = 2;
   ctx.fillStyle = CRT_ACCENT;
-  const corners: [number, number, number, number][] = [
-    [x, y, 1, 1],
-    [x + w, y, -1, 1],
-    [x, y + h, 1, -1],
-    [x + w, y + h, -1, -1],
-  ];
-  for (const [cx, cy, sx, sy] of corners) {
-    ctx.fillRect(sx < 0 ? cx - arm : cx, sy < 0 ? cy - t : cy, arm, t);
-    ctx.fillRect(sx < 0 ? cx - t : cx, sy < 0 ? cy - arm : cy, t, arm);
-  }
+  drawTicks(ctx, x, y, w, h, arm, t);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.font = `19px ${PIXEL_FONT}`;
@@ -802,27 +772,11 @@ function drawProjectThumbCover(
 ): boolean {
   const img = getProjectImage(src);
   if (!imageReady(img)) return false;
-  const iw = img.naturalWidth;
-  const ih = img.naturalHeight;
-  const ir = iw / ih;
-  const tr = dw / dh;
-  let sx: number, sy: number, sw: number, sh: number;
-  if (ir > tr) {
-    sh = ih;
-    sw = ih * tr;
-    sx = (iw - sw) / 2;
-    sy = 0;
-  } else {
-    sw = iw;
-    sh = iw / tr;
-    sx = 0;
-    sy = (ih - sh) / 2;
-  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(dx, dy, dw, dh);
   ctx.clip();
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  drawCover(ctx, img, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
   ctx.restore();
   return true;
 }
@@ -833,19 +787,13 @@ function useScreenTexture(
   hoverIndex: number | null,
   selected: MacProject | null,
   detailReveal: number,
-  imageVersion: number,
-  screenAspect: number,
   floatActive: boolean,
   cursorOn: boolean,
   hovered: "back" | "link" | "video" | null,
 ): THREE.CanvasTexture {
 
   const h = 640;
-  const aspect =
-    Number.isFinite(screenAspect) && screenAspect > 0.2 && screenAspect < 5
-      ? screenAspect
-      : 780 / 550;
-  const w = Math.round(h * aspect);
+  const w = Math.round((h * 780) / 550);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -857,27 +805,12 @@ function useScreenTexture(
   }
 
   const texture = useMemo(() => {
-    const canvas = canvasRef.current!;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    const tex = new THREE.CanvasTexture(canvas);
+    const tex = new THREE.CanvasTexture(canvasRef.current!);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
-  }, [w, h]);
-
-  const prevTexRef = useRef<THREE.CanvasTexture | null>(null);
-  useEffect(() => {
-    if (prevTexRef.current && prevTexRef.current !== texture) {
-      prevTexRef.current.dispose();
-    }
-    prevTexRef.current = texture;
-    return () => {
-      texture.dispose();
-    };
-  }, [texture]);
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
 
   const ctx = ctxRef.current!;
   if (selected && detailReveal > 0.04) {
@@ -888,7 +821,6 @@ function useScreenTexture(
     drawScreen(ctx, w, h, projects, bootProgress, hoverIndex, cursorOn);
   }
   if (!floatActive || (selected && detailReveal > 0.04)) sphereSig.delete(ctx);
-  void imageVersion;
   texture.needsUpdate = true;
   return texture;
 }
@@ -903,13 +835,6 @@ const CRT_ACCENT = "#ff4f00";
 const CRT_ACCENT_INK = "#0a0806";
 const CRT_PAPER = "#f4e6d0";
 const CRT_PAPER_DIM = "rgba(244, 230, 208, 0.62)";
-
-const CRT_LAYOUT = {
-  titleBarFrac: 0.135,
-  padFrac: 0.06,
-  backWFrac: 0.16,
-  backHFrac: 0.56,
-} as const;
 
 let DETAIL_CTA_WFRAC = 0;
 
@@ -1008,15 +933,7 @@ function drawVideoPanel(
   ctx.lineWidth = hot ? 2 : 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   ctx.fillStyle = CRT_ACCENT;
-  const tk = 14;
-  ctx.fillRect(x, y, tk, 2);
-  ctx.fillRect(x, y, 2, tk);
-  ctx.fillRect(x + w - tk, y, tk, 2);
-  ctx.fillRect(x + w - 2, y, 2, tk);
-  ctx.fillRect(x, y + h - 2, tk, 2);
-  ctx.fillRect(x, y + h - tk, 2, tk);
-  ctx.fillRect(x + w - tk, y + h - 2, tk, 2);
-  ctx.fillRect(x + w - 2, y + h - tk, 2, tk);
+  drawTicks(ctx, x, y, w, h, 14, 2);
   ctx.font = `19px ${PIXEL_FONT}`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -1135,7 +1052,7 @@ function drawProjectDetail(
   ctx.textAlign = "left";
   ctx.fillStyle = CRT_TEXT_DIM;
   ctx.font = `15px ${PIXEL_FONT}`;
-  drawTracked(ctx, ensureUppercase(project.meta), cX, y, 1.5);
+  drawTracked(ctx, project.meta.toUpperCase(), cX, y, 1.5);
   y += Math.round(h * 0.05);
 
   let titleSize = Math.round(h * 0.07);
@@ -1205,21 +1122,11 @@ function drawProjectDetail(
     ctx.lineWidth = 1;
     ctx.strokeRect(imgX + 0.5, imgTop + 0.5, imgW - 1, imgH - 1);
     ctx.fillStyle = CRT_ACCENT;
-    const tk = 14;
-    const ticks: [number, number, number, number][] = [
-      [imgX, imgTop, 1, 1],
-      [imgX + imgW, imgTop, -1, 1],
-      [imgX, imgTop + imgH, 1, -1],
-      [imgX + imgW, imgTop + imgH, -1, -1],
-    ];
-    for (const [px, py, sx, sy] of ticks) {
-      ctx.fillRect(sx < 0 ? px - tk : px, sy < 0 ? py - 2 : py, tk, 2);
-      ctx.fillRect(sx < 0 ? px - 2 : px, sy < 0 ? py - tk : py, 2, tk);
-    }
+    drawTicks(ctx, imgX, imgTop, imgW, imgH, 14, 2);
     ctx.globalAlpha = 1;
   }
 
-  const btnH = Math.round(h * 0.085);
+  const btnH = Math.round(h * CRT_LAYOUT.btnHFrac);
   const btnY = h - PAD - btnH;
   const hasLink = !!(project.liveHref || project.repoHref);
 
@@ -1234,7 +1141,7 @@ function drawProjectDetail(
     let rowArr: Tok[] = [];
     let rowW = 0;
     for (const tag of project.tags) {
-      const label = ensureUppercase(tag);
+      const label = tag.toUpperCase();
       const openW = ctx.measureText("[ ").width;
       const labW = ctx.measureText(label).width;
       const tw = Math.round(openW + labW + ctx.measureText(" ]").width);
@@ -1321,7 +1228,7 @@ function drawProjectDetail(
 
   if (hasLink) {
     const raw = project.liveHref ? liveLinkLabel(project.liveHref) : "Source";
-    const label = ensureUppercase(raw);
+    const label = raw.toUpperCase();
     ctx.font = `19px ${PIXEL_FONT}`;
     ctx.textBaseline = "middle";
     const arrow = "  →";
@@ -1637,7 +1544,7 @@ function drawScreen(
     ctx.lineWidth = 1;
     ctx.strokeRect(thumbX + 0.5, thumbY + 0.5, thumbW - 1, thumbH - 1);
 
-    const date = ensureUppercase(p.meta.split(" · ")[0]!);
+    const date = p.meta.split(" · ")[0]!.toUpperCase();
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
     ctx.font = `${Math.round(rowH * 0.2)}px ${PIXEL_FONT}`;
@@ -1661,7 +1568,7 @@ function drawScreen(
       const stackMaxW = inRight - tx - (hovered ? Math.round(w * 0.1) : 0);
       let stackSize = Math.round(rowH * 0.2);
       ctx.font = `${stackSize}px ${PIXEL_FONT}`;
-      let stack = ensureUppercase(stackRaw);
+      let stack = stackRaw.toUpperCase();
       while (ctx.measureText(stack).width > stackMaxW && stackSize > 11) {
         stackSize -= 1;
         ctx.font = `${stackSize}px ${PIXEL_FONT}`;
@@ -1735,7 +1642,6 @@ function ScreenInteractionPlane({
   return (
     <mesh
       position={SCREEN_LOCAL_PIC_CENTER}
-      rotation={[MAC_SCREEN_TILT_X, 0, 0]}
       onPointerMove={(e) => {
         if (!clickEnabled) return;
         const i = hitTile(e.uv);
@@ -1752,25 +1658,10 @@ function ScreenInteractionPlane({
         if (i != null) onSelect(projects[i]!);
       }}
     >
-      <planeGeometry args={[SCREEN_LOCAL_W, SCREEN_LOCAL_PIC_H]} />
+      <planeGeometry args={[MAC_SCREEN_RECT.w, MAC_SCREEN_RECT.h]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </mesh>
   );
-}
-
-interface MacDebug {
-  c: number;
-  beat: string;
-  canOpen: boolean;
-  frames: number;
-  commits: number;
-  powerOff: number;
-  dot: number;
-  crt: { x: number; y: number; w: number } | null;
-}
-function macDebug(): MacDebug {
-  const w = window as unknown as { __mac?: MacDebug };
-  return (w.__mac ??= { c: 0, beat: "", canOpen: false, frames: 0, commits: 0, powerOff: 0, dot: 1, crt: null });
 }
 
 function Scene({
@@ -1782,7 +1673,7 @@ function Scene({
   hoveredControl,
   visibleRef,
 }: Props & { visibleRef: React.RefObject<boolean> }) {
-  const narrow = useMacNarrow();
+  const narrow = useMedia(MQ.narrow);
   const macGroupRef = useRef<THREE.Group>(null);
   const zoomHitRef = useRef<THREE.Mesh>(null);
   const followPRef = useRef(-1);
@@ -1821,14 +1712,8 @@ function Scene({
   const [bootProgress, setBootProgress] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [detailReveal, setDetailReveal] = useState(0);
-  const [screenAspect, setScreenAspect] = useState(780 / 550);
   const [floatActive, setFloatActive] = useState(false);
   const [cursorOn, setCursorOn] = useState(true);
-  const lastTickRef = useRef(0);
-  const macDbg = useMemo(() => macDebug(), []);
-  useEffect(() => {
-    macDbg.commits++;
-  });
   const pointerRef = useRef({ x: 0, y: 0 });
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1848,8 +1733,6 @@ function Scene({
     hoverIndex,
     selected,
     detailReveal,
-    imageVersion,
-    screenAspect,
     floatActive,
     cursorOn,
     selected ? hoveredControl ?? null : null,
@@ -1867,8 +1750,7 @@ function Scene({
   const videoSrc = !narrow && selected?.video ? selected.video.loop : null;
   useEffect(() => {
     if (!videoSrc || !selected) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    if (reducedMotion.value) return;
     const project = selected;
     const v = crtVideoFor(videoSrc);
     let alive = true;
@@ -1908,9 +1790,7 @@ function Scene({
   const glitchStartRef = useRef(0);
   const prevSelectedRef = useRef<MacProject | null | undefined>(undefined);
   useEffect(() => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = reducedMotion.value;
     if (
       !reduced &&
       prevSelectedRef.current !== undefined &&
@@ -1926,7 +1806,6 @@ function Scene({
     const cine = cineRef.current;
     if (visibleRef.current === false || !cine.live) return;
     invalidate();
-    macDbg.frames++;
     const end = cine.end;
     const raw = narrow ? macLandedC(end) : cine.c;
     if (followPRef.current < 0 || narrow || !coarseRef.current) {
@@ -1937,15 +1816,15 @@ function Scene({
     }
     const p = followPRef.current;
     if (zoomHitRef.current)
-      zoomHitRef.current.visible = !narrow && p < FLOAT_CLICK_END;
+      zoomHitRef.current.visible = !narrow && p < MAC_BEATS.floatClickEnd;
 
     orbitAngleRef.current = orbitAngleFor(p);
 
     const dissolveT = clamp01(
-      (p - THRESHOLDS.dissolveStart) /
-        (THRESHOLDS.dissolveEnd - THRESHOLDS.dissolveStart),
+      (p - MAC_BEATS.dissolveStart) /
+        (MAC_BEATS.dissolveEnd - MAC_BEATS.dissolveStart),
     );
-    dissolveRef.current = easeOutCubic(dissolveT);
+    dissolveRef.current = ease.outCubic(dissolveT);
 
     const powerOff =
       narrow || selected
@@ -1960,19 +1839,19 @@ function Scene({
         : 1 - clamp01((p - (end - MAC_BEATS.dotFadeLead)) / MAC_BEATS.dotFadeLead);
 
     const descentT = clamp01(
-      (p - THRESHOLDS.descentStart) /
-        (THRESHOLDS.descentEnd - THRESHOLDS.descentStart),
+      (p - MAC_BEATS.descentStart) /
+        (MAC_BEATS.descentEnd - MAC_BEATS.descentStart),
     );
-    const descent = easeInOutCubic(descentT);
+    const descent = ease.inOutCubic(descentT);
     if (macGroupRef.current) {
       macGroupRef.current.position.y =
         MAC_HOVER_Y + (MAC_REST_Y - MAC_HOVER_Y) * descent;
     }
 
     const tiltT = clamp01(
-      (p - TILT_UNWIND_START) / (TILT_UNWIND_END - TILT_UNWIND_START),
+      (p - MAC_BEATS.descentStart) / (MAC_BEATS.descentEnd - MAC_BEATS.descentStart),
     );
-    const tiltUnwind = easeInOutCubic(tiltT);
+    const tiltUnwind = ease.inOutCubic(tiltT);
     const tiltFactor = 1 - tiltUnwind;
     if (macTiltRef.current) {
       macTiltRef.current.rotation.x = MAC_FLOAT_TILT_X * tiltFactor;
@@ -1981,8 +1860,8 @@ function Scene({
     }
 
     const settleT = clamp01(
-      (p - THRESHOLDS.spinSettleStart) /
-        (THRESHOLDS.spinSettleEnd - THRESHOLDS.spinSettleStart),
+      (p - MAC_BEATS.spinSettleStart) /
+        (MAC_BEATS.spinSettleEnd - MAC_BEATS.spinSettleStart),
     );
     const spinFactor = 1 - settleT;
     macSelfSpinRef.current += dt * MAC_SPIN_RATE;
@@ -2001,153 +1880,129 @@ function Scene({
     }
 
     const newBoot = clamp01(
-      (p - THRESHOLDS.bootStart) /
-        (THRESHOLDS.bootEnd - THRESHOLDS.bootStart),
+      (p - MAC_BEATS.bootStart) /
+        (MAC_BEATS.bootEnd - MAC_BEATS.bootStart),
     );
     const now = performance.now();
-    if (now - lastTickRef.current >= 0) {
-      lastTickRef.current = now;
-      setBootProgress((prev) => (Math.abs(prev - newBoot) > 0.02 ? newBoot : prev));
-      const fa = !narrow && !selected && p < THRESHOLDS.bootStart;
-      setFloatActive((prev) => (prev === fa ? prev : fa));
-      if (!fa) {
-        const blink = Math.floor(now / 530) % 2 === 0;
-        setCursorOn((prev) => (prev === blink ? prev : blink));
+    setBootProgress((prev) => (Math.abs(prev - newBoot) > 0.02 ? newBoot : prev));
+    const fa = !narrow && !selected && p < MAC_BEATS.bootStart;
+    setFloatActive((prev) => (prev === fa ? prev : fa));
+    if (!fa) {
+      const blink = Math.floor(now / 530) % 2 === 0;
+      setCursorOn((prev) => (prev === blink ? prev : blink));
+    }
+    if (fa && floatActive) {
+      const cv = screenTexture.image as HTMLCanvasElement;
+      const sctx = cv.getContext("2d");
+      if (sctx && drawAsciiSphere(sctx, cv.width, cv.height, now / 1000)) {
+        screenTexture.needsUpdate = true;
       }
-      if (fa && floatActive) {
-        const cv = screenTexture.image as HTMLCanvasElement;
-        const sctx = cv.getContext("2d");
-        if (sctx && drawAsciiSphere(sctx, cv.width, cv.height, now / 1000)) {
-          screenTexture.needsUpdate = true;
-        }
-      }
-      const dz = detailZoomRef.current;
-      setDetailReveal((prev) =>
-        dz === 0
-          ? prev === 0
+    }
+    const dz = detailZoomRef.current;
+    setDetailReveal((prev) =>
+      dz === 0
+        ? prev === 0
+          ? prev
+          : 0
+        : dz === 1
+          ? prev === 1
             ? prev
-            : 0
-          : dz === 1
-            ? prev === 1
-              ? prev
-              : 1
-            : Math.abs(prev - dz) > 0.02
-              ? dz
-              : prev,
-      );
-      const info = screenInfoRef.current;
-      if (info) {
-        setScreenAspect((prev) =>
-          Math.abs(prev - info.aspect) > 0.01 ? info.aspect : prev,
-        );
-      }
-
+            : 1
+          : Math.abs(prev - dz) > 0.02
+            ? dz
+            : prev,
+    );
+    const info = screenInfoRef.current;
+    if (
+      !narrow &&
+      info &&
+      p >= MAC_BEATS.bootEnd - MAC_BEATS.canOpenEps &&
+      detailZoomRef.current < 0.001
+    ) {
+      const ov = info.overlay;
+      ov.updateWorldMatrix(true, false);
+      const hW = (info.faceH * info.aspect) / 2;
+      const hH = info.faceH / 2;
+      _corner.set(0, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
+      const cx = (_corner.x * 0.5 + 0.5) * size.width;
+      const cy = (-_corner.y * 0.5 + 0.5) * size.height;
+      _corner.set(hW, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
+      const fw = 2 * Math.abs((_corner.x * 0.5 + 0.5) * size.width - cx);
+      _corner.set(0, hH, 0).applyMatrix4(ov.matrixWorld).project(camera);
+      const fh = 2 * Math.abs((-_corner.y * 0.5 + 0.5) * size.height - cy);
+      const prev = seamBus.crtLocal;
       if (
-        !narrow &&
-        info &&
-        p >= THRESHOLDS.bootEnd - CAN_OPEN_EPS &&
-        detailZoomRef.current < 0.001
+        !prev ||
+        Math.abs(prev.x - cx) > 0.5 ||
+        Math.abs(prev.y - cy) > 0.5 ||
+        Math.abs(prev.w - fw) > 0.5
       ) {
-        const ov = info.overlay;
-        ov.updateWorldMatrix(true, false);
-        const hW = (info.faceH * info.aspect) / 2;
-        const hH = info.faceH / 2;
-        _corner.set(0, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
-        const cx = (_corner.x * 0.5 + 0.5) * size.width;
-        const cy = (-_corner.y * 0.5 + 0.5) * size.height;
-        _corner.set(hW, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
-        const fw = 2 * Math.abs((_corner.x * 0.5 + 0.5) * size.width - cx);
-        _corner.set(0, hH, 0).applyMatrix4(ov.matrixWorld).project(camera);
-        const fh = 2 * Math.abs((-_corner.y * 0.5 + 0.5) * size.height - cy);
-        const prev = seamBus.crtLocal;
-        if (
-          !prev ||
-          Math.abs(prev.x - cx) > 0.5 ||
-          Math.abs(prev.y - cy) > 0.5 ||
-          Math.abs(prev.w - fw) > 0.5
-        ) {
-          seamBus.crtLocal = { x: cx, y: cy, w: fw };
-          macDbg.crt = seamBus.crtLocal;
-          const m = overlayMatRef.current;
-          if (m && fw > 1 && fh > 1) {
-            (m.uniforms.uDotUv!.value as THREE.Vector2).set(
-              SEAM.relayPx / (2 * fw),
-              SEAM.relayPx / (2 * fh),
-            );
-          }
-        }
-      }
-
-      if (onScreenRect && !narrow) {
-        const dz = detailZoomRef.current;
-        if (selected && info && dz > 0.001) {
-          const ov = info.overlay;
-          ov.updateWorldMatrix(true, false);
-          const hW = (info.faceH * info.aspect) / 2;
-          const hH = info.faceH / 2;
-          let minX = Infinity;
-          let minY = Infinity;
-          let maxX = -Infinity;
-          let maxY = -Infinity;
-          for (const [cx, cy] of _planeCorners) {
-            _corner
-              .set(cx * 2 * hW, cy * 2 * hH, 0)
-              .applyMatrix4(ov.matrixWorld)
-              .project(camera);
-            const px = (_corner.x * 0.5 + 0.5) * size.width;
-            const py = (-_corner.y * 0.5 + 0.5) * size.height;
-            if (px < minX) minX = px;
-            if (py < minY) minY = py;
-            if (px > maxX) maxX = px;
-            if (py > maxY) maxY = py;
-          }
-          onScreenRect({
-            x: minX,
-            y: minY,
-            w: maxX - minX,
-            h: maxY - minY,
-            vis: easeInOutCubic(clamp01(dz)),
-            linkWFrac: DETAIL_CTA_WFRAC,
-            videoFrac: selected.video ? DETAIL_VIDEO_FRAC : null,
-          });
-        } else {
-          onScreenRect(null);
+        seamBus.crtLocal = { x: cx, y: cy, w: fw };
+        const m = overlayMatRef.current;
+        if (m && fw > 1 && fh > 1) {
+          (m.uniforms.uDotUv!.value as THREE.Vector2).set(
+            SEAM.relayPx / (2 * fw),
+            SEAM.relayPx / (2 * fh),
+          );
         }
       }
     }
 
-    const canOpen = narrow || p >= THRESHOLDS.bootEnd - CAN_OPEN_EPS;
-    macDbg.c = p;
-    macDbg.beat = macBeat(p, end);
-    macDbg.canOpen = canOpen;
-    macDbg.powerOff = powerOff;
-    macDbg.dot = dotAlpha;
+    if (onScreenRect && !narrow) {
+      const dz = detailZoomRef.current;
+      if (selected && info && dz > 0.001) {
+        const ov = info.overlay;
+        ov.updateWorldMatrix(true, false);
+        const hW = (info.faceH * info.aspect) / 2;
+        const hH = info.faceH / 2;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const [cx, cy] of _planeCorners) {
+          _corner
+            .set(cx * 2 * hW, cy * 2 * hH, 0)
+            .applyMatrix4(ov.matrixWorld)
+            .project(camera);
+          const px = (_corner.x * 0.5 + 0.5) * size.width;
+          const py = (-_corner.y * 0.5 + 0.5) * size.height;
+          if (px < minX) minX = px;
+          if (py < minY) minY = py;
+          if (px > maxX) maxX = px;
+          if (py > maxY) maxY = py;
+        }
+        onScreenRect({
+          x: minX,
+          y: minY,
+          w: maxX - minX,
+          h: maxY - minY,
+          vis: ease.inOutCubic(clamp01(dz)),
+          linkWFrac: DETAIL_CTA_WFRAC,
+          videoFrac: selected.video ? DETAIL_VIDEO_FRAC : null,
+        });
+      } else {
+        onScreenRect(null);
+      }
+    }
+
+    const canOpen = narrow || p >= MAC_BEATS.bootEnd - MAC_BEATS.canOpenEps;
     const detailTarget = selected && canOpen ? 1 : 0;
     detailZoomRef.current +=
       (detailTarget - detailZoomRef.current) * (1 - Math.exp(-dt * DETAIL_RATE));
     if (detailZoomRef.current < 0.0005) detailZoomRef.current = 0;
     else if (detailTarget === 1 && detailZoomRef.current > 0.999)
       detailZoomRef.current = 1;
-    const detail = easeInOutCubic(clamp01(detailZoomRef.current));
+    const detail = ease.inOutCubic(clamp01(detailZoomRef.current));
 
     if (!narrow) {
       const dollyT = clamp01(
-        (p - DOLLY_START) / (DOLLY_END - DOLLY_START),
+        (p - MAC_BEATS.dollyStart) / (MAC_BEATS.dollyEnd - MAC_BEATS.dollyStart),
       );
       const dolly = ease.inOutSine(dollyT);
-      const entry = ease.outCubic(clamp01(p / ENTRY_END));
+      const entry = ease.outCubic(clamp01(p / MAC_BEATS.entryEnd));
       const wideZ = DOLLY_Z_ENTRY + (DOLLY_Z_WIDE - DOLLY_Z_ENTRY) * entry;
       const landedZ = wideZ + (DOLLY_Z_CLOSE - wideZ) * dolly;
-      const landedY = DOLLY_Y_WIDE + (DOLLY_Y_CLOSE - DOLLY_Y_WIDE) * dolly;
-      const landedLookY =
-        DOLLY_LOOK_Y_WIDE + (DOLLY_LOOK_Y_CLOSE - DOLLY_LOOK_Y_WIDE) * dolly;
-
-      const landedPosX = 0;
-      const landedPosY = landedY;
-      const landedPosZ = landedZ;
-      const landedLookX = 0;
-      const landedLookYv = landedLookY;
-      const landedLookZ = 0;
+      const landedY = DOLLY_Y_WIDE + (MAC_LANDED_SCREEN_Y - DOLLY_Y_WIDE) * dolly;
 
       let detPosX = 0;
       let detPosY = MAC_LANDED_SCREEN_Y;
@@ -2179,20 +2034,19 @@ function Scene({
         detLookZ = _scrCenter.z;
       }
 
-      const camPX = landedPosX + (detPosX - landedPosX) * detail;
-      const camPY = landedPosY + (detPosY - landedPosY) * detail;
-      const camPZ = landedPosZ + (detPosZ - landedPosZ) * detail;
-      const lookPX = landedLookX + (detLookX - landedLookX) * detail;
-      const lookPY = landedLookYv + (detLookY - landedLookYv) * detail;
-      const lookPZ = landedLookZ + (detLookZ - landedLookZ) * detail;
+      const camPX = detPosX * detail;
+      const camPY = landedY + (detPosY - landedY) * detail;
+      const camPZ = landedZ + (detPosZ - landedZ) * detail;
+      const lookPX = detLookX * detail;
+      const lookPY = landedY + (detLookY - landedY) * detail;
+      const lookPZ = detLookZ * detail;
       camera.position.set(camPX, camPY, camPZ);
       camera.lookAt(lookPX, lookPY, lookPZ);
     }
 
     const mat = overlayMatRef.current;
     if (mat) {
-      const screenOn = 1;
-      const targetOpacity = Math.max(screenOn, newBoot);
+      const targetOpacity = 1;
       if (
         Math.abs((mat.uniforms.uOpacity!.value as number) - targetOpacity) >
         0.001
@@ -2263,13 +2117,13 @@ function Scene({
         position={[0, MAC_HOVER_Y, 0]}
         visible={false}
         onClick={(e) => {
-          if (narrow || cineRef.current.c >= FLOAT_CLICK_END) return;
+          if (narrow || cineRef.current.c >= MAC_BEATS.floatClickEnd) return;
           e.stopPropagation();
           document.body.style.cursor = "";
           window.dispatchEvent(new Event("mac-zoom-request"));
         }}
         onPointerOver={() => {
-          if (narrow || cineRef.current.c >= FLOAT_CLICK_END) return;
+          if (narrow || cineRef.current.c >= MAC_BEATS.floatClickEnd) return;
           document.body.style.cursor = "pointer";
         }}
         onPointerOut={() => {
@@ -2297,7 +2151,7 @@ function Scene({
         <ScreenInteractionPlane
           projects={projects}
           onSelect={onSelectProject}
-          clickEnabled={showDesktop && !selected}
+          clickEnabled={showDesktop && !selected && !narrow}
           onHoverChange={setHoverIndex}
         />
       </group>
@@ -2341,7 +2195,7 @@ export function MacintoshScene(props: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const visibleRef = useRef<boolean>(false);
   const invalidateRef = useRef<(() => void) | null>(null);
-  const narrow = useMacNarrow();
+  const narrow = useMedia(MQ.narrow);
   useEffect(() => {
     if (invalidateRef.current) invalidateRef.current();
   }, [narrow]);
@@ -2388,7 +2242,7 @@ export function MacintoshScene(props: Props) {
         }}
         onCreated={({ camera, gl, invalidate }) => {
           markSectionCanvasCreated(gl.domElement);
-          camera.lookAt(0, DOLLY_LOOK_Y_WIDE, 0);
+          camera.lookAt(0, DOLLY_Y_WIDE, 0);
           gl.setClearColor(0x000000, 0);
           invalidateRef.current = invalidate;
         }}

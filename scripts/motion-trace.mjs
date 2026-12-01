@@ -61,18 +61,10 @@ function initScript(sections) {
   });
 
   let html = document.documentElement;
-  const watched = ["data-hero-lite", "data-hero-px", "data-hero-diving", "data-tier", "class", "style"];
+  const watched = ["data-hero-lite", "data-hero-diving", "data-tier", "class"];
   mt.heroCurve = [];
   const attach = () => new MutationObserver((recs) => {
     for (const r of recs) {
-      if (r.attributeName === "style") {
-        if (mt.heroFromMirror) continue;
-        const hv = html.style.getPropertyValue("--hero-to-about");
-        const last = mt.heroCurve[mt.heroCurve.length - 1];
-        if (hv && (!last || last.v !== hv) && mt.heroCurve.length < 4000)
-          mt.heroCurve.push({ t: performance.now(), y: window.scrollY, v: hv });
-        continue;
-      }
       const v = html.getAttribute(r.attributeName);
       if (r.attributeName === "class") {
         const s = `${html.classList.contains("loading-active") ? "loading " : ""}${html.classList.contains("lenis") ? "lenis" : ""}`;
@@ -97,7 +89,6 @@ function initScript(sections) {
   const pollHero = () => {
     const hm = window.__heroMotion;
     if (hm && typeof hm.dive === "number") {
-      mt.heroFromMirror = true;
       const v = String(hm.dive);
       const last = mt.heroCurve[mt.heroCurve.length - 1];
       if ((!last || last.v !== v) && mt.heroCurve.length < 4000)
@@ -216,6 +207,16 @@ function initScript(sections) {
   }
 }
 
+const findIdx = (S, t) => {
+  let lo = 0,
+    hi = S.t.length - 1;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (S.t[m] < t) lo = m + 1;
+    else hi = m;
+  }
+  return lo;
+};
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : NaN);
 const r1 = (x) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 
@@ -251,19 +252,9 @@ function analyse(raw, vh) {
     if (S.y[i] <= heroMax) buckets[HERO_WINDOW].dts.push(dt);
     buckets.overall.dts.push(dt);
   }
-  const findIdx = (t) => {
-    let lo = 0,
-      hi = S.t.length - 1;
-    while (lo < hi) {
-      const m = (lo + hi) >> 1;
-      if (S.t[m] < t) lo = m + 1;
-      else hi = m;
-    }
-    return lo;
-  };
   for (const e of loaf) {
     if (e.start < raw.t0 || e.start > raw.t1) continue;
-    const i = findIdx(e.start);
+    const i = findIdx(S, e.start);
     const name = names[S.sec[i]];
     if (name) buckets[name].loaf.push(e);
     if (S.y[i] <= heroMax) buckets[HERO_WINDOW].loaf.push(e);
@@ -289,7 +280,7 @@ function analyse(raw, vh) {
   const pauses = [];
   const wh = raw.wheels;
   const settleAfter = (tLast, tNext) => {
-    const i0 = findIdx(tLast);
+    const i0 = findIdx(S, tLast);
     let lastMoveT = S.t[i0],
       lastY = S.y[i0];
     for (let i = i0 + 1; i < S.t.length && S.t[i] < tNext; i++) {
@@ -304,7 +295,7 @@ function analyse(raw, vh) {
     const next = i + 1 < wh.length ? wh[i + 1] : raw.t1;
     if (next - wh[i] >= 300) {
       const st = settleAfter(wh[i], next);
-      const secName = names[S.sec[findIdx(wh[i])]] || "?";
+      const secName = names[S.sec[findIdx(S, wh[i])]] || "?";
       pauses.push({ at: secName, ...st, gapMs: Math.round(next - wh[i]) });
     }
   }
@@ -327,7 +318,7 @@ function analyse(raw, vh) {
     .sort((a, b) => b.dur - a.dur)
     .slice(0, 12)
     .map((e) => {
-      const i = findIdx(e.start);
+      const i = findIdx(S, e.start);
       return {
         tMs: Math.round(e.start - raw.t0),
         dur: Math.round(e.dur),
@@ -369,16 +360,6 @@ function compositorFrames(buf, raw, vh) {
   const off = mark.ts / 1000 - raw.t0;
   const S = raw.samples;
   const names = raw.sections.map((x) => x[0]);
-  const findIdx = (t) => {
-    let lo = 0,
-      hi = S.t.length - 1;
-    while (lo < hi) {
-      const m = (lo + hi) >> 1;
-      if (S.t[m] < t) lo = m + 1;
-      else hi = m;
-    }
-    return lo;
-  };
   const b = {};
   const bump = (k, st) => {
     const o = (b[k] ||= { presented: 0, partial: 0, dropped: 0 });
@@ -396,7 +377,7 @@ function compositorFrames(buf, raw, vh) {
     seen.add(id);
     const t = e.ts / 1000 - off;
     if (t < raw.t0 || t > raw.t1) continue;
-    const i = findIdx(t);
+    const i = findIdx(S, t);
     const name = names[S.sec[i]];
     if (name) bump(name, st);
     if (S.y[i] <= 1.2 * vh) bump(HERO_WINDOW, st);
@@ -494,16 +475,11 @@ async function oneRun(browser, runIdx) {
   const curve = raw.heroCurve.filter((e) => e.t >= raw.t0).map((e) => ({ t: e.t - raw.t0, y: e.y, v: parseFloat(e.v) }));
   const c0 = curve.find((e) => e.v >= 0.01);
   const c1 = curve.find((e) => e.v >= 0.99);
-  const pxEv = inRun.filter((e) => e.attr === "data-hero-px" && e.v !== null);
   const diveMs = c0 && c1 ? c1.t - c0.t : null;
   const heroDive = {
     diveMs: diveMs == null ? null : Math.round(diveMs),
     diveScrollPx: c0 && c1 ? Math.round(c1.y - c0.y) : null,
     varWrites: c0 && c1 ? curve.filter((e) => e.t >= c0.t && e.t <= c1.t).length : null,
-    pxSteps: pxEv.length,
-    pxStepTimesMs: pxEv.map((e) => Math.round(e.t - raw.t0)),
-    pxStepSpanMs: pxEv.length > 1 ? Math.round(pxEv[pxEv.length - 1].t - pxEv[0].t) : null,
-    effectiveFps: pxEv.length > 1 ? r1(((pxEv.length - 1) / (pxEv[pxEv.length - 1].t - pxEv[0].t)) * 1000) : null,
   };
   const liteLatch = inRun.find((e) => e.attr === "data-hero-lite" && e.v !== null);
   const result = {
@@ -646,9 +622,6 @@ try {
   const summary = summarise(runs);
   summary.heroDive = {
     diveMs: median(runs.map((r) => r.heroDive.diveMs)),
-    pxSteps: median(runs.map((r) => r.heroDive.pxSteps)),
-    pxStepSpanMs: median(runs.map((r) => r.heroDive.pxStepSpanMs)),
-    effectiveFps: median(runs.map((r) => r.heroDive.effectiveFps)),
     heroLiteAtStart: runs.map((r) => r.heroLiteAtStart),
     heroLiteLatched: runs.map((r) => (r.heroLiteLatchedAt ? r.heroLiteLatchedAt.scrollY : null)),
   };
@@ -668,7 +641,7 @@ try {
   }
   const hd = summary.heroDive;
   console.log(
-    `hero dive: 0.01->0.99 in ${hd.diveMs}ms, ${hd.pxSteps} pixel steps over ${hd.pxStepSpanMs}ms (~${hd.effectiveFps} visual fps) | heroLite at start ${JSON.stringify(hd.heroLiteAtStart)} latched@y ${JSON.stringify(hd.heroLiteLatched)}`,
+    `hero dive: 0.01->0.99 in ${hd.diveMs}ms | heroLite at start ${JSON.stringify(hd.heroLiteAtStart)} latched@y ${JSON.stringify(hd.heroLiteLatched)}`,
   );
   out = { meta, summary, runs };
   mkdirSync(dirname(OUT), { recursive: true });

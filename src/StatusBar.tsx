@@ -49,13 +49,9 @@ export function StatusBar({ visible = true }: Props) {
   useEffect(() => {
     if (navMounted) return;
     const warm = () => setNavMounted(true);
-    const w = window as unknown as {
-      requestIdleCallback?: (cb: () => void) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warm);
-      return () => w.cancelIdleCallback?.(id);
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(warm);
+      return () => cancelIdleCallback(id);
     }
     const tm = window.setTimeout(warm, 1500);
     return () => window.clearTimeout(tm);

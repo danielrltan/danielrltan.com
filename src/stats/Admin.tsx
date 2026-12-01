@@ -3,7 +3,10 @@ import { Check, ChevronDown, Copy, Dices, KeyRound, X } from "lucide-react";
 import {
   adminGet,
   adminPost,
+  country,
   KeyError,
+  lsGet,
+  lsSet,
   type AdminCode,
   type AdminHit,
   type AdminItem,
@@ -11,27 +14,13 @@ import {
   type AdminPlayer,
   type AdminStats,
 } from "./data";
-import { Block, DayChart, Hist, Tiles, dur } from "./Insights";
+import { Block, DayChart, HourOfDay, Seg, Tiles, dur } from "./Insights";
 
 const TABS = ["Players", "Codes", "Log"] as const;
 type Tab = (typeof TABS)[number];
 
 const fmt = new Intl.NumberFormat("en");
 const n0 = (n: number | null | undefined) => fmt.format(n ?? 0);
-
-function lsGet(k: string) {
-  try {
-    return localStorage.getItem(k) ?? "";
-  } catch {
-    return "";
-  }
-}
-function lsSet(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-  }
-}
 
 function when(t: number | string | null | undefined): string {
   if (t == null || t === 0 || t === "") return "never";
@@ -56,18 +45,6 @@ function ago(t: number | string | null | undefined): string {
   return `${Math.round(m / 43200)} mo ago`;
 }
 const msOf = (t: number | null | undefined) => (!t ? 0 : t < 1e12 ? t * 1000 : t);
-
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: readonly T[]; onChange: (v: T) => void }) {
-  return (
-    <div className="seg" role="tablist">
-      {options.map((o) => (
-        <button key={o} role="tab" aria-selected={value === o} className={value === o ? "on" : ""} onClick={() => onChange(o)}>
-          {o}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 type St = { busy?: boolean; msg?: string; err?: boolean };
 
@@ -206,24 +183,12 @@ function MultiItemPicker({ items, value, onChange }: { items: AdminItem[]; value
   );
 }
 
-const regionName = (() => {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" });
-  } catch {
-    return null;
-  }
-})();
 function Flag({ cc }: { cc: string | null | undefined }) {
   if (!cc || !/^[A-Z]{2}$/.test(cc)) return null;
-  const flag = String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-  let title = cc;
-  try {
-    title = regionName?.of(cc) ?? cc;
-  } catch {
-  }
+  const c = country(cc);
   return (
-    <span className="adm-flag" title={title} aria-label={title} role="img">
-      {flag}
+    <span className="adm-flag" title={c.name} aria-label={c.name} role="img">
+      {c.flag}
     </span>
   );
 }
@@ -244,16 +209,6 @@ function rankName(r: { tier: number | string; div: number | string } | null | un
 const LIVE_LABEL = { menu: "In a menu", court: "On court", watching: "Watching" } as const;
 
 function PlayPanel({ s }: { s: AdminStats }) {
-  const [local, setLocal] = useState(false);
-  const l = s.last30;
-  const hours = useMemo(() => {
-    const off = local ? Math.round(-new Date().getTimezoneOffset() / 60) : 0;
-    const out: number[] = Array(24).fill(0);
-    l.hours.forEach((v, h) => (out[(((h + off) % 24) + 24) % 24] = v));
-    const zone = local ? new Intl.DateTimeFormat("en", { timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "Local" : "UTC";
-    const at = (h: number) => new Date(Date.UTC(2000, 0, 1, h % 24)).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
-    return out.map((v, h) => ({ label: String(h), value: v, tip: `${at(h)} – ${at(h + 1)} ${zone}` }));
-  }, [l.hours, local]);
   const pl = s.play;
   const shots: [string, string][] = [
     ["Hits", n0(pl.hits)],
@@ -273,9 +228,7 @@ function PlayPanel({ s }: { s: AdminStats }) {
   ];
   return (
     <>
-      <Block title="Hour of day" right={<Seg value={local ? "Local" : "UTC"} options={["UTC", "Local"] as const} onChange={(v) => setLocal(v === "Local")} />}>
-        <Hist items={hours} every={3} unit="Matches" />
-      </Block>
+      <HourOfDay hours={s.last30.hours} />
       <div className="adm-sub">Against Matt</div>
       <div className="adm-matt">
         <div className="adm-matt-row head"><span>Level</span><span>Wins</span><span>Losses</span><span>Best streak</span></div>
@@ -457,14 +410,20 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
                         "item",
                         async () => {
                           const bad: string[] = [];
+                          const left: string[] = [];
                           for (const id of picks) {
                             try {
                               await post("item", { item: id, ...(itemNote.trim() ? { note: itemNote.trim() } : {}), gift: itemGift });
                             } catch (e) {
                               bad.push(`${items.find((i) => i.id === id)?.name ?? id}: ${(e as Error)?.message ?? e}`);
+                              left.push(id);
                             }
                           }
-                          if (bad.length) throw new Error(`${picks.length - bad.length} given; not given ${bad.join(", ")}`);
+                          if (bad.length) {
+                            setPicks(left);
+                            if (left.length < picks.length) void reload();
+                            throw new Error(`${picks.length - bad.length} given; not given ${bad.join(", ")}`);
+                          }
                         },
                         picks.length > 1 ? `${picks.length} given` : "Given",
                       ).then((ok) => ok && (setPicks([]), setItemNote("")))
@@ -1007,21 +966,27 @@ function LogTab({ keyVal }: { keyVal: string }) {
   );
 }
 
-export function Admin({ keyName, onKeys }: { keyName: string; onKeys: () => void; tick?: number }) {
+export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () => void; tick?: number }) {
   const keyVal = lsGet(keyName);
   const [tab, setTab] = useState<Tab>(() => (TABS as readonly string[]).includes(lsGet("stats.adminTab")) ? (lsGet("stats.adminTab") as Tab) : "Players");
   const [items, setItems] = useState<AdminItem[]>([]);
   const [bad, setBad] = useState("");
+  const loaded = useRef("");
   useEffect(() => {
     if (!keyVal) return;
     let live = true;
     adminGet(keyVal, "items")
-      .then((r: { items: AdminItem[] }) => live && setItems(r.items ?? []))
-      .catch((e) => live && setBad(e instanceof KeyError ? "Key rejected" : `Couldn’t load (${e.message})`));
+      .then((r: { items: AdminItem[] }) => {
+        if (!live) return;
+        setItems(r.items ?? []);
+        setBad("");
+        loaded.current = keyVal;
+      })
+      .catch((e) => live && loaded.current !== keyVal && setBad(e instanceof KeyError ? "Key rejected" : `Couldn’t load (${e.message})`));
     return () => {
       live = false;
     };
-  }, [keyVal]);
+  }, [keyVal, tick]);
 
   let body: ReactNode;
   if (!keyVal || bad) {

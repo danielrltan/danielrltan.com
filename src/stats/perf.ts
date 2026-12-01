@@ -126,11 +126,10 @@ export function mergeTraces(traces: Trace[]): FlameNode {
 }
 
 export type ChartBlock = { depth: number; start: number; end: number; frame: Frame };
-export function flameChart(t: Trace): { blocks: ChartBlock[]; start: number; end: number; depth: number } {
+export function flameChart(t: Trace): { blocks: ChartBlock[]; start: number; end: number } {
   const ss = sampleStacks(t);
   const blocks: ChartBlock[] = [];
   const open: (ChartBlock & { key: string })[] = [];
-  let depth = 0;
   for (const s of ss) {
     let d = 0;
     for (; d < s.stack.length; d++) {
@@ -142,10 +141,9 @@ export function flameChart(t: Trace): { blocks: ChartBlock[]; start: number; end
     for (let j = d; j < open.length; j++) blocks.push(open[j]);
     open.length = d;
     for (; d < s.stack.length; d++) open.push({ key: frameKey(s.stack[d]), depth: d, start: s.at, end: s.at + s.ms, frame: s.stack[d] });
-    depth = Math.max(depth, s.stack.length);
   }
   blocks.push(...open);
-  return { blocks, start: ss.length ? ss[0].at : 0, end: ss.length ? ss[ss.length - 1].at + ss[ss.length - 1].ms : 0, depth };
+  return { blocks, start: ss.length ? ss[0].at : 0, end: ss.length ? ss[ss.length - 1].at + ss[ss.length - 1].ms : 0 };
 }
 
 export function toCpuProfile(t: Trace) {

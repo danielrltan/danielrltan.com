@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type AssemblyState,
-  CLIMAX_DURATION_MS,
   HARD_CEILING_MS,
   LOADER_OUTRO_MS,
-  POST_CLIMAX_HUD_FADE_MS,
   STABLE_FRAMES_REQUIRED,
   STABLE_FRAME_BUDGET_MS,
   STABLE_WAIT_TIMEOUT_MS,
@@ -18,7 +16,6 @@ export function useAssemblyProgress(): AssemblyState {
     combinedPct: 0,
     climaxReady: false,
     loaderDone: false,
-    climaxDone: false,
   });
 
   const startRef = useRef(performance.now());
@@ -29,7 +26,6 @@ export function useAssemblyProgress(): AssemblyState {
   const lastEmitRef = useRef(0);
   const lastClimaxReadyRef = useRef(false);
   const lastLoaderDoneRef = useRef(false);
-  const lastClimaxDoneRef = useRef(false);
   const climaxStartRef = useRef<number | null>(null);
   const assetsReadyAtRef = useRef<number | null>(null);
 
@@ -84,26 +80,20 @@ export function useAssemblyProgress(): AssemblyState {
         const loaderDone =
           climaxStartRef.current != null &&
           now - climaxStartRef.current >= LOADER_OUTRO_MS;
-        const climaxDone =
-          climaxStartRef.current != null &&
-          now - climaxStartRef.current >=
-            CLIMAX_DURATION_MS + POST_CLIMAX_HUD_FADE_MS;
 
         const shouldEmit =
           now - lastEmitRef.current >= STATE_UPDATE_INTERVAL_MS ||
           (climaxReady && !lastClimaxReadyRef.current) ||
-          (loaderDone && !lastLoaderDoneRef.current) ||
-          (climaxDone && !lastClimaxDoneRef.current);
+          (loaderDone && !lastLoaderDoneRef.current);
 
         if (shouldEmit) {
           lastEmitRef.current = now;
           lastClimaxReadyRef.current = climaxReady;
           lastLoaderDoneRef.current = loaderDone;
-          lastClimaxDoneRef.current = climaxDone;
-          setState({ combinedPct, climaxReady, loaderDone, climaxDone });
+          setState({ combinedPct, climaxReady, loaderDone });
         }
 
-        if (climaxDone) return;
+        if (loaderDone && climaxReady) return;
       }
 
       raf = requestAnimationFrame(tick);

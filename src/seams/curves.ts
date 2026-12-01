@@ -1,6 +1,7 @@
-export { ease } from "../motion";
+import { clamp01 } from "../math";
 
-export const clamp01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
+export { ease } from "../motion";
+export { clamp01 };
 
 export const seg = (p: number, a: number, b: number) =>
   b === a ? (p >= b ? 1 : 0) : clamp01((p - a) / (b - a));

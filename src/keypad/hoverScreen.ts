@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export const HOVER_ORANGE = "#ff5a12";
+const HOVER_ORANGE = "#ff5a12";
 const ART_W = 1000;
 const ROW = { x: 80, y: 268, w: 860, h: 94 };
 const BLANK_Y = 492;

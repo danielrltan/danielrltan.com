@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { refreshScrollOnLoaderLift } from "./scrollRefresh";
@@ -17,12 +17,14 @@ const MacintoshScene = lazy(() =>
 import { TechStackTicker } from "../macintosh/TechStackTicker";
 import { MAC_PROJECTS, liveLinkLabel, type MacProject } from "../macintosh/projects";
 import { track } from "../analytics";
-import { ProjectTheater } from "./ProjectTheater";
-import { useMacNarrow } from "../macintosh/useMacNarrow";
+import { ProjectLinks, ProjectTheater } from "./ProjectTheater";
+import { useMedia } from "../useMedia";
 import { useSectionCanvasMount } from "../useSectionCanvasMount";
 import { useReveal } from "./useReveal";
 import { scrollToY } from "../scroll";
+import { MQ, reducedMotion as reducedMotionPref } from "../motion";
 import {
+  CRT_LAYOUT,
   MAC_BEATS,
   MAC_CINE_END_DEFAULT,
   macJumpProgress,
@@ -31,22 +33,6 @@ import {
 } from "../macintosh/macBeats";
 
 gsap.registerPlugin(ScrollTrigger);
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window === "undefined"
-      ? false
-      : window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mql.addEventListener("change", handler);
-    setReduced(mql.matches);
-    return () => mql.removeEventListener("change", handler);
-  }, []);
-  return reduced;
-}
 
 const STATIC_LANDED_C = macLandedC(MAC_CINE_END_DEFAULT);
 const CTA_MAX_DURATION_S = 1.2;
@@ -99,7 +85,8 @@ export function Macintosh() {
         Math.abs(prev.w - next.w) < 0.5 &&
         Math.abs(prev.h - next.h) < 0.5 &&
         Math.abs(prev.vis - next.vis) < 0.01 &&
-        prev.linkWFrac === next.linkWFrac
+        prev.linkWFrac === next.linkWFrac &&
+        !!prev.videoFrac === !!next.videoFrac
       ) {
         return prev;
       }
@@ -158,8 +145,8 @@ export function Macintosh() {
       window.removeEventListener("keydown", onKey);
     };
   }, [selected]);
-  const narrow = useMacNarrow();
-  const reducedMotion = usePrefersReducedMotion();
+  const narrow = useMedia(MQ.narrow);
+  const reducedMotion = useSyncExternalStore(reducedMotionPref.subscribe, () => reducedMotionPref.value, () => false);
   const staticLanded = narrow || reducedMotion;
   useReveal(sectionRef, { enabled: narrow && !reducedMotion });
   const revealAttr = narrow ? "" : undefined;
@@ -314,7 +301,7 @@ export function Macintosh() {
                 projects={MAC_PROJECTS}
                 onSelectProject={openProject}
                 selected={selected}
-                onScreenRect={staticLanded ? undefined : handleScreenRect}
+                onScreenRect={narrow ? undefined : handleScreenRect}
                 hoveredControl={hoveredControl}
               />
             </Suspense>
@@ -332,13 +319,13 @@ export function Macintosh() {
           </h2>
         </div>
 
-        {selected && !staticLanded && screenRect && screenRect.vis > 0.4 && (() => {
+        {selected && !narrow && screenRect && screenRect.vis > 0.4 && (() => {
           const { x, y, w, h } = screenRect;
-          const pad = 0.06 * w;
-          const barH = 0.135 * h;
-          const backW = 0.16 * w;
-          const backH = 0.56 * barH;
-          const btnH = 0.085 * h;
+          const pad = CRT_LAYOUT.padFrac * w;
+          const barH = CRT_LAYOUT.titleBarFrac * h;
+          const backW = CRT_LAYOUT.backWFrac * w;
+          const backH = CRT_LAYOUT.backHFrac * barH;
+          const btnH = CRT_LAYOUT.btnHFrac * h;
           const bx = 0.007 * w;
           const by = 0.010 * h;
           const closeStyle: React.CSSProperties = {
@@ -359,7 +346,7 @@ export function Macintosh() {
               6,
           };
           return (
-            <div className="mac-crt-controls" aria-hidden="true">
+            <div className="mac-crt-controls">
               <button
                 ref={backBtnRef}
                 type="button"
@@ -489,39 +476,7 @@ export function Macintosh() {
                         ))}
                       </ul>
                     )}
-                    {p.liveHref && (
-                      <a
-                        className="mac-acc-link"
-                        href={p.liveHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() =>
-                          track("project_link", {
-                            project: p.title,
-                            type: "live",
-                          })
-                        }
-                      >
-                        {liveLinkLabel(p.liveHref)}{" "}
-                        <span aria-hidden="true">→</span>
-                      </a>
-                    )}
-                    {p.repoHref && (
-                      <a
-                        className="mac-acc-link"
-                        href={p.repoHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() =>
-                          track("project_link", {
-                            project: p.title,
-                            type: "repo",
-                          })
-                        }
-                      >
-                        Source <span aria-hidden="true">→</span>
-                      </a>
-                    )}
+                    <ProjectLinks p={p} className="mac-acc-link" />
                   </div>
                 </div>
               </li>
@@ -589,38 +544,7 @@ export function Macintosh() {
                 Watch demo
               </button>
             )}
-            {selected.liveHref && (
-              <a
-                className="mac-detail-link"
-                href={selected.liveHref}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() =>
-                  track("project_link", {
-                    project: selected.title,
-                    type: "live",
-                  })
-                }
-              >
-                {liveLinkLabel(selected.liveHref)} <span aria-hidden="true">→</span>
-              </a>
-            )}
-            {selected.repoHref && (
-              <a
-                className="mac-detail-link"
-                href={selected.repoHref}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() =>
-                  track("project_link", {
-                    project: selected.title,
-                    type: "repo",
-                  })
-                }
-              >
-                Source <span aria-hidden="true">→</span>
-              </a>
-            )}
+            <ProjectLinks p={selected} className="mac-detail-link" />
           </article>
         )}
       </div>

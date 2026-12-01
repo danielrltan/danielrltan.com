@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Eye, KeyRound } from "lucide-react";
-import { KeyError, loadInsights, loadLive, type InsResult, type Insights as Ins, type Live, type Segment } from "./data";
+import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
 
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -26,24 +26,6 @@ export function dur(s: number) {
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, "0")}`;
 
-let names: Intl.DisplayNames | null = null;
-try {
-  names = new Intl.DisplayNames(["en"], { type: "region" });
-} catch {
-  names = null;
-}
-function country(cc: string) {
-  if (!/^[A-Za-z]{2}$/.test(cc) || cc === "??") return { flag: "\u{1F310}", name: "Unknown" };
-  const up = cc.toUpperCase();
-  const flag = String.fromCodePoint(...[...up].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-  let name = up;
-  try {
-    name = names?.of(up) ?? up;
-  } catch {
-  }
-  return { flag, name };
-}
-
 const fmt1 = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const hrs = (v: number | undefined | null) => fmt1.format(v ?? 0);
 const HINT = {
@@ -63,20 +45,6 @@ export const VIEWS_HINT = "Every page load, reloads included.";
 export const VISITORS_HINT = HINT.visitors;
 
 const prettyKey = (k: string) => k.replace(/[-_]/g, " ");
-
-function lsGet(k: string) {
-  try {
-    return localStorage.getItem(k) ?? "";
-  } catch {
-    return "";
-  }
-}
-function lsSet(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-  }
-}
 
 export function Hint({ text, children }: { text: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -288,7 +256,7 @@ export function Hist({ items, every = 1, unit }: { items: { label: string; value
   );
 }
 
-function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly T[]; onChange: (v: T) => void; label?: (v: T) => string }) {
+export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly T[]; onChange: (v: T) => void; label?: (v: T) => string }) {
   return (
     <div className="seg" role="tablist">
       {options.map((o) => (
@@ -475,19 +443,27 @@ const KINDS: { k: string; name: string; color: string }[] = [
 ];
 const ENDINGS: Record<string, string> = { won: "Played out", forfeit: "Forfeit", left: "Left", dropped: "Dropped" };
 
-function PlayTab({ d }: { d: Ins }) {
+export function HourOfDay({ hours }: { hours: number[] }) {
   const [local, setLocal] = useState(false);
-  const days = d.daily.map((x) => x.day);
-  const total = d.daily.reduce((a, x) => a + x.matches, 0);
-  const hours = useMemo(() => {
-    const base = d.hours?.length === 24 ? d.hours : Array(24).fill(0);
+  const rows = useMemo(() => {
+    const base = hours?.length === 24 ? hours : Array(24).fill(0);
     const off = local ? Math.round(-new Date().getTimezoneOffset() / 60) : 0;
     const out: number[] = Array(24).fill(0);
     base.forEach((v, h) => (out[(((h + off) % 24) + 24) % 24] = v));
     const zone = local ? new Intl.DateTimeFormat("en", { timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "Local" : "UTC";
     const at = (h: number) => new Date(Date.UTC(2000, 0, 1, h % 24)).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
     return out.map((v, h) => ({ label: String(h), value: v, tip: `${at(h)} – ${at(h + 1)} ${zone}` }));
-  }, [d.hours, local]);
+  }, [hours, local]);
+  return (
+    <Block title="Hour of day" right={<Seg value={local ? "Local" : "UTC"} options={["UTC", "Local"] as const} onChange={(v) => setLocal(v === "Local")} />}>
+      <Hist items={rows} every={3} unit="Matches" />
+    </Block>
+  );
+}
+
+function PlayTab({ d }: { d: Ins }) {
+  const days = d.daily.map((x) => x.day);
+  const total = d.daily.reduce((a, x) => a + x.matches, 0);
   const kinds = KINDS.filter((k) => d.daily.some((x) => (x.byKind?.[k.k] ?? 0) > 0));
   const endings = Object.entries(d.match.endings ?? {}).sort((a, b) => b[1] - a[1]);
   const endTotal = endings.reduce((a, [, v]) => a + v, 0);
@@ -512,9 +488,7 @@ function PlayTab({ d }: { d: Ins }) {
         </Block>
       )}
       <div className="ins-cols two">
-        <Block title="Hour of day" right={<Seg value={local ? "Local" : "UTC"} options={["UTC", "Local"] as const} onChange={(v) => setLocal(v === "Local")} />}>
-          <Hist items={hours} every={3} unit="Matches" />
-        </Block>
+        <HourOfDay hours={d.hours} />
         <Block title="Endings">
           <BarList rows={endings.map(([k, v]) => ({ key: k, label: ENDINGS[k] ?? k, value: v, sub: `${pct(v, endTotal)}%` }))} />
         </Block>
@@ -911,8 +885,6 @@ function Static({ d, tab, segments, seg, onPick }: { d: Ins; tab: Tab; segments:
 
 function normalise(d: Partial<Ins>): Ins {
   return {
-    days: d.days ?? 30,
-    seg: d.seg,
     gameHours: d.gameHours,
     siteHours: d.siteHours,
     segments: d.segments,

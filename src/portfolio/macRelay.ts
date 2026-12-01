@@ -74,7 +74,7 @@ function screenPaced(dense: Pt[], budget: number) {
   const c = hi;
   const cum = [0];
   for (let i = 0; i < n; i++) cum.push(cum[i]! + tau(c, i));
-  return { cum, c };
+  return cum;
 }
 
 function pacedPoint(dense: Pt[], cum: number[], f: number): Pt {
@@ -131,7 +131,7 @@ export function mountMacRelay(opts: {
     if (key !== pathKey) {
       pathKey = key;
       pathDense = denseTrace([S, { x: lane, y: gapY }, { x: T.x, y: gapY }, T]);
-      pathCum = screenPaced(pathDense, Math.max(1, (1 - a) * ctx.len)).cum;
+      pathCum = screenPaced(pathDense, Math.max(1, (1 - a) * ctx.len));
     }
     const q = pacedPoint(pathDense, pathCum, w);
     const x = q.x;
