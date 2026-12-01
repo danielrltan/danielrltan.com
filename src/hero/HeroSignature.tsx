@@ -5,12 +5,10 @@ import { signatureBox, type SigBox } from "./sig/layout";
 import { SignatureMark } from "../SignatureMark";
 import { useAssembly } from "../loading";
 import { useTier } from "../capabilityTier";
+import { reducedMotion } from "../motion";
 import "./hero-composition.css";
 
-const PREFERS_REDUCED_MOTION =
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PREFERS_REDUCED_MOTION = reducedMotion.value;
 
 const FALLBACK_ASPECT = 2.6074;
 

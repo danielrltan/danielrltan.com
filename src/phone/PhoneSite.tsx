@@ -22,11 +22,11 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 
 const outbound = (url: string, context: string) => () => track("outbound_link", { url, context });
 
-function Head({ n, title }: { n: number; title: string }) {
+function Head({ n }: { n: number }) {
   return (
-    <header className="ph-head ph-opaque">
+    <header className="ph-head">
       <span className="ph-num">{pad2(n)}</span>
-      <h2>{title}</h2>
+      <h2>{SECTIONS[n]}</h2>
     </header>
   );
 }
@@ -85,7 +85,7 @@ export default function PhoneSite() {
         </section>
 
         <section id="s01" className="ph-sec" data-sec="1" data-ground="light">
-          <Head n={1} title="About" />
+          <Head n={1} />
           <div className="ph-win ph-room" data-shot="room">
             <p className="ph-callout ph-label">
               my room in real life!
@@ -94,7 +94,7 @@ export default function PhoneSite() {
               </svg>
             </p>
           </div>
-          <div className="ph-sheet ph-intro ph-dz">
+          <div className="ph-sheet ph-dz">
             <figure className="ph-portrait">
               <img src="/images/Me.jpg" width={800} height={800} alt="Portrait of Daniel Tan" loading="lazy" decoding="async" />
               <figcaption>
@@ -155,7 +155,7 @@ export default function PhoneSite() {
         </section>
 
         <section id="s02" className="ph-sec" data-sec="2" data-ground="grey">
-          <Head n={2} title="Projects" />
+          <Head n={2} />
           {MAC_PROJECTS.map((p, i) => {
             const [date, stack] = p.meta.split(" · ");
             const last = i === MAC_PROJECTS.length - 1;
@@ -164,7 +164,7 @@ export default function PhoneSite() {
                 <div className="ph-win ph-mac" data-shot={`mac${i}`} data-ch={i} />
                 <article className={`ph-sheet ph-proj ph-dz${last ? "" : " ph-dzb"}`}>
                   <Counter i={i} n={MAC_PROJECTS.length} />
-                  <p className="ph-meta ph-muted ph-date">{date}</p>
+                  <p className="ph-meta ph-muted">{date}</p>
                   <h3>{p.title}</h3>
                   <p className="ph-stack">{stack}</p>
                   <p className="ph-body">{p.short}</p>
@@ -204,8 +204,8 @@ export default function PhoneSite() {
               </Fragment>
             );
           })}
-          <div className="ph-sheet ph-skills">
-            <p className="ph-label-sm ph-acc">skills</p>
+          <div className="ph-sheet">
+            <p className="ph-label-sm ph-muted">skills</p>
             <ul className="ph-chips">
               {["React", "TypeScript", "Three.js", "R3F", "Python", "FastAPI", "GSAP", "Blender", "Figma", "MongoDB", "Docker", "GLSL"].map((s) => (
                 <li key={s}>{s}</li>
@@ -215,7 +215,7 @@ export default function PhoneSite() {
         </section>
 
         <section id="s03" className="ph-sec" data-sec="3" data-ground="grey">
-          <Head n={3} title="Experience" />
+          <Head n={3} />
           {STINTS.map((s, i) => {
             const [from, to] = s.pull.metric.split(/\s*→\s*/);
             return (
@@ -253,7 +253,7 @@ export default function PhoneSite() {
         </section>
 
         <section id="s04" className="ph-sec" data-sec="4" data-ground="light">
-          <Head n={4} title="Some interests" />
+          <Head n={4} />
           <div className="ph-win ph-play" data-shot="props">
             <div className="ph-play-pin">
               <p className="ph-play-name" aria-live="polite">
@@ -264,7 +264,7 @@ export default function PhoneSite() {
         </section>
 
         <section id="s05" className="ph-sec" data-sec="5" data-ground="light">
-          <Head n={5} title="The trophy wall" />
+          <Head n={5} />
           <div className="ph-win ph-podium" data-shot="podium">
             <ol className="ph-sr">
               {FEATURED.map((e) => (
@@ -274,7 +274,7 @@ export default function PhoneSite() {
               ))}
             </ol>
           </div>
-          <div className="ph-sheet ph-totals ph-dz">
+          <div className="ph-sheet ph-dz">
             <dl className="ph-tots">
               <div>
                 <dt>{formatMoney(TOTAL_GRANTS_USD)}</dt>
@@ -305,12 +305,12 @@ export default function PhoneSite() {
         </section>
 
         <section id="s06" className="ph-sec" data-sec="6" data-ground="light">
-          <Head n={6} title="Recents" />
-          <div className="ph-photos ph-opaque" />
+          <Head n={6} />
+          <div className="ph-photos" />
         </section>
 
         <section id="s07" className="ph-sec" data-sec="7" data-ground="orange">
-          <Head n={7} title="Contact" />
+          <Head n={7} />
           <div className="ph-win ph-keypad" data-shot="keypad" />
           <div className="ph-sheet ph-contact ph-dz ph-dzb">
             <a className="ph-mail" href={`mailto:${EMAIL}`} onClick={() => track("contact_email", { context: "contact" })}>

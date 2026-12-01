@@ -307,7 +307,7 @@ export function About() {
             </div>
           </div>
 
-          <dl className="card c-now c-info behind">
+          <dl className="card c-now c-info">
             <div className="pad">
               <dt className="label">Currently</dt>
               <dd className="c-info-body">
@@ -336,7 +336,7 @@ export function About() {
             </div>
           </dl>
 
-          <dl className="card c-explore c-info behind">
+          <dl className="card c-explore c-info">
             <div className="pad">
               <dt className="label">Exploring</dt>
               <dd className="c-info-body">

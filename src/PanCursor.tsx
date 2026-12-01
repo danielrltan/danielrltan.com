@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { panScrollTo } from "./scroll";
-import { PAN_DOWN, PAN_NEUTRAL, PAN_UP, drawVoxels } from "./voxelArt";
+import { PAN_DOWN, PAN_NEUTRAL, PAN_UP, REST_POSE, drawVoxels } from "./voxelArt";
 import "./pan-cursor.css";
 
 const PAN_W = 72;
 const PAN_H = 112;
-const PAN_POSE = { rx: 0.42, ry: -0.6, depth: 1, scale: 1 };
 
 const DEADZONE = 16;
 const MAX_SPEED = 3400;
@@ -39,7 +38,7 @@ export function PanCursor() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, PAN_W, PAN_H);
     const cells = dir === 0 ? PAN_NEUTRAL : dir > 0 ? PAN_DOWN : PAN_UP;
-    drawVoxels(ctx, cells, PAN_W / 2, PAN_H / 2, PAN_POSE, dpr);
+    drawVoxels(ctx, cells, PAN_W / 2, PAN_H / 2, REST_POSE, dpr);
   }, [active, dir]);
 
   useLayoutEffect(() => {

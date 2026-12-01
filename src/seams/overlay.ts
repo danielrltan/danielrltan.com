@@ -25,5 +25,3 @@ export function releaseOverlay(id: string): void {
   el.replaceChildren();
   el.style.visibility = "hidden";
 }
-
-export const overlayOwner = () => owner;

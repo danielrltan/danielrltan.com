@@ -26,7 +26,7 @@ function spans(range: number, now = Date.now()) {
   const prev: string[] = [];
   for (let i = range - 1; i >= 0; i--) cur.push(dayOf(today - i * DAY_MS));
   for (let i = 2 * range - 1; i >= range; i--) prev.push(dayOf(today - i * DAY_MS));
-  return { cur, prev, startAt: today - (2 * range - 1) * DAY_MS, endAt: now };
+  return { cur, prev };
 }
 
 const sum = (days: Day[]): Totals =>
@@ -140,8 +140,6 @@ export type Segment = {
   pressesPerSession: number;
 };
 export type Insights = {
-  days: number;
-  seg?: string;
   gameHours?: number;
   siteHours?: number;
   segments?: Segment[];
@@ -229,4 +227,37 @@ export async function adminPost(key: string, path: string, body: Record<string, 
   }
   if (!res.ok || out.ok === false) throw new Error(out.error ? String(out.error) : `${res.status}`);
   return out;
+}
+
+export function lsGet(k: string) {
+  try {
+    return localStorage.getItem(k) ?? "";
+  } catch {
+    return "";
+  }
+}
+export function lsSet(k: string, v: string) {
+  try {
+    if (v) localStorage.setItem(k, v);
+    else localStorage.removeItem(k);
+  } catch {
+  }
+}
+
+let names: Intl.DisplayNames | null = null;
+try {
+  names = new Intl.DisplayNames(["en"], { type: "region" });
+} catch {
+  names = null;
+}
+export function country(cc: string) {
+  if (!/^[A-Za-z]{2}$/.test(cc) || cc === "??") return { flag: "\u{1F310}", name: "Unknown" };
+  const up = cc.toUpperCase();
+  const flag = String.fromCodePoint(...[...up].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  let name = up;
+  try {
+    name = names?.of(up) ?? up;
+  } catch {
+  }
+  return { flag, name };
 }

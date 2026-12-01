@@ -2,6 +2,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { DUR, HERO, MQ, SEAM, ease, reducedMotion } from "../motion";
 import { bayer4, cellMask } from "../seams/pixel";
 import { getLenis, onScrollJump } from "../scroll";
+import { clamp01 } from "../math";
 import { heroHandoff, heroState } from "./heroState";
 
 const IRIS_START_VH = HERO.diveStartVh;
@@ -102,8 +103,6 @@ function revealedFraction(sx: number, sy: number, R: number, w: number, h: numbe
   return Math.min(1, (area * (w / N)) / (w * h));
 }
 
-const clamp01 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
-
 function translateY(el: Element): number {
   const t = getComputedStyle(el).translate;
   if (!t || t === "none") return 0;
@@ -154,7 +153,6 @@ export function installHeroWipe(): void {
   let built = false;
   let irisHidden = false;
   let parked: string | null = null;
-  let lastPointer = "";
   let lastLayerPointer = "";
   let covering: boolean | null = null;
   let lastDiving = false;
@@ -250,14 +248,6 @@ export function installHeroWipe(): void {
     const w = window.innerWidth || 1;
     if (!geo || geo.w !== w || geo.vh !== vh) geo = measure();
     return geo;
-  };
-
-  const setPointer = (v: string) => {
-    if (v === lastPointer) return;
-    const el = heroLayer();
-    if (!el) return;
-    lastPointer = v;
-    el.style.setProperty("--hero-pointer-events", v);
   };
 
   const setLayerPointer = (v: "auto" | "none") => {
@@ -401,7 +391,6 @@ export function installHeroWipe(): void {
     cancelAll(driven);
     clearIris();
     built = false;
-    heroState.wiping = false;
     root.removeAttribute("data-hero-wipe");
     const comp = q<HTMLElement>(".hero-composition");
     const stage = q<HTMLElement>(".portfolio-about .about-stage");
@@ -564,7 +553,6 @@ export function installHeroWipe(): void {
       if (diving) root.setAttribute("data-hero-diving", "");
       else root.removeAttribute("data-hero-diving");
     }
-    setPointer(diving ? "none" : "auto");
 
     if (irisMode()) {
       setPhoneClip(false);
@@ -590,7 +578,6 @@ export function installHeroWipe(): void {
         drawIris(y);
       }
       const hide = ratio >= (geo?.hideVh ?? IRIS_END_VH);
-      heroState.wiping = built && !hide;
       if (hide || ratio >= IRIS_START_VH + (IRIS_END_VH - IRIS_START_VH) * (geo?.cueP ?? CUE_P)) heroHandoff.set("cue");
       setIrisHidden(hide);
       setCulled(irisHidden);
@@ -602,7 +589,6 @@ export function installHeroWipe(): void {
       setPark(null);
       setIrisHidden(false);
       setLayerPointer("none");
-      heroState.wiping = false;
       if (fromIris) writeFade();
       if (phoneMode()) {
         if (fadeRaf) cancelAnimationFrame(fadeRaf);

@@ -1,10 +1,9 @@
 import { useEffect, useState, type RefObject } from "react";
 import { isLowTier, isTouchPrimary } from "./capabilityTier";
-import { MQ } from "./motion";
-
-const MOBILE_QUERY = MQ.compact;
+import { useIsMobile } from "./useIsMobile";
 
 const MIN_MOUNTED_MS = 4000;
+const UNMOUNT_DELAY_MS = 600;
 
 const CREATED_ATTR = "data-section-canvas-created";
 const PENDING_SEL = `[data-section-canvas]:not([${CREATED_ATTR}])`;
@@ -66,39 +65,20 @@ function enqueueEager(el: HTMLElement, go: () => void): () => void {
   };
 }
 
-function isMobileViewport(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia(MOBILE_QUERY).matches
-  );
-}
-
 export function useSectionCanvasMount(
   ref: RefObject<HTMLElement | null>,
   {
     mountVh = 1.75,
     unmountVh = 3,
-    unmountDelayMs = 600,
     disableOnMobile = true,
   }: {
     mountVh?: number;
     unmountVh?: number;
-    unmountDelayMs?: number;
     disableOnMobile?: boolean;
   } = {},
 ): boolean {
   const [mounted, setMounted] = useState(false);
-  const [isMobile, setIsMobile] = useState(isMobileViewport);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function")
-      return;
-    const mql = window.matchMedia(MOBILE_QUERY);
-    const onChange = () => setIsMobile(mql.matches);
-    onChange();
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     const el = ref.current;
@@ -162,7 +142,7 @@ export function useSectionCanvasMount(
           cancelUnmount();
         } else if (!unmountTimer) {
           const sinceMount = performance.now() - mountedAt;
-          const delay = Math.max(unmountDelayMs, MIN_MOUNTED_MS - sinceMount);
+          const delay = Math.max(UNMOUNT_DELAY_MS, MIN_MOUNTED_MS - sinceMount);
           const release = () => {
             if (
               el.querySelector(PENDING_SEL) &&
@@ -187,7 +167,7 @@ export function useSectionCanvasMount(
       unmountIO.disconnect();
       cancelUnmount();
     };
-  }, [ref, mountVh, unmountVh, unmountDelayMs, isMobile, disableOnMobile]);
+  }, [ref, mountVh, unmountVh, isMobile, disableOnMobile]);
 
   return mounted;
 }

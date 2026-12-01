@@ -350,7 +350,6 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         ctx!.fillStyle = "#fff";
         ctx!.textBaseline = "middle";
         ctx!.fillText(label, hr.x + 7, hr.y + hr.h + 12.5);
-        (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "0px";
       }
       let covered = 0;
       let white = 0;

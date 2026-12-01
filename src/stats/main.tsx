@@ -1,43 +1,26 @@
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowUpRight, KeyRound, RefreshCw } from "lucide-react";
-import { KeyError, loadPoddle, loadSite, type Day, type Row, type SiteStats } from "./data";
+import { KeyError, loadPoddle, loadSite, lsGet, lsSet, type Day, type Row, type SiteStats } from "./data";
 import { Loading } from "./Loading";
 import { Admin } from "./Admin";
 import { Sponsors } from "./Sponsors";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
-import { Hint, Insights, VIEWS_HINT, VISITORS_HINT } from "./Insights";
+import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
 import "./stats.css";
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
-
-const store = {
-  get: (k: string) => {
-    try {
-      return localStorage.getItem(k) ?? "";
-    } catch {
-      return "";
-    }
-  },
-  set: (k: string, v: string) => {
-    try {
-      if (v) localStorage.setItem(k, v);
-      else localStorage.removeItem(k);
-    } catch {
-    }
-  },
-};
 
 type SiteDef = {
   id: string;
   name: string;
   url: string;
   icon: string;
-  keyName: string;
-  keyLabel: string;
   load: (key: string, range: number) => Promise<SiteStats>;
 };
+
+const KEY = "stats.poddleKey";
 
 const SITES: SiteDef[] = [
   {
@@ -45,8 +28,6 @@ const SITES: SiteDef[] = [
     name: "playpoddle.com",
     url: "https://playpoddle.com",
     icon: "https://playpoddle.com/favicon-32.png",
-    keyName: "stats.poddleKey",
-    keyLabel: "Poddle key",
     load: loadPoddle,
   },
   {
@@ -54,8 +35,6 @@ const SITES: SiteDef[] = [
     name: "danielrltan.com",
     url: "https://danielrltan.com",
     icon: "/dt.png",
-    keyName: "stats.poddleKey",
-    keyLabel: "Poddle key",
     load: loadSite,
   },
 ];
@@ -147,7 +126,7 @@ type State = { status: "nokey" } | { status: "loading" } | { status: "error"; ke
 function SiteCard({ site, range, tick, onKeys }: { site: SiteDef; range: Range; tick: number; onKeys: () => void }) {
   const [state, setState] = useState<State>({ status: "loading" });
   useEffect(() => {
-    const key = store.get(site.keyName);
+    const key = lsGet(KEY);
     if (!key) return setState({ status: "nokey" });
     let live = true;
     setState((s) => (s.status === "ok" ? s : { status: "loading" }));
@@ -210,7 +189,7 @@ function SiteCard({ site, range, tick, onKeys }: { site: SiteDef; range: Range; 
         </div>
       ) : (
         <div className="empty">
-          <p>{state.status === "nokey" ? `Add your ${site.keyLabel}` : state.key ? `${site.keyLabel} rejected` : `Couldn’t load (${state.msg})`}</p>
+          <p>{state.status === "nokey" ? "Add your Poddle key" : state.key ? "Poddle key rejected" : `Couldn’t load (${state.msg})`}</p>
           <button className="btn" onClick={onKeys}>
             <KeyRound size={14} /> Keys
           </button>
@@ -220,34 +199,31 @@ function SiteCard({ site, range, tick, onKeys }: { site: SiteDef; range: Range; 
   );
 }
 
-const KEYS = SITES.filter((s, i) => SITES.findIndex((x) => x.keyName === s.keyName) === i);
-store.set("stats.umamiKey", "");
+lsSet("stats.umamiKey", "");
 
 function Keys({ onDone }: { onDone: () => void }) {
-  const [vals, setVals] = useState(() => Object.fromEntries(KEYS.map((s) => [s.keyName, store.get(s.keyName)])));
+  const [val, setVal] = useState(() => lsGet(KEY));
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onDone()}>
       <form
         className="dialog"
         onSubmit={(e) => {
           e.preventDefault();
-          for (const s of KEYS) store.set(s.keyName, vals[s.keyName].trim());
+          lsSet(KEY, val.trim());
           onDone();
         }}
       >
         <h3>Keys</h3>
-        {KEYS.map((s) => (
-          <label key={s.id} className="field">
-            <span>{s.keyLabel}</span>
-            <input
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              value={vals[s.keyName]}
-              onChange={(e) => setVals((v) => ({ ...v, [s.keyName]: e.target.value }))}
-            />
-          </label>
-        ))}
+        <label className="field">
+          <span>Poddle key</span>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={val}
+            onChange={(e) => setVal(e.target.value)}
+          />
+        </label>
         <div className="dialog-foot">
           <button type="button" className="btn ghost" onClick={onDone}>
             Cancel
@@ -263,11 +239,11 @@ function Keys({ onDone }: { onDone: () => void }) {
 
 function App() {
   const [range, setRange] = useState<Range>(() => {
-    const r = Number(store.get("stats.range"));
+    const r = Number(lsGet("stats.range"));
     return (RANGES as readonly number[]).includes(r) ? (r as Range) : 30;
   });
   const [tick, setTick] = useState(0);
-  const [keys, setKeys] = useState(() => SITES.every((s) => !store.get(s.keyName)));
+  const [keys, setKeys] = useState(() => !lsGet(KEY));
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   return (
@@ -276,22 +252,15 @@ function App() {
         <h1>Admin</h1>
         {PODDLE_LOCAL && <span className="chip static spn-local" title="?poddle=live goes back to playpoddle.com">Poddle: {PODDLE.replace(/^http:\/\//, "")}</span>}
         <div className="controls">
-          <div className="seg" role="tablist">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                role="tab"
-                aria-selected={range === r}
-                className={range === r ? "on" : ""}
-                onClick={() => {
-                  setRange(r);
-                  store.set("stats.range", String(r));
-                }}
-              >
-                {r}d
-              </button>
-            ))}
-          </div>
+          <Seg
+            value={range}
+            options={RANGES}
+            label={(r) => `${r}d`}
+            onChange={(r) => {
+              setRange(r);
+              lsSet("stats.range", String(r));
+            }}
+          />
           <button className="icon-btn" onClick={refresh} aria-label="Refresh" title="Refresh">
             <RefreshCw size={15} />
           </button>
@@ -300,9 +269,9 @@ function App() {
           </button>
         </div>
       </header>
-      <Insights tick={tick} keyName="stats.poddleKey" onKeys={() => setKeys(true)} />
-      <Admin keyName="stats.poddleKey" onKeys={() => setKeys(true)} />
-      <Sponsors keyName="stats.poddleKey" tick={tick} onKeys={() => setKeys(true)} />
+      <Insights tick={tick} keyName={KEY} onKeys={() => setKeys(true)} />
+      <Admin keyName={KEY} tick={tick} onKeys={() => setKeys(true)} />
+      <Sponsors keyName={KEY} tick={tick} onKeys={() => setKeys(true)} />
       <div className="grid sites">
         {SITES.map((s) => (
           <SiteCard key={s.id} site={s} range={range} tick={tick} onKeys={() => setKeys(true)} />

@@ -22,45 +22,30 @@ export function BootLoader() {
 
   const liveRef = useRef({ combinedPct, climaxReady });
   liveRef.current = { combinedPct, climaxReady };
-  const shownRef = useRef({ p: 0, n: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = () => {
-      const { combinedPct: pct, climaxReady: done } = liveRef.current;
-      let p: number;
-      if (done) p = 1;
-      else if (reducedMotion.value) p = Math.min(pct, COUNT_PRE_CLIMAX_MAX);
-      else {
-        const lin = Math.min(
-          clamp01((performance.now() - t0) / TIMELINE_FLOOR_MS),
-          pct + COUNT_CAP_SLACK,
-        );
-        p = COUNT_PRE_CLIMAX_MAX * outQuad(lin);
-      }
-      const n = done ? 100 : Math.floor(p * 100 + 1e-6);
-      shownRef.current = { p, n };
-      if (n >= 100) {
-        raf = 0;
-        return;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
+    const t0 = performance.now();
     const g = createBootScene(stage);
     let raf = 0;
+    let p = 0;
+    let n = 0;
     const loop = () => {
-      const { p, n } = shownRef.current;
+      if (n < 100) {
+        const { combinedPct: pct, climaxReady: done } = liveRef.current;
+        if (done) p = 1;
+        else if (reducedMotion.value) p = Math.min(pct, COUNT_PRE_CLIMAX_MAX);
+        else {
+          const lin = Math.min(
+            clamp01((performance.now() - t0) / TIMELINE_FLOOR_MS),
+            pct + COUNT_CAP_SLACK,
+          );
+          p = COUNT_PRE_CLIMAX_MAX * outQuad(lin);
+        }
+        n = done ? 100 : Math.floor(p * 100 + 1e-6);
+      }
       g.frame(p, n);
       raf = requestAnimationFrame(loop);
     };

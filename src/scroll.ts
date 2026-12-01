@@ -20,14 +20,8 @@ export interface ScrollOpts {
   preset?: "glide" | "nudge" | "jump";
   mode?: ScrollMode;
   cover?: boolean;
-  duration?: number;
   maxDuration?: number;
-  easing?: (t: number) => number;
   immediate?: boolean;
-  force?: boolean;
-  lock?: boolean;
-  offset?: number;
-  onComplete?: () => void;
 }
 export interface ScrollJumpEvent {
   phase: "start" | "end";
@@ -120,7 +114,6 @@ function nativeTween(
   y: number,
   duration: number,
   easing: (t: number) => number,
-  lock: boolean,
   onArrive: () => void,
 ): Tween {
   activeTween?.cancel();
@@ -128,7 +121,7 @@ function nativeTween(
   const t0 = performance.now();
   let raf = 0;
   let live = true;
-  const inputs = lock ? ["touchstart"] : ["touchstart", "wheel", "keydown"];
+  const inputs = ["touchstart", "wheel", "keydown"];
   const tween: Tween = {
     cancel() {
       if (!live) return;
@@ -234,14 +227,11 @@ function maxY(): number {
 }
 
 function docTop(el: Element): number {
-  const parent = el.parentElement;
-  const box = parent && parent.classList.contains("pin-spacer") ? parent : el;
-  return box.getBoundingClientRect().top + window.scrollY;
+  return el.getBoundingClientRect().top + window.scrollY;
 }
 
-function resolveY(target: number | HTMLElement, offset = 0): number {
-  const y = typeof target === "number" ? target : docTop(target);
-  return Math.min(maxY(), Math.max(0, y + offset));
+function resolveY(y: number): number {
+  return Math.min(maxY(), Math.max(0, y));
 }
 
 let settleActiveSmooth: (() => void) | null = null;
@@ -257,14 +247,14 @@ function cutNow(y: number, from: number) {
   emit({ phase: "end", mode: "cut", from, to: y });
 }
 
-export function scrollToY(target: number | HTMLElement, opts: ScrollOpts = {}): Promise<void> {
+export function scrollToY(target: number, opts: ScrollOpts = {}): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   settleActiveSmooth?.();
   const seq = ++scrollSeq;
   const presetName = opts.preset ?? "glide";
   const preset = presetName === "nudge" ? SCROLL.nudge : SCROLL.glide;
   const from = currentY();
-  const y = resolveY(target, opts.offset);
+  const y = resolveY(target);
   const dy = y - from;
   const vh = window.innerHeight || 1;
 
@@ -289,7 +279,6 @@ export function scrollToY(target: number | HTMLElement, opts: ScrollOpts = {}): 
   if (mode === "cut") {
     if (!cover) {
       cutNow(y, from);
-      opts.onComplete?.();
       return Promise.resolve();
     }
     return (async () => {
@@ -305,26 +294,23 @@ export function scrollToY(target: number | HTMLElement, opts: ScrollOpts = {}): 
       const reason = `jump:${seq}`;
       lockScroll(reason);
       try {
-        cutNow(resolveY(target, opts.offset), from);
+        cutNow(resolveY(target), from);
         await nextFrame();
         await nextFrame();
       } finally {
         unlockScroll(reason);
         if (coverOwner === seq) el.classList.remove("is-on");
       }
-      if (seq === scrollSeq) opts.onComplete?.();
     })();
   }
 
-  const duration =
-    opts.duration ?? presetDuration(dy, vh, preset, opts.maxDuration);
-  const easing = opts.easing ?? preset.easing;
+  const duration = presetDuration(dy, vh, preset, opts.maxDuration);
+  const easing = preset.easing;
   emit({ phase: "start", mode: "smooth", from, to: y });
   if (!lenisInstance && !nativeMode) {
     window.scrollTo(0, y);
     ScrollTrigger.update();
     emit({ phase: "end", mode: "smooth", from, to: y });
-    opts.onComplete?.();
     return Promise.resolve();
   }
   const lenis = lenisInstance;
@@ -332,31 +318,22 @@ export function scrollToY(target: number | HTMLElement, opts: ScrollOpts = {}): 
     let done = false;
     let timer = 0;
     let tween: Tween | null = null;
-    const finish = (arrived: boolean) => {
+    const finish = () => {
       if (done) return;
       done = true;
       window.clearTimeout(timer);
       tween?.cancel();
-      if (settleActiveSmooth === settle) settleActiveSmooth = null;
+      if (settleActiveSmooth === finish) settleActiveSmooth = null;
       emit({ phase: "end", mode: "smooth", from, to: y });
-      if (arrived) opts.onComplete?.();
       resolve();
     };
-    const atTarget = () => Math.abs(currentY() - y) <= 1;
-    const settle = () => finish(atTarget());
-    timer = window.setTimeout(settle, (duration + 0.25) * 1000);
-    settleActiveSmooth = settle;
+    timer = window.setTimeout(finish, (duration + 0.25) * 1000);
+    settleActiveSmooth = finish;
     if (!lenis) {
-      tween = nativeTween(y, duration, easing, opts.lock ?? false, () => finish(true));
+      tween = nativeTween(y, duration, easing, finish);
       return;
     }
-    lenis.scrollTo(y, {
-      duration,
-      easing,
-      force: opts.force ?? true,
-      lock: opts.lock ?? false,
-      onComplete: () => finish(true),
-    });
+    lenis.scrollTo(y, { duration, easing, force: true, onComplete: finish });
   });
 }
 
@@ -369,7 +346,7 @@ export function jumpToSection(which: number | string, opts: ScrollOpts = {}): Pr
   if (!entry) return Promise.resolve();
   const el = document.querySelector<HTMLElement>(entry.selector);
   if (!el) return Promise.resolve();
-  const progress = Number(el.dataset.jumpProgress ?? entry.jumpProgress);
+  const progress = Number(el.dataset.jumpProgress);
   const st = entry.pinId ? ScrollTrigger.getById(entry.pinId) : undefined;
   const y =
     st && Number.isFinite(progress)
@@ -428,7 +405,7 @@ function measureGeom(): Geom {
     const el = document.querySelector<HTMLElement>(e.selector);
     if (!el) return null;
     const st = e.pinId ? ScrollTrigger.getById(e.pinId) : undefined;
-    const pin = st && (st.pin || isHoldTrigger(st)) ? Math.max(0, st.end - st.start) : 0;
+    const pin = st && isHoldTrigger(st) ? Math.max(0, st.end - st.start) : 0;
     return { top: docTop(el), pin };
   });
 }

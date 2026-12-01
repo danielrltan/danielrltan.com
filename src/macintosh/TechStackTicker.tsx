@@ -1,8 +1,9 @@
 import { SKILL_LOGOS } from "./projects";
-import { useMacNarrow } from "./useMacNarrow";
+import { MQ } from "../motion";
+import { useMedia } from "../useMedia";
 
 export function TechStackTicker() {
-  const narrow = useMacNarrow();
+  const narrow = useMedia(MQ.narrow);
   if (!narrow) return null;
   return (
     <div className="tech-ticker" aria-hidden>

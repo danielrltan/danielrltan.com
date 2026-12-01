@@ -2,7 +2,6 @@
   --gut: 20px;
   --pad-r: calc(var(--gut) + env(safe-area-inset-right));
   --pad-l: calc(var(--gut) + env(safe-area-inset-left));
-  --step: steps(4, end);
   --dock-h: 52px;
   --dock-b: calc(10px + env(safe-area-inset-bottom));
   --dock-clear: calc(var(--dock-h) + var(--dock-b) + 4px);
@@ -18,7 +17,6 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-meta { font-family: var(--font-body); font-weight: 500; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .ph-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ph-muted { color: var(--ink-muted); }
-.ph-acc { color: var(--ink-muted); }
 .ph-site em { font-style: normal; color: var(--ink); }
 
 .ph-sec { position: relative; }
@@ -87,7 +85,6 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-spec dd b { font-weight: 600; font-size: 17px; line-height: 1.25; }
 .ph-lnk { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -14px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
-.ph-win.ph-mac { height: 58svh; }
 .ph-proj h3, .ph-role h3 { font: 700 46px/.9 var(--font-pixel); letter-spacing: -.01em; margin-top: 8px; }
 .ph-stack { font: 700 15px/1.2 var(--font-pixel); color: var(--ink-muted); text-transform: lowercase; margin-top: 10px; }
 .ph-body { font-size: 15px; line-height: 1.5; color: var(--ink-muted); margin-top: 14px; }

@@ -5,7 +5,9 @@ import {
   blobRiceColor,
   blobBgColor,
   BLOB_COMPOSITE_GLSL,
+  BLOB_VERTEX,
   advanceCursorTrail,
+  type CursorState,
 } from "./cursorBlob";
 
 const GRID_COUNT = 96;
@@ -17,14 +19,6 @@ const HUG_SIGMA = 0.026;
 const HUG_T = 0.2;
 const BLUR_TAPS = 8;
 
-const VERTEX = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
 const FRAGMENT = `
   precision highp float;
   varying vec2 vUv;
@@ -33,7 +27,6 @@ const FRAGMENT = `
   uniform float uTime;
   uniform vec2 uAspect;
   uniform vec3 uRice;
-  uniform vec3 uRiceHot;
   uniform vec3 uBg;
   uniform float uGrid;
   uniform float uDot;
@@ -42,22 +35,6 @@ const FRAGMENT = `
   uniform float uHugOn;
   uniform float uHugScale;
 
-  float hash21(vec2 p) {
-    p = fract(p * vec2(443.897, 441.423));
-    p += dot(p, p + 19.19);
-    return fract(p.x * p.y);
-  }
-  float noise2(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-  }
-  float sunion(float sd, float di, float k) {
-    float h = clamp(0.5 + 0.5 * (di - sd) / k, 0.0, 1.0);
-    return mix(di, sd, h) - k * h * (1.0 - h);
-  }
   ${BLOB_COMPOSITE_GLSL}
   void main() {
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
@@ -99,18 +76,12 @@ const FRAGMENT = `
     float fieldA = grain * mix(0.10, 0.62, vig) * (0.7 + 0.3 * drift);
     float lit = grain * inside * uActive * drift;
 
-    vec3 col = mix(uRice, uRiceHot, inside);
+    vec3 col = uRice;
     float a = clamp(fieldA + lit * 0.95 + ring * 0.9, 0.0, 1.0);
     gl_FragColor = vec4(blobComposite(uBg, col, a), 1.0);
     #include <colorspace_fragment>
   }
 `;
-
-export interface CursorState {
-  x: number;
-  y: number;
-  active: boolean;
-}
 
 export interface AuraTarget {
   pos: THREE.Vector3;
@@ -149,6 +120,34 @@ const BLUR_FRAG = `
   }
 `;
 
+export function pickTarget(
+  arr: AuraTarget[],
+  cur: CursorState,
+  camera: THREE.Camera,
+  ax: number,
+  ay: number,
+): number {
+  let best = -1;
+  let bestDist = 1e9;
+  for (let i = 0; i < arr.length; i++) {
+    const e = arr[i];
+    if (!e || e.r < 0.0001) continue;
+    _c.copy(e.pos).project(camera);
+    const cx = _c.x * 0.5 + 0.5;
+    const cy = (1 - _c.y) * 0.5;
+    _up.copy(e.pos);
+    _up.y += e.r;
+    _up.project(camera);
+    const rad = Math.abs((1 - _up.y) * 0.5 - cy);
+    const dist = Math.hypot((cx - cur.x) * ax, (cy - cur.y) * ay);
+    if (dist < rad * 1.3 && dist < bestDist) {
+      best = i;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
 function makeMaskMaterial(): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -183,20 +182,22 @@ function makeHugRig(): HugRig {
     depthBuffer: false,
   } as const;
   const blurMat = new THREE.ShaderMaterial({
-    vertexShader: VERTEX,
+    vertexShader: BLOB_VERTEX,
     fragmentShader: BLUR_FRAG,
     uniforms: {
       uSrc: { value: null },
       uStep: { value: new THREE.Vector2() },
-      uSigma: { value: 4 },
+      uSigma: { value: BLUR_TAPS / 2.5 },
     },
     depthTest: false,
     depthWrite: false,
   });
   const blurScene = new THREE.Scene();
   blurScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurMat));
+  const maskScene = new THREE.Scene();
+  maskScene.matrixWorldAutoUpdate = false;
   return {
-    maskScene: new THREE.Scene(),
+    maskScene,
     proxies: [],
     rtA: new THREE.WebGLRenderTarget(4, 4, rtOpts),
     rtB: new THREE.WebGLRenderTarget(4, 4, rtOpts),
@@ -232,7 +233,6 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
       uTime: { value: 0 },
       uAspect: { value: new THREE.Vector2(1, 1) },
       uRice: { value: blobRiceColor() },
-      uRiceHot: { value: blobRiceColor() },
       uBg: { value: blobBgColor() },
       uGrid: { value: GRID_COUNT },
       uDot: { value: DOT_RADIUS },
@@ -259,8 +259,6 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
       const distFromCam = pc.position.z - PLANE_Z;
       const h = 2 * Math.tan(THREE.MathUtils.degToRad(pc.fov / 2)) * distFromCam;
       const w = h * (size.width / size.height);
-      mesh.position.set(0, 0, PLANE_Z);
-      mesh.rotation.set(0, 0, 0);
       mesh.scale.set(w, h, 1);
     }
 
@@ -274,29 +272,8 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
     const ak = 1 - Math.exp(-dtc * 8);
     mat.uniforms.uActive.value += ((tgt.active ? 1 : 0) - active) * ak;
 
-    const ax = aspect.x;
-    const ay = aspect.y;
-    let best = -1;
-    let bestDist = 1e9;
     const arr = positionsRef.current;
-    if (tgt.active) {
-      for (let i = 0; i < arr.length; i++) {
-        const e = arr[i];
-        if (!e || e.r < 0.0001) continue;
-        _c.copy(e.pos).project(camera);
-        const cx = _c.x * 0.5 + 0.5;
-        const cy = (1 - _c.y) * 0.5;
-        _up.copy(e.pos);
-        _up.y += e.r;
-        _up.project(camera);
-        const rad = Math.abs((1 - _up.y) * 0.5 - cy);
-        const dist = Math.hypot((cx - tgt.x) * ax, (cy - tgt.y) * ay);
-        if (dist < rad * 1.3 && dist < bestDist) {
-          best = i;
-          bestDist = dist;
-        }
-      }
-    }
+    const best = tgt.active ? pickTarget(arr, tgt, camera, aspect.x, aspect.y) : -1;
 
     const w = rig.weights;
     let any = false;
@@ -344,12 +321,10 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
     const prevAlpha = gl.getClearAlpha();
     gl.getClearColor(_clear);
     gl.setClearColor(0x000000, 0);
-    rig.maskScene.matrixWorldAutoUpdate = false;
     gl.setRenderTarget(rig.rtA);
     gl.clear(true, false, false);
     gl.render(rig.maskScene, camera);
     const sigmaTaps = BLUR_TAPS / 2.5;
-    rig.blurMat.uniforms.uSigma!.value = sigmaTaps;
     const spread = Math.max(1, (HUG_SIGMA * mh) / sigmaTaps);
     rig.blurMat.uniforms.uSrc!.value = rig.rtA.texture;
     (rig.blurMat.uniforms.uStep!.value as THREE.Vector2).set(spread / mw, 0);
@@ -364,12 +339,12 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
   });
 
   return (
-    <mesh ref={meshRef} renderOrder={-1}>
+    <mesh ref={meshRef} renderOrder={-1} position={[0, 0, PLANE_Z]}>
       <planeGeometry args={[1, 1]} />
       <shaderMaterial
         ref={matRef}
         uniforms={uniforms}
-        vertexShader={VERTEX}
+        vertexShader={BLOB_VERTEX}
         fragmentShader={FRAGMENT}
         transparent
         depthTest={false}

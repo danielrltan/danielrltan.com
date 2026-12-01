@@ -41,12 +41,9 @@ export default defineConfig({
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("@react-three/drei")) return "drei";
           if (id.includes("gsap")) return "gsap";
-          if (
-            id.includes("@react-three") ||
-            id.includes("three-stdlib") ||
-            id.includes("/three/")
-          )
-            return "three";
+          if (id.includes("@react-three") || id.includes("three-stdlib")) return "r3f";
+          if (id.includes("/three/examples/")) return undefined;
+          if (id.includes("/three/")) return "three";
           if (id.includes("lucide-react")) return "icons";
           if (
             id.includes("/react/") ||

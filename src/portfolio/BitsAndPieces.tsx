@@ -10,8 +10,8 @@ import { useMedia } from "../useMedia";
 import { useSectionCanvasMount } from "../useSectionCanvasMount";
 import { HonoursPodium, type PodiumBuild } from "./honours/HonoursPodium";
 import { useIdleGate } from "./honours/useIdleGate";
-import { refreshScrollOnLoaderLift, requestScrollRefresh } from "./scrollRefresh";
-import { oneShot, seamBus, smooth, softHold, useSeam } from "../seams";
+import { requestScrollRefresh } from "./scrollRefresh";
+import { oneShot, smooth, softHold, useSeam } from "../seams";
 import { ENTRIES, TOTAL_GRANTS_USD, TOTAL_WINS, TOTAL_LEADERSHIP, formatMoney, type Entry } from "./honoursData";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -78,39 +78,25 @@ function BpTile({ entry }: { entry: Entry }) {
 function CountUp({ to, format = "int" }: { to: number; format?: CountFormat }) {
   const initial = reducedMotion.value ? to : 0;
   return (
-    <span aria-hidden data-count-to={to} data-count-format={format}>
-      {FORMATS[format](initial)}
-    </span>
+    <>
+      <span className="sr-only">{FORMATS[format](to)}</span>
+      <span aria-hidden data-count-to={to} data-count-format={format}>
+        {FORMATS[format](initial)}
+      </span>
+    </>
   );
 }
 
 function runCountUps(root: Element): () => void {
-  const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-count-to]")).map(
-    (el) => ({
-      el,
-      to: Number(el.dataset.countTo) || 0,
-      fmt: FORMATS[el.dataset.countFormat as CountFormat] ?? FORMATS.int,
-      last: el.textContent ?? "",
-    }),
-  );
-  const write = (t: number) => {
-    for (const n of nodes) {
-      const text = n.fmt(Math.round(n.to * t));
-      if (text !== n.last) {
-        n.last = text;
-        n.el.textContent = text;
-      }
-    }
-  };
   if (reducedMotion.value) {
-    write(1);
+    writeCounts(root, 1);
     return () => {};
   }
   let raf = 0;
   const start = performance.now();
   const tick = (now: number) => {
     const t = Math.min(1, Math.max(0, (now - start) / COUNT_UP_MS));
-    write(ease.outCubic(t));
+    writeCounts(root, ease.outCubic(t));
     if (t < 1) raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -174,7 +160,6 @@ export function BitsAndPieces() {
   const setBuild = (p: number) => {
     build.p = p;
     build.scene?.setProgress(p);
-    seamBus.podiumP = p;
   };
   useSeam(
     narrow
@@ -267,9 +252,7 @@ export function BitsAndPieces() {
     }
     if (!el || !stage) return;
     const hold = softHold({ id: "bp-pin", section: el, stage });
-    const stopLoaderWatch = refreshScrollOnLoaderLift();
     return () => {
-      stopLoaderWatch();
       hold.kill();
     };
   }, [narrow]);
@@ -327,30 +310,21 @@ export function BitsAndPieces() {
       </header>
 
       <dl className="bp-stats" data-reveal="">
-        <div
-          className="bp-stat"
-          aria-label={`${formatMoney(TOTAL_GRANTS_USD)} in awards and funding`}
-        >
+        <div className="bp-stat">
           <dd className="bp-stat-num">
             <CountUp to={TOTAL_GRANTS_USD} format="money" />
           </dd>
           <dt className="bp-stat-label">in awards &amp; funding</dt>
         </div>
         <div className="bp-stat-rule" aria-hidden />
-        <div
-          className="bp-stat"
-          aria-label={`${TOTAL_WINS} competition placements`}
-        >
+        <div className="bp-stat">
           <dd className="bp-stat-num">
             <CountUp to={TOTAL_WINS} />
           </dd>
           <dt className="bp-stat-label">competition placements</dt>
         </div>
         <div className="bp-stat-rule" aria-hidden />
-        <div
-          className="bp-stat"
-          aria-label={`${TOTAL_LEADERSHIP} leadership roles`}
-        >
+        <div className="bp-stat">
           <dd className="bp-stat-num">
             <CountUp to={TOTAL_LEADERSHIP} />
           </dd>

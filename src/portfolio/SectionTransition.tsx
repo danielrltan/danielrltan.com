@@ -3,8 +3,6 @@ import { EASE_CSS, reducedMotion } from "../motion";
 import { SEAM_MQ, mountSeam, oneShot, seg, ease } from "../seams";
 import "./section-transition.css";
 
-const DRUM_FACES = 3 as 3 | 1;
-
 const CLICK_1: [number, number] = [0.3, 0.48];
 const CLICK_2: [number, number] = [0.58, 0.76];
 
@@ -19,15 +17,11 @@ const readRm = () => reducedMotion.value;
 export function SectionTransition() {
   const ref = useRef<HTMLElement>(null);
   const reduced = useSyncExternalStore(subscribeRm, readRm, () => false);
-  const faces = DRUM_FACES === 3 && !reduced ? 3 : 1;
+  const faces = reduced ? 1 : 3;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      el.classList.remove("is-paused");
-      return;
-    }
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         el.classList.toggle("is-paused", !entry.isIntersecting);
@@ -40,7 +34,7 @@ export function SectionTransition() {
   useEffect(() => {
     const el = ref.current;
     const drum = el?.querySelector<HTMLElement>(".st-drum");
-    if (!el || !drum || DRUM_FACES !== 3) return;
+    if (!el || !drum) return;
 
     const setMode = (m: "3d" | "flip" | null) => {
       if (m === null) delete el.dataset.drum;
@@ -163,7 +157,7 @@ export function SectionTransition() {
   );
 
   return (
-    <section ref={ref} className="section-transition is-paused" aria-hidden="true" data-seam-stack={DRUM_FACES === 3 ? "" : undefined}>
+    <section ref={ref} className="section-transition is-paused" aria-hidden="true" data-seam-stack="">
       <div className="st-drum">{Array.from({ length: faces }, (_, k) => face(k))}</div>
     </section>
   );

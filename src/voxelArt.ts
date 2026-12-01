@@ -1,8 +1,8 @@
-export const SVG_PX = 32 / 151;
+const SVG_PX = 32 / 151;
 export const VOXEL = 1.9;
 
 type Pt = [number, number];
-export type Cells = Pt[];
+type Cells = Pt[];
 
 function inPoly(x: number, y: number, poly: Pt[]) {
   let inside = false;
@@ -86,9 +86,23 @@ export interface Pose {
 }
 
 const WALLS = ["#ff7a2e", "#e04800", "#c23d00", "#8f2a00"];
-export const CHAR = "#1b1b1f";
+const CHAR = "#1b1b1f";
 const LAYERS = 5;
 const F = 220;
+
+export const REST_POSE: Pose = { rx: 0.42, ry: -0.6, depth: 1, scale: 1 };
+
+function project(pose: Pose, ox = 0, oy = 0) {
+  const cxr = Math.cos(pose.rx), sxr = Math.sin(pose.rx), cyr = Math.cos(pose.ry), syr = Math.sin(pose.ry);
+  return (x: number, y: number, z: number): Pt => {
+    const x1 = x * cyr + z * syr;
+    const z1 = -x * syr + z * cyr;
+    const y2 = y * cxr - z1 * sxr;
+    const z2 = y * sxr + z1 * cxr;
+    const k = F / (F - z2);
+    return [ox + x1 * k, oy + y2 * k];
+  };
+}
 
 export function drawVoxels(
   ctx: CanvasRenderingContext2D,
@@ -100,17 +114,9 @@ export function drawVoxels(
   opts: { face?: string; walls?: string[]; shadow?: boolean; lift?: number } = {},
 ) {
   if (!cells.length) return;
-  const cxr = Math.cos(pose.rx), sxr = Math.sin(pose.rx), cyr = Math.cos(pose.ry), syr = Math.sin(pose.ry);
   const U = VOXEL * pose.scale;
   const lift = opts.lift ?? 0;
-  const P = (x: number, y: number, z: number): Pt => {
-    const x1 = x * cyr + z * syr;
-    const z1 = -x * syr + z * cyr;
-    const y2 = y * cxr - z1 * sxr;
-    const z2 = y * sxr + z1 * cxr;
-    const k = F / (F - z2);
-    return [ox + x1 * k, oy + y2 * k];
-  };
+  const P = project(pose, ox, oy);
   const setLayer = (z: number) => {
     const o = P(0, 0, z), ex = P(U, 0, z), ey = P(0, U, z);
     ctx.setTransform(dpr * (ex[0] - o[0]), dpr * (ex[1] - o[1]), dpr * (ey[0] - o[0]), dpr * (ey[1] - o[1]), dpr * o[0], dpr * o[1]);
@@ -181,16 +187,8 @@ function rasterPoly(poly: Pt[]): Cells {
 }
 
 export function sparkBar(a: number, r0: number, len: number, w0: number, w1: number, pose: Pose, lift = 0): Cells {
-  const cxr = Math.cos(pose.rx), sxr = Math.sin(pose.rx), cyr = Math.cos(pose.ry), syr = Math.sin(pose.ry);
   const U = VOXEL * pose.scale;
-  const P = (x: number, y: number, z: number): Pt => {
-    const x1 = x * cyr + z * syr;
-    const z1 = -x * syr + z * cyr;
-    const y2 = y * cxr - z1 * sxr;
-    const z2 = y * sxr + z1 * cxr;
-    const k = F / (F - z2);
-    return [x1 * k, y2 * k];
-  };
+  const P = project(pose);
   const o = P(0, 0, lift), ex = P(U, 0, lift), ey = P(0, U, lift);
   const m00 = ex[0] - o[0], m10 = ex[1] - o[1], m01 = ey[0] - o[0], m11 = ey[1] - o[1];
   const det = m00 * m11 - m01 * m10;

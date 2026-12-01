@@ -20,7 +20,7 @@ export const HOBBIES: readonly Hobby[] = [
   { id: "ski",      file: "ski.glb",      label: "Skiing",       caption: "blue light, edges biting, the mountain quiet under it all." },
 ];
 
-export interface HobbiesMotion {
+interface HobbiesMotion {
   arrival: number;
   doors: number;
   labels: number;

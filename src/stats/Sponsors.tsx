@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Download, KeyRound, X } from "lucide-react";
-import { KeyError } from "./data";
+import { KeyError, lsGet, lsSet } from "./data";
 import { Tiles } from "./Insights";
 import { panelName } from "./sponsor/boards";
 import { aspectOf, drawFace } from "./sponsor/face";
@@ -70,20 +70,6 @@ const ERR: Record<string, string> = {
   paid: "Stripe already took a payment for this auction from a bid no longer on top. Nobody was charged: refund it in Stripe, then approve again.",
 };
 const errText = (e: unknown) => (e instanceof KeyError ? "Key rejected" : ERR[String((e as Error)?.message)] ?? `Failed: ${String((e as Error)?.message ?? e)}`);
-
-function lsGet(k: string) {
-  try {
-    return localStorage.getItem(k) ?? "";
-  } catch {
-    return "";
-  }
-}
-function lsSet(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-  }
-}
 
 const panelIn = (r: SpRow, k: Filter, now: number) =>
   k === "all" ||
@@ -437,7 +423,7 @@ function CourtCard({ r, keyVal, st, run, fresh }: { r: BbRow; keyVal: string; st
 
 const csvCell = (v: unknown) => {
   const t = v == null ? "" : String(v);
-  const f = /^[=+\-@\t]/.test(t);
+  const f = /^[=+\-@\t\r]/.test(t);
   return /[",\n\r]/.test(t) || f ? '"' + (f ? "'" : "") + t.replace(/"/g, '""') + '"' : t;
 };
 function downloadCsv(sp: SpData | null, bb: BbData | null) {

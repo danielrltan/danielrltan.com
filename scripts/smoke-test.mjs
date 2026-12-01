@@ -97,12 +97,10 @@ function dialStateInPage() {
   return { label, aria: m ? m[1].trim() : "" };
 }
 
-async function runScenario(browser, name, { viewport, mobile, query }) {
+async function runScenario(browser, name, { viewport, query }) {
   console.log(`\n== ${name} (${viewport.width}x${viewport.height}) ==`);
   const context = await browser.newContext({
     viewport,
-    isMobile: mobile,
-    hasTouch: mobile,
     deviceScaleFactor: 1,
   });
   const page = await context.newPage();
@@ -188,90 +186,65 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   }
   for (const s of SECTIONS.slice(1)) check(seen.has(s), `dial reached: ${s}`);
 
-  if (!mobile) {
-    const spacers = await page.evaluate(() => document.querySelectorAll(".pin-spacer").length);
-    check(spacers === 0, `no GSAP pin-spacers on the page (${spacers})`);
-    const aboutTop = await page.evaluate(() => {
-      const el = document.querySelector(".portfolio-about");
-      return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : null;
-    });
-    const aboutAt = async (y) => {
-      await page.evaluate((yy) => window.scrollTo(0, yy), y);
-      await settleScroll(page);
-      await waitFrames(page, 2);
-      return page.evaluate(() => ({
-        y: Math.round(window.scrollY),
-        top: document.querySelector(".portfolio-about .about-stage")?.getBoundingClientRect().top ?? null,
-      }));
-    };
-    const a0 = aboutTop == null ? null : await aboutAt(aboutTop);
-    const a1 = aboutTop == null ? null : await aboutAt(aboutTop + Math.round(vh * 0.5));
-    check(
-      !!a0 && !!a1 && a0.top != null && a1.top != null && a1.y - a0.y >= vh * 0.4 && Math.abs(a1.top - a0.top) <= 1,
-      `About holds still under the Projects sheet (${a0 && a1 ? `y ${a0.y} -> ${a1.y}: top ${a0.top?.toFixed(1)} -> ${a1.top?.toFixed(1)}` : "no About"})`,
-    );
-  }
+  const spacers = await page.evaluate(() => document.querySelectorAll(".pin-spacer").length);
+  check(spacers === 0, `no GSAP pin-spacers on the page (${spacers})`);
+  const aboutTop = await page.evaluate(() => {
+    const el = document.querySelector(".portfolio-about");
+    return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : null;
+  });
+  const aboutAt = async (y) => {
+    await page.evaluate((yy) => window.scrollTo(0, yy), y);
+    await settleScroll(page);
+    await waitFrames(page, 2);
+    return page.evaluate(() => ({
+      y: Math.round(window.scrollY),
+      top: document.querySelector(".portfolio-about .about-stage")?.getBoundingClientRect().top ?? null,
+    }));
+  };
+  const a0 = aboutTop == null ? null : await aboutAt(aboutTop);
+  const a1 = aboutTop == null ? null : await aboutAt(aboutTop + Math.round(vh * 0.5));
+  check(
+    !!a0 && !!a1 && a0.top != null && a1.top != null && a1.y - a0.y >= vh * 0.4 && Math.abs(a1.top - a0.top) <= 1,
+    `About holds still under the Projects sheet (${a0 && a1 ? `y ${a0.y} -> ${a1.y}: top ${a0.top?.toFixed(1)} -> ${a1.top?.toFixed(1)}` : "no About"})`,
+  );
 
-  const macJumped = !mobile && (await page.evaluate(async () => {
+  const macJumped = await page.evaluate(async () => {
     const j = window.__scroll?.jumpToSection;
     if (!j) return false;
     await j("Projects", { immediate: true });
     return true;
-  }));
+  });
   if (macJumped) {
     await sleep(300);
     console.log(`  info Projects landing via jumpToSection: y=${await page.evaluate(() => Math.round(window.scrollY))}`);
   } else await scrollToSelector(page, ".portfolio-mac");
-  if (!mobile) await waitFor(page, () => !!document.querySelector(".portfolio-mac canvas"), { timeout: 10_000 });
-  else await sleep(1500);
+  await waitFor(page, () => !!document.querySelector(".portfolio-mac canvas"), { timeout: 10_000 });
   const macIn = await page.evaluate(() => ({
     canvas: !!document.querySelector(".portfolio-mac canvas"),
-    accordion: document.querySelectorAll(".portfolio-mac .mac-acc-head").length,
   }));
-  if (mobile) check(macIn.accordion >= 4 || macIn.canvas, `Projects mobile accordion rendered (${macIn.accordion} items)`);
-  else check(macIn.canvas, "Projects canvas mounted in view");
+  check(macIn.canvas, "Projects canvas mounted in view");
   await scrollToSelector(page, ".other-pin-wrap");
   check(
     await waitFor(page, () => !!document.querySelector(".other-pin-wrap canvas"), { timeout: 10_000 }),
     "Play canvas mounted in view",
   );
   await scrollToSelector(page, ".keypad-section");
-  if (mobile) await sleep(1500);
-  if (!mobile) {
-    check(
-      await waitFor(page, () => !!document.querySelector(".keypad-section canvas"), { timeout: 10_000 }),
-      "Contact keypad canvas mounted in view",
-    );
-  } else {
-    const chips = await page.evaluate(
-      () => document.querySelectorAll(".keypad-contact-chip").length,
-    );
-    check(chips >= 4, `mobile contact chips rendered (${chips})`);
-  }
+  check(
+    await waitFor(page, () => !!document.querySelector(".keypad-section canvas"), { timeout: 10_000 }),
+    "Contact keypad canvas mounted in view",
+  );
 
   await scrollToSelector(page, ".portfolio-bp");
   for (let step = 0; step < 6; step++) {
     await page.evaluate((dy) => window.scrollBy(0, dy), Math.round(vh * 0.45));
     await sleep(350);
-    if (!mobile) await waitFrames(page, 2);
+    await waitFrames(page, 2);
   }
-  if (!mobile) {
-    await waitFor(page, () => {
-      const all = [...document.querySelectorAll(".portfolio-bp .bp-tile")];
-      return all.length === 0 || all.every((t) => t.classList.contains("is-revealed"));
-    }, { timeout: 8000 });
-  } else await sleep(800);
-  const tiles = await page.evaluate(() => {
+  await waitFor(page, () => {
     const all = [...document.querySelectorAll(".portfolio-bp .bp-tile")];
-    return {
-      total: all.length,
-      revealed: all.filter((t) => t.classList.contains("is-revealed")).length,
-      visible: all.filter((t) => parseFloat(getComputedStyle(t).opacity) > 0.99).length,
-    };
-  });
-  if (mobile) {
-    check(tiles.total > 0 && tiles.visible === tiles.total, `all Honours tiles visible (${tiles.visible}/${tiles.total})`);
-  } else {
+    return all.length === 0 || all.every((t) => t.classList.contains("is-revealed"));
+  }, { timeout: 8000 });
+  {
     await scrollToSelector(page, ".portfolio-bp");
     const podium = await waitFor(page, () => !!document.querySelector(".bp-podium-canvas"), { timeout: 10_000 });
     check(podium, "Honours podium canvas mounted");
@@ -318,13 +291,10 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     for (const fy of [0.5, 0.62, 0.42, 0.72]) for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) pts.push([Math.round(vw * fx), Math.round(vh * fy)]);
     let opened = false;
     for (const [x, y] of pts) {
-      if (mobile) await page.touchscreen.tap(x, y);
-      else {
-        await page.mouse.move(x, y);
-        await sleep(200);
-        if (!(await page.evaluate(() => document.body.style.cursor === "pointer"))) continue;
-        await page.mouse.click(x, y);
-      }
+      await page.mouse.move(x, y);
+      await sleep(200);
+      if (!(await page.evaluate(() => document.body.style.cursor === "pointer"))) continue;
+      await page.mouse.click(x, y);
       opened = await waitFor(page, () => document.querySelector(".recents-focus")?.classList.contains("is-open") === true, { timeout: 1500 });
       if (opened) break;
     }
@@ -332,19 +302,15 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     if (opened) {
       const locked = await page.evaluate(() => document.documentElement.style.overflow === "hidden");
       check(locked, "Recents focus view locks scroll");
-      if (mobile) await page.touchscreen.tap(8, Math.round(vh * 0.97));
-      else await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
       const closed = await waitFor(page, () =>
         !document.querySelector(".recents-focus")?.classList.contains("is-open") &&
         document.documentElement.style.overflow !== "hidden", { timeout: 3000 });
-      check(closed, `Recents focus view closes (${mobile ? "backdrop tap" : "Escape"}) and unlocks scroll`);
+      check(closed, "Recents focus view closes (Escape) and unlocks scroll");
     }
     const y0 = await page.evaluate(() => window.scrollY);
-    if (mobile) await page.evaluate((dy) => window.scrollBy(0, dy), vh);
-    else {
-      await page.mouse.move(Math.round(vw / 2), Math.round(vh / 2));
-      for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 300); await sleep(120); }
-    }
+    await page.mouse.move(Math.round(vw / 2), Math.round(vh / 2));
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 300); await sleep(120); }
     await settleScroll(page);
     const y1 = await page.evaluate(() => window.scrollY);
     check(y1 > y0 + 100, `page scrolls over the Recents plane (+${Math.round(y1 - y0)}px)`);
@@ -376,16 +342,7 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   }
 
   await scrollToSelector(page, ".portfolio-work");
-  const workToggle = mobile
-    ? await page.evaluate(() => {
-        const btns = [...document.querySelectorAll(".portfolio-work button[aria-expanded]")];
-        const collapsed = btns.find((b) => b.getAttribute("aria-expanded") === "false");
-        if (!collapsed) return { found: false };
-        collapsed.click();
-        return { found: true, id: collapsed.getAttribute("aria-controls") };
-      })
-    : { found: false };
-  if (!mobile) {
+  {
     const roles = await page.evaluate(() => {
       const btns = [...document.querySelectorAll(".portfolio-work button[aria-expanded]")];
       return {
@@ -414,40 +371,10 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     }
     check(cycled && expandsAfter > expandsBefore, `work role collapses then re-expands on click (work_expand ${expandsBefore} -> ${expandsAfter})`);
   }
-  if (mobile) check(workToggle.found, "work accordion has a collapsed role");
-  if (workToggle.found) {
-    const isOpen = await waitFor(
-      page,
-      new Function(
-        `const b = document.querySelector('[aria-controls="${workToggle.id}"]'); return b?.getAttribute("aria-expanded") === "true";`,
-      ),
-      { timeout: 3000 },
-    );
-    check(isOpen, "work role expands on click");
-  }
 
   await scrollToSelector(page, ".portfolio-mac");
   await sleep(800);
-  if (mobile) {
-    const acc = await page.evaluate(() => {
-      const head = [...document.querySelectorAll(".portfolio-mac .mac-acc-head[aria-expanded]")]
-        .find((h) => h.getAttribute("aria-expanded") === "false");
-      if (!head) return null;
-      head.click();
-      return head.getAttribute("aria-controls");
-    });
-    check(!!acc, "mobile project accordion present");
-    if (acc) {
-      const open = await waitFor(
-        page,
-        new Function(`return document.querySelector('[aria-controls="${acc}"]')?.getAttribute("aria-expanded") === "true";`),
-        { timeout: 3000 },
-      );
-      check(open, "mobile project accordion expands");
-    }
-    const posters = await page.evaluate(() => document.querySelectorAll(".portfolio-mac .mac-acc-video").length);
-    check(posters === 2, `mobile project accordion has demo-video posters (${posters})`);
-  } else {
+  {
     const openBtn = page.getByRole("button", { name: /Open .* detail/ }).first();
     const hasOpen = (await openBtn.count()) > 0;
     check(hasOpen, "project 'Open … detail' control present");
@@ -493,11 +420,7 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   }
 
   await scrollToSelector(page, ".portfolio-work");
-  if (mobile) {
-    await page.locator(".snc-dial").first().evaluate((el) => el.click());
-  } else {
-    await page.keyboard.press("m");
-  }
+  await page.keyboard.press("m");
   const menuOpen = await waitFor(
     page,
     () => document.querySelector('.navx-spill-root[data-open="true"]') != null,
@@ -565,7 +488,7 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
     const atEnd = await layerState();
     const idle = (s) => s && s.vis === "hidden" && s.kids === 0;
     check(
-      mobile ? (!atTop || idle(atTop)) && (!atEnd || idle(atEnd)) : idle(atTop) && idle(atEnd),
+      idle(atTop) && idle(atEnd),
       `seam overlay idle at rest (top ${JSON.stringify(atTop)}, end ${JSON.stringify(atEnd)})`,
     );
     const end = await page.evaluate(() => {
@@ -580,12 +503,10 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
         printed: rows.filter((r) => r.classList.contains("is-printed")).length,
       };
     });
-    if (!mobile) {
-      check(
-        end.holdTop != null && Math.abs(end.holdTop) <= 1 && end.footTop != null && end.footTop > 0,
-        `keypad stays in view under the footer (y ${end.y}: keypad top ${end.holdTop?.toFixed(1)}, footer top ${end.footTop})`,
-      );
-    }
+    check(
+      end.holdTop != null && Math.abs(end.holdTop) <= 1 && end.footTop != null && end.footTop > 0,
+      `keypad stays in view under the footer (y ${end.y}: keypad top ${end.holdTop?.toFixed(1)}, footer top ${end.footTop})`,
+    );
     check(end.rows > 0 && end.printed === end.rows, `footer rows printed at page end (${end.printed}/${end.rows})`);
   }
 
@@ -596,13 +517,15 @@ async function runScenario(browser, name, { viewport, mobile, query }) {
   check(brokenImgs.length === 0, `all ${imgs.length} <img> loaded${brokenImgs.length ? ": " + brokenImgs.map((i) => i.src).join(", ") : ""}`);
   for (const path of ["resume/Daniel_Tan_Resume.pdf", "photos/manifest.json", "signature.json", "site.webmanifest", "sitemap.xml", "robots.txt"]) {
     const r = await page.request.get(new globalThis.URL(path, URL).toString());
-    check(r.ok(), `asset 200: /${path}`);
+    const html = (r.headers()["content-type"] || "").includes("text/html");
+    check(r.ok() && !html, `asset 200: /${path}`);
   }
   const manifest = await (await page.request.get(new globalThis.URL("photos/manifest.json", URL).toString())).json();
   let photoFails = 0;
   for (const p of manifest) {
     const r = await page.request.head(new globalThis.URL(p.src, URL).toString());
-    if (!r.ok()) photoFails++;
+    const html = (r.headers()["content-type"] || "").includes("text/html");
+    if (!r.ok() || html) photoFails++;
   }
   check(photoFails === 0, `all ${manifest.length} manifest photos resolve`);
 
@@ -780,7 +703,8 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   check(broken.length === 0, `all ${imgs.length} loaded <img> intact${broken.length ? ": " + broken.map((i) => i.src).join(", ") : ""}`);
   for (const path of ["resume/Daniel_Tan_Resume.pdf", "mac.glb", "render.webp", "hobbies/glove.glb"]) {
     const r = await page.request.get(new globalThis.URL(path, URL).toString());
-    check(r.ok(), `asset 200: /${path}`);
+    const html = (r.headers()["content-type"] || "").includes("text/html");
+    check(r.ok() && !html, `asset 200: /${path}`);
   }
 
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
@@ -838,7 +762,7 @@ const browser = await chromium.launch({
 });
 try {
   const q = TIER ? `tier=${TIER}` : "";
-  await runScenario(browser, "desktop", { viewport: { width: 1440, height: 900 }, mobile: false, query: q });
+  await runScenario(browser, "desktop", { viewport: { width: 1440, height: 900 }, query: q });
   await runPhoneScenario(browser, "mobile", { viewport: { width: 390, height: 844 }, query: q });
   await runAdminScenario(browser);
 } finally {

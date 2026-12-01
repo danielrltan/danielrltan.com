@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "../../motion";
-import { createPodiumScene, type PodiumEntry, type PodiumScene } from "./podiumScene";
-
-export interface HonoursEntry extends PodiumEntry {
-  blurb?: string;
-}
+import { createPodiumScene, type PodiumScene } from "./podiumScene";
+import type { Entry } from "../honoursData";
 
 export interface PodiumBuild {
   p: number;
@@ -16,7 +13,7 @@ export function HonoursPodium({
   active,
   build,
 }: {
-  entries: readonly HonoursEntry[];
+  entries: readonly Entry[];
   active: boolean;
   build: PodiumBuild;
 }) {

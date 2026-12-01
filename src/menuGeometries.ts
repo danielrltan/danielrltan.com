@@ -33,7 +33,7 @@ function rectShape(x: number, y: number, w: number, h: number): THREE.Shape {
   return s;
 }
 
-export function houseGeom(): THREE.BufferGeometry {
+function houseGeom(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(-0.5, -0.45);
   s.lineTo(-0.5, 0.12);
@@ -45,7 +45,7 @@ export function houseGeom(): THREE.BufferGeometry {
   return icon(s);
 }
 
-export function questionGeom(): THREE.BufferGeometry {
+function questionGeom(): THREE.BufferGeometry {
   const cx = 0;
   const cy = 0.3;
   const ro = 0.4;
@@ -59,21 +59,21 @@ export function questionGeom(): THREE.BufferGeometry {
   return icon([hook, dot]);
 }
 
-export function macGeom(): THREE.BufferGeometry {
+function macGeom(): THREE.BufferGeometry {
   const screen = rectShape(-0.5, -0.08, 1.0, 0.72);
   const neck = rectShape(-0.09, -0.32, 0.18, 0.28);
   const base = rectShape(-0.32, -0.46, 0.64, 0.16);
   return icon([screen, neck, base]);
 }
 
-export function briefcaseGeom(): THREE.BufferGeometry {
+function briefcaseGeom(): THREE.BufferGeometry {
   const body = rectShape(-0.55, -0.42, 1.1, 0.74);
   const handle = rectShape(-0.2, 0.32, 0.4, 0.18);
   handle.holes.push(rect(-0.12, 0.32, 0.24, 0.1));
   return icon([body, handle]);
 }
 
-export function playGeom(): THREE.BufferGeometry {
+function playGeom(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(-0.4, 0.5);
   s.lineTo(0.56, 0);
@@ -82,7 +82,7 @@ export function playGeom(): THREE.BufferGeometry {
   return icon(s);
 }
 
-export function trophyGeom(): THREE.BufferGeometry {
+function trophyGeom(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(-0.32, 0.56);
   s.lineTo(0.32, 0.56);
@@ -107,7 +107,7 @@ export function trophyGeom(): THREE.BufferGeometry {
   return icon([s, lh, rh]);
 }
 
-export function cameraGeom(): THREE.BufferGeometry {
+function cameraGeom(): THREE.BufferGeometry {
   const body = rectShape(-0.62, -0.34, 1.24, 0.64);
   const lensHole = new THREE.Path();
   lensHole.absarc(0, -0.02, 0.26, 0, Math.PI * 2, true);
@@ -118,7 +118,7 @@ export function cameraGeom(): THREE.BufferGeometry {
   return icon([body, hump, flash, shutter]);
 }
 
-export function planeGeom(): THREE.BufferGeometry {
+function planeGeom(): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0.58, 0);
   s.lineTo(-0.52, 0.46);
@@ -147,7 +147,6 @@ export function getMenuGeometry(i: number): THREE.BufferGeometry {
   if (!g) {
     const build = MENU_GEOM_BUILDERS[i] ?? houseGeom;
     g = build();
-    g.computeBoundingSphere();
     menuGeomCache[i] = g;
   }
   return g;

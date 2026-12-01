@@ -220,13 +220,11 @@ const _eSway = new THREE.Euler(0, 0, 0, "XYZ");
 const _vTmp = new THREE.Vector3();
 
 type Body = {
-  id: string;
   index: number;
   home: THREE.Vector3;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   radius: number;
-  scale: number;
   anim: BodyAnim;
 };
 
@@ -359,7 +357,7 @@ function HobbyMesh({
       {normalizedScene ? (
         <primitive object={normalizedScene} />
       ) : (
-        <mesh castShadow={false} receiveShadow={false}>
+        <mesh>
           <PlaceholderMesh kind={layout.placeholder} size={0.78} />
           {isTouch ? (
             <meshStandardMaterial
@@ -578,13 +576,11 @@ function SceneInner({
         const tr = resolveTransform(h.id, mobile);
         const home = new THREE.Vector3(tr.pos[0], tr.pos[1], tr.pos[2]);
         return {
-          id: h.id,
           index: i,
           home,
           pos: home.clone(),
           vel: new THREE.Vector3(),
           radius: L.radius,
-          scale: tr.scale,
           anim: makeAnim(h.id),
         };
       }),

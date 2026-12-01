@@ -4,54 +4,6 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 export const bayer4 = (i: number, j: number) => BAYER4[mod(j, 4) * 4 + mod(i, 4)]!;
 
-const BAYER2 = [0, 2, 3, 1];
-const BAYER8: number[] = (() => {
-  const t: number[] = [];
-  for (let j = 0; j < 8; j++)
-    for (let i = 0; i < 8; i++) t.push(4 * BAYER4[(j % 4) * 4 + (i % 4)]! + BAYER2[(j >> 2) * 2 + (i >> 2)]!);
-  return t;
-})();
-export const bayer8 = (i: number, j: number) => BAYER8[mod(j, 8) * 8 + mod(i, 8)]!;
-
-export function hash2(i: number, j: number): number {
-  let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
-export const snap = (x: number, cell: number) => (cell > 0 ? Math.round(x / cell) * cell : x);
-
-const inside = (i: number, j: number, n: number) => (i + 0.5) * (i + 0.5) + (j + 0.5) * (j + 0.5) <= n * n;
-
-export function columnHeights(n: number): number[] {
-  const h: number[] = [];
-  for (let i = 0; i < n; i++) {
-    let k = 0;
-    while (inside(i, k, n)) k++;
-    h.push(k);
-  }
-  return h;
-}
-
-export function pixelCircle(rCells: number, cell = 1): Array<[number, number]> {
-  const n = rCells;
-  const h = columnHeights(n);
-  const q: Array<[number, number]> = [[0, h[0]!]];
-  for (let i = 0; i < n; i++) {
-    const hi = h[i]!;
-    const next = i + 1 < n ? h[i + 1]! : 0;
-    q.push([i + 1, hi]);
-    if (next !== hi) q.push([i + 1, next]);
-  }
-  const pts: Array<[number, number]> = [];
-  for (const [x, y] of q) pts.push([x, -y]);
-  for (let i = q.length - 2; i >= 0; i--) pts.push([q[i]![0], q[i]![1]]);
-  for (let i = 1; i < q.length; i++) pts.push([-q[i]![0], q[i]![1]]);
-  for (let i = q.length - 2; i > 0; i--) pts.push([-q[i]![0], -q[i]![1]]);
-  return cell === 1 ? pts : pts.map(([x, y]) => [x * cell, y * cell]);
-}
-
 type RGB = readonly [number, number, number];
 export interface CellMaskOpts {
   w: number;

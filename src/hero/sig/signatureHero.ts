@@ -278,6 +278,7 @@ export class SignatureHero {
   layout = (): void => {
     const W = Math.max(1, this.o.host.clientWidth);
     const H = Math.max(1, this.o.host.clientHeight);
+    if (W === this.W && H === this.H && this.bgRT) return;
     this.W = W;
     this.H = H;
     this.renderer.setSize(W, H, false);

@@ -3,7 +3,6 @@ export interface SectionEntry {
   label: string;
   selector: string;
   pinId?: string;
-  jumpProgress?: number;
 }
 
 export const SECTION_REGISTRY: SectionEntry[] = [

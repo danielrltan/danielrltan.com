@@ -5,6 +5,43 @@ import { track } from "../analytics";
 import { lockScroll, unlockScroll } from "../scroll";
 import "./theater.css";
 
+export function ProjectLinks({
+  p,
+  className,
+  repoClassName = className,
+}: {
+  p: MacProject;
+  className: string;
+  repoClassName?: string;
+}) {
+  return (
+    <>
+      {p.liveHref && (
+        <a
+          className={className}
+          href={p.liveHref}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => track("project_link", { project: p.title, type: "live" })}
+        >
+          {liveLinkLabel(p.liveHref)} <span aria-hidden="true">→</span>
+        </a>
+      )}
+      {p.repoHref && (
+        <a
+          className={repoClassName}
+          href={p.repoHref}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => track("project_link", { project: p.title, type: "repo" })}
+        >
+          Source <span aria-hidden="true">→</span>
+        </a>
+      )}
+    </>
+  );
+}
+
 export function ProjectTheater({
   project,
   onClose,
@@ -121,28 +158,7 @@ export function ProjectTheater({
               </ul>
             )}
             <div className="theater-links">
-              {p.liveHref && (
-                <a
-                  className="theater-link"
-                  href={p.liveHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => track("project_link", { project: p.title, type: "live" })}
-                >
-                  {liveLinkLabel(p.liveHref)} <span aria-hidden="true">→</span>
-                </a>
-              )}
-              {p.repoHref && (
-                <a
-                  className="theater-link theater-link-o"
-                  href={p.repoHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => track("project_link", { project: p.title, type: "repo" })}
-                >
-                  Source <span aria-hidden="true">→</span>
-                </a>
-              )}
+              <ProjectLinks p={p} className="theater-link" repoClassName="theater-link theater-link-o" />
             </div>
           </div>
         </div>

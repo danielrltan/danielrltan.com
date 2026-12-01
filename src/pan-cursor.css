@@ -55,8 +55,4 @@ html.pan-scrolling .moveable-cursor {
   .pan-cursor__pop {
     animation: none;
   }
-  .pan-cursor__art.is-down,
-  .pan-cursor__art.is-up {
-    animation: none;
-  }
 }

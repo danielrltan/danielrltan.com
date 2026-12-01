@@ -97,23 +97,21 @@ export const MAC_PROJECTS: MacProject[] = [
 
 export interface SkillLogo {
   label: string;
-  color: string;
-  cat: string;
-  radius?: number;
-  yOffset?: number;
+  radius: number;
+  yOffset: number;
 }
 
 export const SKILL_LOGOS: SkillLogo[] = [
-  { label: "React",      cat: "LIB",   color: "#61DAFB", radius: 3.00, yOffset:  0.42 },
-  { label: "TypeScript", cat: "LANG",  color: "#3178C6", radius: 2.90, yOffset: -0.42 },
-  { label: "Three.js",   cat: "3D",    color: "#0d0e10", radius: 3.00, yOffset:  0.42 },
-  { label: "R3F",        cat: "3D",    color: "#ff4f00", radius: 2.90, yOffset: -0.42 },
-  { label: "Python",     cat: "LANG",  color: "#FFD43B", radius: 3.00, yOffset:  0.42 },
-  { label: "FastAPI",    cat: "API",   color: "#009688", radius: 2.90, yOffset: -0.42 },
-  { label: "GSAP",       cat: "LIB",   color: "#88CE02", radius: 3.00, yOffset:  0.42 },
-  { label: "Blender",    cat: "3D",    color: "#F5792A", radius: 2.90, yOffset: -0.42 },
-  { label: "Figma",      cat: "TOOL",  color: "#A259FF", radius: 3.00, yOffset:  0.42 },
-  { label: "MongoDB",    cat: "DB",    color: "#47A248", radius: 2.90, yOffset: -0.42 },
-  { label: "Docker",     cat: "INFRA", color: "#2496ED", radius: 3.00, yOffset:  0.42 },
-  { label: "GLSL",       cat: "SHADER",color: "#5586A4", radius: 2.90, yOffset: -0.42 },
+  { label: "React",      radius: 3.00, yOffset:  0.42 },
+  { label: "TypeScript", radius: 2.90, yOffset: -0.42 },
+  { label: "Three.js",   radius: 3.00, yOffset:  0.42 },
+  { label: "R3F",        radius: 2.90, yOffset: -0.42 },
+  { label: "Python",     radius: 3.00, yOffset:  0.42 },
+  { label: "FastAPI",    radius: 2.90, yOffset: -0.42 },
+  { label: "GSAP",       radius: 3.00, yOffset:  0.42 },
+  { label: "Blender",    radius: 2.90, yOffset: -0.42 },
+  { label: "Figma",      radius: 3.00, yOffset:  0.42 },
+  { label: "MongoDB",    radius: 2.90, yOffset: -0.42 },
+  { label: "Docker",     radius: 3.00, yOffset:  0.42 },
+  { label: "GLSL",       radius: 2.90, yOffset: -0.42 },
 ];

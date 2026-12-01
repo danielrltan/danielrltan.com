@@ -1,9 +1,5 @@
 import * as THREE from "three";
-
-const VERT = `
-  varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
-`;
+import { QUAD_VERT } from "./shaders";
 
 const ADVECT = `
   uniform sampler2D uVel; uniform sampler2D uSource; uniform vec2 uTexel; uniform float uDt; uniform float uDissipation;
@@ -123,7 +119,7 @@ export class Fluid {
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
     const mat = (frag: string, uniforms: Uniforms) =>
-      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
+      new THREE.ShaderMaterial({ vertexShader: QUAD_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
     this.advect = mat(ADVECT, { uVel: { value: null }, uSource: { value: null }, uTexel: { value: this.texel }, uDt: { value: 0 }, uDissipation: { value: this.dissipation } });
     this.splatM = mat(SPLAT, { uVel: { value: null }, uPoint: { value: new THREE.Vector2() }, uForce: { value: new THREE.Vector2() }, uRadius: { value: 0.002 }, uAspect: { value: 1 } });
     this.divM = mat(DIVERGENCE, { uVel: { value: null }, uTexel: { value: this.texel } });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, KeyRound, X } from "lucide-react";
-import { KeyError } from "./data";
+import { KeyError, lsGet, lsSet } from "./data";
+import { Seg } from "./Insights";
 import {
   PERF_SITES,
   fileLabel,
@@ -30,19 +31,6 @@ const kb = (v: number | null | undefined) => (v == null ? "" : v >= 1048576 ? `$
 const ago = (t: number) => {
   const s = (Date.now() - t) / 1000;
   return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
-};
-const readKey = (k: string) => {
-  try {
-    return localStorage.getItem(k) ?? "";
-  } catch {
-    return "";
-  }
-};
-const remember = (k: string, v: string) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-  }
 };
 
 type Block = { depth: number; x0: number; x1: number; frame: Frame; total: number; self: number | null };
@@ -116,6 +104,7 @@ function Flame({ blocks, span, unit }: { blocks: Block[]; span: [number, number]
   const depth = Math.min(60, blocks.reduce((m, b) => Math.max(m, b.depth + 1), 1));
   const h = depth * ROW;
   const sx = (x: number) => ((x - view[0]) / Math.max(1e-6, view[1] - view[0])) * w;
+  const hb = hover?.b;
   useEffect(() => {
     const c = cv.current;
     if (!c) return;
@@ -134,7 +123,7 @@ function Flame({ blocks, span, unit }: { blocks: Block[]; span: [number, number]
       if (x1 < 0 || x0 > w || x1 - x0 < 0.5) continue;
       const y = b.depth * ROW;
       g.fillStyle = b.depth === 0 && unit === "tree" ? "#262626" : colorOf(b.frame);
-      g.globalAlpha = hover && hover.b === b ? 1 : 0.85;
+      g.globalAlpha = hb === b ? 1 : 0.85;
       g.fillRect(Math.max(0, x0), y, Math.min(w, x1) - Math.max(0, x0) - 1, ROW - 1);
       const tw = Math.min(w, x1) - Math.max(0, x0) - 6;
       if (tw > 24) {
@@ -148,7 +137,7 @@ function Flame({ blocks, span, unit }: { blocks: Block[]; span: [number, number]
       }
     }
     g.globalAlpha = 1;
-  }, [blocks, view, w, h, hover]);
+  }, [blocks, view, w, h, hb]);
   const hit = (e: React.MouseEvent) => {
     const r = cv.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
@@ -390,13 +379,13 @@ function Tile({ label, v, text }: { label: string; v: number | null; text?: stri
 type St = { status: "nokey" } | { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; rows: LoadRow[] };
 
 export function Loading({ range, tick, onKeys }: { range: number; tick: number; onKeys: () => void }) {
-  const [site, setSite] = useState<PerfSite>(() => (PERF_SITES as readonly string[]).includes(readKey("stats.perfSite")) ? (readKey("stats.perfSite") as PerfSite) : "danielrltan.com");
+  const [site, setSite] = useState<PerfSite>(() => (PERF_SITES as readonly string[]).includes(lsGet("stats.perfSite")) ? (lsGet("stats.perfSite") as PerfSite) : "danielrltan.com");
   const [st, setSt] = useState<St>({ status: "loading" });
   const [page, setPage] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [tree, setTree] = useState<{ root: FlameNode; n: number } | "loading" | null>(null);
   const [clicks, setClicks] = useState<ClickStats | null>(null);
-  const key = readKey("stats.poddleKey");
+  const key = lsGet("stats.poddleKey");
   const days = Math.min(30, range);
 
   useEffect(() => {
@@ -446,24 +435,17 @@ export function Loading({ range, tick, onKeys }: { range: number; tick: number; 
     <section className="card loading-card">
       <header className="card-head">
         <h2>Loading</h2>
-        <div className="seg" role="tablist">
-          {PERF_SITES.map((s) => (
-            <button
-              key={s}
-              role="tab"
-              aria-selected={site === s}
-              className={site === s ? "on" : ""}
-              onClick={() => {
-                setSite(s);
-                setPage(null);
-                setOpen(null);
-                remember("stats.perfSite", s);
-              }}
-            >
-              {s === "poddleball.com" ? "playpoddle.com" : s }
-            </button>
-          ))}
-        </div>
+        <Seg
+          value={site}
+          options={PERF_SITES}
+          label={(s) => (s === "poddleball.com" ? "playpoddle.com" : s)}
+          onChange={(s) => {
+            setSite(s);
+            setPage(null);
+            setOpen(null);
+            lsSet("stats.perfSite", s);
+          }}
+        />
       </header>
       {st.status === "ok" ? (
         rows.length === 0 ? (

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { reducedMotion } from "./motion";
-import { ARROW, SPARKS, VOXEL, drawVoxels, sparkBurst, type Pose } from "./voxelArt";
+import { ARROW, REST_POSE, SPARKS, VOXEL, drawVoxels, sparkBurst, type Pose } from "./voxelArt";
 
 interface Props {
   hot: boolean;
@@ -11,7 +11,6 @@ const CLICKABLE_SEL =
 
 const CANVAS = 128;
 const HALF = CANVAS / 2;
-const REST: Pose = { rx: 0.42, ry: -0.6, depth: 1, scale: 1 };
 const SETTLE_MS = 900;
 const HOVER_ON_MS = 70;
 const POP_COOLDOWN_MS = 300;
@@ -72,8 +71,8 @@ export function MoveableCursor({ hot }: Props) {
     let pendingOnSince = -1;
     let lastPop = -1e9;
 
-    const rx: Spring = { x: REST.rx, v: 0 };
-    const ry: Spring = { x: REST.ry, v: 0 };
+    const rx: Spring = { x: REST_POSE.rx, v: 0 };
+    const ry: Spring = { x: REST_POSE.ry, v: 0 };
     const depth: Spring = { x: 1, v: 0 };
     const scale: Spring = { x: 1, v: 0 };
     const spark: Spring = { x: 0, v: 0 };
@@ -170,8 +169,8 @@ export function MoveableCursor({ hot }: Props) {
       const moving = Math.hypot(vx, vy) > 4 || Math.hypot(ax, ay) > 30;
 
       const cl = (v: number) => Math.max(-0.85, Math.min(0.85, v));
-      const tx = reduced ? REST.rx : REST.rx + cl(-ay / 7000 - vy / 4200);
-      const ty = reduced ? REST.ry : REST.ry + cl(ax / 7000 + vx / 4200);
+      const tx = reduced ? REST_POSE.rx : REST_POSE.rx + cl(-ay / 7000 - vy / 4200);
+      const ty = reduced ? REST_POSE.ry : REST_POSE.ry + cl(ax / 7000 + vx / 4200);
       let busy = false;
       busy = step(rx, tx, dt, 110, 0.32, reduced) || busy;
       busy = step(ry, ty, dt, 110, 0.32, reduced) || busy;

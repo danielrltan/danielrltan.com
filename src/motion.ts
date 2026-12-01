@@ -35,20 +35,16 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 }
 
 export const ease = {
-  linear: (t: number) => t,
   out: cubicBezier(0.22, 1, 0.36, 1),
   inOut: cubicBezier(0.65, 0, 0.35, 1),
-  in: cubicBezier(0.55, 0, 1, 0.45),
   outCubic: (t: number) => 1 - (1 - t) ** 3,
   inCubic: (t: number) => t * t * t,
   inOutCubic: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
   outQuart: (t: number) => 1 - (1 - t) ** 4,
-  inQuad: (t: number) => t * t,
   inOutSine: (t: number) => -(Math.cos(Math.PI * t) - 1) / 2,
   outBack: (t: number, s = 1.70158) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2,
   expoOut: (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t)),
 };
-export const GSAP_EASE = { inOut: "power2.inOut", settle: "sine.inOut", out: "power3.out", in: "power2.in" } as const;
 
 export const DECAY = {
   press: 40,
@@ -63,10 +59,6 @@ export const MAX_DT = 0.1;
 export const clampDt = (dt: number) => Math.min(Math.max(dt, 0), MAX_DT);
 export const damp = (cur: number, target: number, rate: number, dt: number) =>
   cur + (target - cur) * (1 - Math.exp(-rate * clampDt(dt)));
-export const approach = (cur: number, target: number, maxPerSec: number, dt: number) => {
-  const s = maxPerSec * clampDt(dt);
-  return cur + Math.max(-s, Math.min(s, target - cur));
-};
 export function stepSpring(x: number, v: number, target: number, dt: number, omega: number, zeta = 1): [number, number] {
   let rem = clampDt(dt);
   while (rem > 0) {
@@ -79,7 +71,6 @@ export function stepSpring(x: number, v: number, target: number, dt: number, ome
 export const SPRING = { dial: { omega: 20, zeta: 1 } } as const;
 
 export const LENIS = { duration: 0.6, easing: ease.expoOut, smoothWheel: true, wheelMultiplier: 1, syncTouch: false, touchMultiplier: 1 } as const;
-export const SCRUB = false as const;
 
 export const SCROLL = {
   cutThresholdVh: 3,
@@ -92,10 +83,8 @@ export function presetDuration(dyPx: number, vh: number, p: { base: number; perV
 }
 
 export const HERO = {
-  diveStartVh: 0.06, diveEndVh: 0.7,
-  diveMinSec: 0.35,
+  diveStartVh: 0.06,
   handoffVh: 0.78, showVh: 0.74,
-  clearByVh: 0.98,
   hudRevealVh: 1.0,
 } as const;
 
@@ -124,14 +113,12 @@ export const isCoarsePointer = () => typeof window !== "undefined" && !!window.m
 
 export const SEAM = {
   overlayZ: 12,
-  cell: 8,
   holdEdgeVh: 0.3,
   holdEdgeFrac: 0.4,
   relayDockAt: 0.28,
   relayPx: 12,
   irisCell: 16, irisCellPhone: 12, irisRimCells: 2,
   bootGapMs: 110,
-  oneShotMs: 560,
 } as const;
 
 export const SEAM_MQ = {

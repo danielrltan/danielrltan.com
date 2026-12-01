@@ -4,7 +4,6 @@ export interface AssemblyState {
   combinedPct: number;
   climaxReady: boolean;
   loaderDone: boolean;
-  climaxDone: boolean;
 }
 
 export const TIMELINE_FLOOR_MS = 1200;
@@ -18,5 +17,3 @@ export const REVEAL_FAILSAFE_MS = 2600;
 export const POST_REVEAL_HOLD_MS = 400;
 export const STABLE_WAIT_TIMEOUT_MS = 600;
 export const HARD_CEILING_MS = 15000;
-export const CLIMAX_DURATION_MS = 400;
-export const POST_CLIMAX_HUD_FADE_MS = 320;

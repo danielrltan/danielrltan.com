@@ -23,7 +23,6 @@
   "knob": {
     "r": 0.46,
     "h": 0.4,
-    "collarR": 0.42,
     "collarH": 0.06,
     "topBevel": 0.08,
     "ridges": 28
@@ -88,16 +87,6 @@
       "rough": 0.55,
       "metal": 0.0
     }
-  },
-  "textures": {
-    "iconPx": 1024,
-    "displayCrop": [
-      0,
-      222,
-      500,
-      278
-    ],
-    "_comment": "display.png = original 500x500 screen art cropped to displayCrop [x,y,w,h] (just the text block), padded with black to the glass aspect (w-2*inset)/(topRow.h-2*inset) so the text sits centred, scaled 2x"
   },
   "casing": {
     "_comment": "raised bezel ring around the dial; the dial sits in it with a dark gap",

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { DIAL_DAMP, KeypadModel, type KeypadModelApi } from "./KeypadModel";
 import { RiceBlob } from "./RiceBlob";
+import type { CursorState } from "../cursorBlob";
 import {
   RipplePost,
   createPulseChannel,
@@ -23,6 +24,8 @@ import type { KeypadDropState } from "../portfolio/Keypad";
 const TUNE_MODE = isTuneMode("keypad");
 
 const CAMERA_POS: [number, number, number] = [-0.15, 4.72, 4.73];
+const LIGHT_KEY: [number, number, number] = [4, 5, 3];
+const LIGHT_FILL: [number, number, number] = [-3.5, -1, -1];
 const BASE_TILT_X = THREE.MathUtils.degToRad(32.7);
 const BASE_TILT_Y = THREE.MathUtils.degToRad(11.1);
 const BASE_TILT_Z = THREE.MathUtils.degToRad(-18.2);
@@ -196,12 +199,6 @@ function projectToViewport(
   };
 }
 
-interface CursorState {
-  x: number;
-  y: number;
-  active: boolean;
-}
-
 interface KeypadSceneProps {
   dropRef: React.MutableRefObject<KeypadDropState>;
   glowOpacityRef?: React.MutableRefObject<number>;
@@ -369,7 +366,6 @@ export function KeypadScene({ dropRef, glowOpacityRef }: KeypadSceneProps) {
         }}
         onCreated={({ gl, invalidate }) => {
           markSectionCanvasCreated(gl.domElement);
-          gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.setClearColor(0x000000, 0);
           canvasInvalidateRef.current = invalidate;
           if (visibleRef.current) invalidate();
@@ -534,9 +530,6 @@ function SceneContents({
     return () => window.removeEventListener("keypad-drop-armed", onArmed);
   }, [invalidate]);
 
-  const lightsKey = useMemo(() => new THREE.Vector3(4, 5, 3), []);
-  const lightsFill = useMemo(() => new THREE.Vector3(-3.5, -1, -1), []);
-
   useEffect(() => {
     camera.lookAt(0, 0, 0);
   }, [camera]);
@@ -586,7 +579,6 @@ function SceneContents({
     g.position.y = dropOffsetY(dropT, sh.h);
 
     const hoverPitch = rm || dropT >= DROP_TOTAL_S ? 0 : PULL_TILT * pullLeft(dropT);
-    const hoverRoll = 0;
 
     if (!d.contactFired && dropT >= DROP_FALL_S) {
       d.contactFired = true;
@@ -620,8 +612,7 @@ function SceneContents({
     const floatRoll =
       Math.sin((ft / FLOAT_ROLL_PERIOD) * Math.PI * 2) *
         FLOAT_ROLL_AMP *
-        floatGate +
-      hoverRoll;
+        floatGate;
     g.position.y +=
       Math.sin((ft / FLOAT_BOB_PERIOD) * Math.PI * 2) * FLOAT_BOB_AMP * floatGate;
     dbg.offsetY = g.position.y;
@@ -684,17 +675,16 @@ function SceneContents({
         isMobile={isMobile}
       />
       {!TUNE_MODE && !isMobile && !isLowTier() && (
-        <RipplePost pulsesRef={pulsesRef} samples={4} />
+        <RipplePost pulsesRef={pulsesRef} />
       )}
       <ambientLight intensity={0.6} color="#f4f5f7" />
       <directionalLight
-        position={[lightsKey.x, lightsKey.y, lightsKey.z]}
+        position={LIGHT_KEY}
         intensity={1.9}
         color="#ffffff"
-        castShadow
       />
       <directionalLight
-        position={[lightsFill.x, lightsFill.y, lightsFill.z]}
+        position={LIGHT_FILL}
         intensity={0.55}
         color="#f6f6f6"
       />

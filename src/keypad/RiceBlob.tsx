@@ -5,7 +5,9 @@ import {
   blobRiceColor,
   blobBgColor,
   BLOB_COMPOSITE_GLSL,
+  BLOB_VERTEX,
   advanceCursorTrail,
+  type CursorState,
 } from "../cursorBlob";
 
 const GLOW_RADIUS = 1.05;
@@ -21,14 +23,6 @@ const PLANE_DISTANCE_BEHIND_TARGET = 12;
 
 const _camDir = new THREE.Vector3();
 const _planePos = new THREE.Vector3();
-
-const VERTEX = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
 
 function buildFragment(trailN: number, mobile: boolean): string {
   const driftExpr = mobile
@@ -53,7 +47,6 @@ function buildFragment(trailN: number, mobile: boolean): string {
   uniform vec2 uAspect;
   uniform vec3 uBg;
   uniform vec3 uRice;
-  uniform vec3 uRiceHot;
   uniform float uGrid;
   uniform float uDot;
   uniform float uPoolR;
@@ -61,22 +54,6 @@ function buildFragment(trailN: number, mobile: boolean): string {
   uniform float uGlowRadius;
   uniform float uGlowStrength;
 
-  float hash21(vec2 p) {
-    p = fract(p * vec2(443.897, 441.423));
-    p += dot(p, p + 19.19);
-    return fract(p.x * p.y);
-  }
-  float noise2(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-  }
-  float sunion(float sd, float di, float k) {
-    float h = clamp(0.5 + 0.5 * (di - sd) / k, 0.0, 1.0);
-    return mix(di, sd, h) - k * h * (1.0 - h);
-  }
   ${BLOB_COMPOSITE_GLSL}
   void main() {
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
@@ -102,7 +79,7 @@ function buildFragment(trailN: number, mobile: boolean): string {
     float drift = ${driftExpr};
     float lit = grain * inside * uActive * drift;
 
-    vec3 rice = mix(uRice, uRiceHot, inside);
+    vec3 rice = uRice;
 
     vec2 gc = ${glowCentreExpr};
     float gbreath = ${breathExpr};
@@ -115,12 +92,6 @@ function buildFragment(trailN: number, mobile: boolean): string {
     #include <colorspace_fragment>
   }
 `;
-}
-
-interface CursorState {
-  x: number;
-  y: number;
-  active: boolean;
 }
 
 interface Props {
@@ -151,7 +122,6 @@ export function RiceBlob({ cursorRef, glowOpacityRef, isMobile = false }: Props)
       uAspect: { value: new THREE.Vector2(1, 1) },
       uBg: { value: blobBgColor() },
       uRice: { value: blobRiceColor() },
-      uRiceHot: { value: blobRiceColor() },
       uGrid: { value: GRID_COUNT },
       uDot: { value: DOT_RADIUS },
       uPoolR: { value: POOL_RADIUS },
@@ -222,7 +192,7 @@ export function RiceBlob({ cursorRef, glowOpacityRef, isMobile = false }: Props)
       <shaderMaterial
         ref={matRef}
         uniforms={uniforms}
-        vertexShader={VERTEX}
+        vertexShader={BLOB_VERTEX}
         fragmentShader={fragment}
         depthTest={false}
         depthWrite={false}

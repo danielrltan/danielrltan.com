@@ -8,7 +8,6 @@
 
   --hdr-ink: var(--ink);
   --hdr-num-color: var(--accent-deep, #c23d00);
-  --hdr-eyebrow: var(--ink-muted);
   --hdr-gap-title: clamp(40px, 5vw, 64px);
   --hdr-num-gap: clamp(16px, 1.5vw, 24px);
   --hdr-num-gap-mobile: 14px;
@@ -65,18 +64,6 @@
   align-self: center;
   transform: translateY(-0.05em);
 }
-.section-index {
-  font-family: var(--font-pixel);
-  font-size: var(--fs-label);
-  letter-spacing: 0.01em;
-  text-transform: lowercase;
-  color: var(--hdr-eyebrow, var(--ink-muted));
-  font-weight: 700;
-  margin-bottom: 16px;
-  display: block;
-  line-height: 1;
-}
-
 .portfolio-section h2 {
   font-family: var(--font-dot);
   font-weight: 700;
@@ -151,14 +138,6 @@
     width: 100vw;
     padding: 0 6vw;
     max-width: none;
-  }
-  .portfolio-section--hero .portfolio-col {
-    padding: 0;
-  }
-  .section-index {
-    margin-bottom: 14px;
-    font-size: var(--fs-mono);
-    letter-spacing: 0.2em;
   }
   .section-marker {
     margin: 0;

@@ -12,6 +12,6 @@ pip install fonttools brotli
 for f in OffBit-Bold OffBit-Regular OffBit-DotBold OffBit-Dot; do
   pyftsubset $f.ttf --unicodes='*' --glyphs='*' --layout-features='*' \
     --name-IDs='*' --name-languages='*' --notdef-outline --no-hinting \
-    --flavor=woff2 --output-file=$f.woff2
+    --flavor=woff2 --output-file=../../../public/fonts/offbit/$f.woff2
 done
 ```

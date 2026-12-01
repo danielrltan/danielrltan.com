@@ -161,7 +161,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       },
       tap() {
         hop.v += 3.2;
-        return true;
       },
     });
   };
@@ -285,7 +284,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         const s = screens.get(el);
         if (s && !REDUCED) s.glitch = 1;
         hop.v += 2.4;
-        return true;
       },
     });
   };
@@ -422,11 +420,10 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
         let o: THREE.Object3D | null = ray.intersectObjects(items.map((it) => it.body), true)[0]?.object ?? null;
         while (o && o.userData.i == null) o = o.parent;
-        if (!o) return false;
+        if (!o) return;
         const it = items[o.userData.i as number];
         it.extra += 9;
         it.pop.v += 5;
-        return true;
       },
     });
   };
@@ -556,9 +553,8 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       tap(ndc) {
         ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
         const hit = ray.intersectObjects([meshes.white, meshes.orange], false)[0];
-        if (!hit || hit.instanceId == null) return false;
+        if (!hit || hit.instanceId == null) return;
         hops[(hit.object.userData.cells as Cell[])[hit.instanceId].pi].v += 2.6;
-        return true;
       },
     });
   };
@@ -620,11 +616,11 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
         let o: THREE.Object3D | null = ray.intersectObject(pad, true)[0]?.object ?? null;
         while (o && !o.userData.key) o = o.parent;
-        if (!o) return false;
+        if (!o) return;
         const k = o.userData.key as string;
         if (k === "knob") {
           knobV += 9;
-          return true;
+          return;
         }
         (o.userData.press as Spring).v += 1.6;
         tilt.v += (o.position.x > 0 ? 1 : -1) * 0.6;
@@ -635,7 +631,6 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
           track("outbound_link", { url: LINKS[k], context: "keypad" });
           window.open(LINKS[k], "_blank", "noopener");
         }
-        return true;
       },
     });
   };

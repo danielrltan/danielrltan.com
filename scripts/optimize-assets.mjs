@@ -12,10 +12,8 @@ import {
   prune,
   reorder,
   quantize,
-  textureCompress,
 } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
-import sharp from 'sharp';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(__dirname, '..', 'public');
@@ -33,60 +31,10 @@ const TARGETS = [
   { name: 'hobbies/ski.glb' },
 ];
 
-const SMALL_TEXTURE_PATTERNS = [/vinyl/i, /vinylcover/i, /display/i];
-
-const DATA_TEXTURE_PATTERNS = [/normal/i, /_nrm/i, /rough/i, /metal/i, /_orm/i, /_arm/i];
-
-const MAX_EDGE_DEFAULT = 1024;
-const MAX_EDGE_SMALL = 512;
-const WEBP_QUALITY = 80;
-
 function fmtBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
-}
-
-function isSmall(name) {
-  return SMALL_TEXTURE_PATTERNS.some((re) => re.test(name || ''));
-}
-
-function collectDataTextures(doc) {
-  const dataTextures = new Set();
-  for (const mat of doc.getRoot().listMaterials()) {
-    for (const tex of [
-      mat.getNormalTexture(),
-      mat.getMetallicRoughnessTexture(),
-      mat.getOcclusionTexture(),
-    ]) {
-      if (tex) dataTextures.add(tex);
-    }
-  }
-  for (const tex of doc.getRoot().listTextures()) {
-    if (DATA_TEXTURE_PATTERNS.some((re) => re.test(tex.getName() || ''))) {
-      dataTextures.add(tex);
-    }
-  }
-  return dataTextures;
-}
-
-function textureStats(doc) {
-  const out = [];
-  for (const tex of doc.getRoot().listTextures()) {
-    let dim = '?';
-    try {
-      const s = tex.getSize();
-      if (s) dim = `${s[0]}x${s[1]}`;
-    } catch { }
-    const img = tex.getImage();
-    out.push({
-      name: tex.getName(),
-      mime: tex.getMimeType(),
-      dim,
-      bytes: img ? img.byteLength : 0,
-    });
-  }
-  return out;
 }
 
 async function optimizeOne(io, name) {
@@ -107,7 +55,6 @@ async function optimizeOne(io, name) {
   const doc = await io.read(backup);
 
   const root = doc.getRoot();
-  const beforeTex = textureStats(doc);
   const beforeMeshes = root.listMeshes().length;
   const beforeMats = root.listMaterials().length;
   const beforeNodes = root.listNodes().length;
@@ -117,35 +64,6 @@ async function optimizeOne(io, name) {
     weld(),
     prune({ keepLeaves: false }),
   );
-
-  const dataTextures = collectDataTextures(doc);
-
-  for (const tex of root.listTextures()) {
-    const image = tex.getImage();
-    if (!image) continue;
-
-    const lossless = dataTextures.has(tex);
-    const maxEdge = isSmall(tex.getName()) ? MAX_EDGE_SMALL : MAX_EDGE_DEFAULT;
-
-    let pipeline = sharp(Buffer.from(image), { failOn: 'none' });
-    const meta = await pipeline.metadata();
-    const longest = Math.max(meta.width || 0, meta.height || 0);
-    if (longest > maxEdge) {
-      pipeline = pipeline.resize({
-        width: meta.width >= meta.height ? maxEdge : undefined,
-        height: meta.height > meta.width ? maxEdge : undefined,
-        fit: 'inside',
-        withoutEnlargement: true,
-      });
-    }
-
-    const encoded = await pipeline
-      .webp(lossless ? { lossless: true, effort: 6 } : { quality: WEBP_QUALITY, effort: 6 })
-      .toBuffer();
-
-    tex.setImage(new Uint8Array(encoded));
-    tex.setMimeType('image/webp');
-  }
 
   await MeshoptEncoder.ready;
   try {
@@ -174,15 +92,12 @@ async function optimizeOne(io, name) {
   const afterBytes = statSync(dest).size;
 
   const afterDoc = await io.read(dest);
-  const afterTex = textureStats(afterDoc);
   const afterRoot = afterDoc.getRoot();
 
   return {
     name,
     beforeBytes,
     afterBytes,
-    beforeTex,
-    afterTex,
     beforeMeshes,
     afterMeshes: afterRoot.listMeshes().length,
     beforeMats,
@@ -221,16 +136,6 @@ async function main() {
     console.log(`  meshes:    ${r.beforeMeshes} -> ${r.afterMeshes}`);
     console.log(`  materials: ${r.beforeMats} -> ${r.afterMats}`);
     console.log(`  nodes:     ${r.beforeNodes} -> ${r.afterNodes}`);
-    console.log(`  textures:  ${r.beforeTex.length} -> ${r.afterTex.length}`);
-    for (let i = 0; i < r.afterTex.length; i++) {
-      const b = r.beforeTex[i];
-      const a = r.afterTex[i];
-      console.log(
-        `    ${(a.name || '(unnamed)').padEnd(22)} ` +
-        `${(b ? `${b.dim} ${b.mime} ${fmtBytes(b.bytes)}` : '-').padEnd(34)} -> ` +
-        `${a.dim} ${a.mime} ${fmtBytes(a.bytes)}`,
-      );
-    }
   }
   console.log('\n=========================================');
 }
