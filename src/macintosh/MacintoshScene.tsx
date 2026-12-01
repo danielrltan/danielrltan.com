@@ -268,7 +268,7 @@ const CARD_INK_FAINT = "rgba(13, 14, 16, 0.34)";
 const CARD_ACCENT = "#ff4f00";
 
 const SCREEN_FONT =
-  "'Zalando Sans SemiExpanded', 'Geist', 'Inter', system-ui, sans-serif";
+  "'Zalando Sans SemiExpanded', 'Inter', system-ui, sans-serif";
 const SCREEN_FONT_WEIGHTS = [400, 500, 600] as const;
 const screenFont = (px: number, weight: (typeof SCREEN_FONT_WEIGHTS)[number] = 400) =>
   `${weight} ${px}px ${SCREEN_FONT}`;

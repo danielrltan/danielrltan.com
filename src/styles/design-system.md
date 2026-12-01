@@ -74,11 +74,33 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 
 | Token | Family | Use |
 |---|---|---|
-| `--font-display` | Geist | Headings, the loader count |
+| `--font-display` | Zalando Sans SemiExpanded | Headings, the loader count |
 | `--font-body` | Zalando Sans SemiExpanded | Body copy (owner, 2026-12-01) |
 | `--font-mono` | Zalando Sans SemiExpanded (no monospace face; tabular-nums on digit-only runs) | HUD labels, meta, tags |
 | `--font-dot` | Offbit Dot | Hero name, section markers (loud, sparing) |
 | `--font-pixel` | Offbit (solid) | Retro feel without dot rendering |
+
+Zalando Sans SemiExpanded is the only sans on the site, the admin page
+included (its number readouts use the system monospace stack). The owner
+retired the earlier display sans (2026-12-01); no stack names it, not even as
+a fallback.
+
+Offbit and Offbit Dot are served vertically compressed to 80% about half the
+cap height (`blend-src/fonts/offbit/squash.py`, owner, 2026-12-01), so their
+proportions sit closer to the body face. Each line keeps its visual centre and
+its width; glyph bottoms sit 0.07em above the baseline and cap tops 0.07em
+lower. Centre Offbit in boxes as before; when bottom-aligning it to a rule or
+to other text, offset it by `.07em` of its own size (see `.ph-ctr` in
+`src/phone/phone.css`).
+
+Canvas text follows the same faces. The 3D honours plaques use `plaqueFont(px)`
+in `podiumScene.ts` (body face, 600); a podium title steps down to fit one line,
+to no less than 0.23 of the texture unit, and block titles wrap to at most two
+lines. The jump menu label is the body face at 650 15px (13px on the compact
+dial), and every section label fits the dial body's min-width, so the dial does
+not change width between sections. Canvas text that depends on a web font
+redraws on the FontFaceSet `loadingdone` event, so it does not stay on a
+fallback face.
 
 **Scale (long-form sections)**
 
@@ -96,7 +118,7 @@ Section headers share `--hdr-num` (the tiny section number) and
 **HUD micro-scale:** `--text-base` 12.
 
 **Labels: no tracked all-caps sans.** The owner rejected small uppercase,
-letter-spaced Geist labels (2026-10-05). Labels and eyebrows use the room
+letter-spaced sans labels (2026-10-05). Labels and eyebrows use the room
 callout's voice: Offbit Bold, lowercase, `--fs-label` (16) or `--fs-label-sm`
 (14), `letter-spacing: 0.01em`. Dates, roles and readouts use the body face
 500 at `--fs-meta`, sentence case, no tracking. Big pixel display type
@@ -107,9 +129,9 @@ text and the orbiting tech-stack cards use the body face.
 Zalando's `tnum` feature also swaps the word space for a figure-width space
 (almost three times as wide), so `font-variant-numeric: tabular-nums` goes
 only on elements that hold digits alone (a counter, a list number), never on
-a line of words. Zalando runs about 9% wider than Geist at the same size with
-the same x-height, so a one-line label that was near its limit in Geist needs
-room or a deliberate wrap (`text-wrap: balance`), not a smaller size.
+a line of words. Zalando is a wide face (cap height 0.72em, advance about
+1.0 cap height per uppercase letter at 700), so a one-line label near its limit
+needs room or a deliberate wrap (`text-wrap: balance`), not a smaller size.
 Balancing will break a line after a hyphen, so a compound that must stay
 whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 "OpenAI-backed" in `workData.ts`.

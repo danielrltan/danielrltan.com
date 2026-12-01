@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "../../motion";
-import { createPodiumScene, type PodiumScene } from "./podiumScene";
+import { createPodiumScene, plaqueFont, type PodiumScene } from "./podiumScene";
 import type { Entry } from "../honoursData";
 
 export interface PodiumBuild {
@@ -26,7 +26,7 @@ export function HonoursPodium({
     let cancelled = false;
     let scene: PodiumScene | null = null;
     const fonts = document.fonts
-      ? Promise.all([document.fonts.load("700 40px Offbit"), document.fonts.load("600 20px Geist")]).catch(() => [])
+      ? Promise.all([document.fonts.load("700 40px Offbit"), document.fonts.load(plaqueFont(20))]).catch(() => [])
       : Promise.resolve([]);
     fonts.then(() => {
       if (cancelled) return;

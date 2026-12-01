@@ -23,7 +23,7 @@
   container-type: size;
   overflow: hidden;
   color: #ffffff;
-  font-family: var(--font-display, "Geist", system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-family: var(--font-display, "Zalando Sans SemiExpanded", system-ui, -apple-system, "Segoe UI", sans-serif);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   user-select: none;

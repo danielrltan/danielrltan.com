@@ -57,7 +57,7 @@ function drawCopied(ctx: CanvasRenderingContext2D) {
   const f = COPIED.size;
   ctx.font = `700 ${f}px Offbit, monospace`;
   const tw = ctx.measureText(COPIED.text).width;
-  const cell = (f * 0.7) / 9;
+  const cell = (f * 0.56) / 9;
   const iw = 13 * cell;
   const gap = f * 0.32;
   const x0 = REF_W / 2 - (iw + gap + tw) / 2;

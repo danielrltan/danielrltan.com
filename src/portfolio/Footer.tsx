@@ -229,7 +229,7 @@ export function Footer() {
               <div data-print-row="colophon">
                 <dt className="footer-meta-key">Type</dt>
                 <dd className="footer-meta-val">
-                  Offbit · Geist · Zalando Sans
+                  Offbit · Zalando Sans
                 </dd>
               </div>
               <div data-print-row="colophon">
