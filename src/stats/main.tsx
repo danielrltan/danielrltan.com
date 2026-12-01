@@ -1,15 +1,26 @@
-import { StrictMode, useCallback, useEffect, useState } from "react";
+import { StrictMode, useCallback, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, KeyRound, RefreshCw } from "lucide-react";
+import { Activity, ArrowUpRight, BarChart3, Gauge, Inbox, KeyRound, Megaphone, RefreshCw, Users, type LucideIcon } from "lucide-react";
 import { KeyError, loadPoddle, loadSite, lsGet, lsSet, type Day, type Row, type SiteStats } from "./data";
 import { Loading } from "./Loading";
 import { Admin } from "./Admin";
 import { Sponsors } from "./Sponsors";
+import { Support, type SupportCounts } from "./Support";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
 import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
 import "./stats.css";
 
 const RANGES = [7, 30, 90] as const;
+
+const PAGES: { id: string; name: string; icon: LucideIcon; range?: boolean }[] = [
+  { id: "support", name: "Support", icon: Inbox },
+  { id: "insights", name: "Insights", icon: Activity },
+  { id: "players", name: "Players", icon: Users },
+  { id: "sponsors", name: "Sponsors", icon: Megaphone },
+  { id: "traffic", name: "Traffic", icon: BarChart3, range: true },
+  { id: "load", name: "Load", icon: Gauge, range: true },
+];
+const pageOf = (h: string) => (PAGES.some((p) => p.id === h) ? h : "");
 type Range = (typeof RANGES)[number];
 
 type SiteDef = {
@@ -244,40 +255,102 @@ function App() {
   });
   const [tick, setTick] = useState(0);
   const [keys, setKeys] = useState(() => !lsGet(KEY));
+  const [page, setPage] = useState(() => pageOf(location.hash.slice(1)) || pageOf(lsGet("stats.page")) || "support");
+  const [seen, setSeen] = useState<Set<string>>(() => new Set([page]));
+  const [counts, setCounts] = useState<SupportCounts | null>(null);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+  const onKeys = useCallback(() => setKeys(true), []);
+
+  const go = useCallback((id: string) => {
+    setPage(id);
+    setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
+    lsSet("stats.page", id);
+    if (location.hash.slice(1) !== id) history.replaceState(null, "", `#${id}`);
+    window.scrollTo({ top: 0 });
+  }, []);
+  useEffect(() => {
+    if (location.hash.slice(1) !== page) history.replaceState(null, "", `#${page}`);
+    const on = () => {
+      const p = pageOf(location.hash.slice(1));
+      if (p) go(p);
+    };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  useEffect(() => {
+    document.title = counts && counts.unread ? `(${counts.unread}) Admin` : "Admin";
+  }, [counts]);
+
+  const cur = PAGES.find((p) => p.id === page)!;
+  const view = (id: string, node: ReactNode) =>
+    seen.has(id) || id === "support" ? (
+      <div className="pane" hidden={page !== id} key={id}>
+        {node}
+      </div>
+    ) : null;
 
   return (
-    <main className="page">
+    <main className="page has-nav">
       <header className="top">
         <h1>Admin</h1>
         {PODDLE_LOCAL && <span className="chip static spn-local" title="?poddle=live goes back to playpoddle.com">Poddle: {PODDLE.replace(/^http:\/\//, "")}</span>}
         <div className="controls">
-          <Seg
-            value={range}
-            options={RANGES}
-            label={(r) => `${r}d`}
-            onChange={(r) => {
-              setRange(r);
-              lsSet("stats.range", String(r));
-            }}
-          />
+          {cur.range && (
+            <Seg
+              value={range}
+              options={RANGES}
+              label={(r) => `${r}d`}
+              onChange={(r) => {
+                setRange(r);
+                lsSet("stats.range", String(r));
+              }}
+            />
+          )}
           <button className="icon-btn" onClick={refresh} aria-label="Refresh" title="Refresh">
             <RefreshCw size={15} />
           </button>
-          <button className="icon-btn" onClick={() => setKeys(true)} aria-label="Keys" title="Keys">
+          <button className="icon-btn" onClick={onKeys} aria-label="Keys" title="Keys">
             <KeyRound size={15} />
           </button>
         </div>
       </header>
-      <Insights tick={tick} keyName={KEY} onKeys={() => setKeys(true)} />
-      <Admin keyName={KEY} tick={tick} onKeys={() => setKeys(true)} />
-      <Sponsors keyName={KEY} tick={tick} onKeys={() => setKeys(true)} />
-      <div className="grid sites">
-        {SITES.map((s) => (
-          <SiteCard key={s.id} site={s} range={range} tick={tick} onKeys={() => setKeys(true)} />
-        ))}
+      <nav className="side" aria-label="Sections">
+        {PAGES.map((p) => {
+          const Icon = p.icon;
+          const n = p.id === "support" && counts ? counts.unread : 0;
+          return (
+            <a
+              key={p.id}
+              href={`#${p.id}`}
+              className={`side-item${page === p.id ? " on" : ""}`}
+              aria-current={page === p.id ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                go(p.id);
+              }}
+            >
+              <Icon size={16} />
+              <span>{p.name}</span>
+              {n > 0 && <b className="side-n">{n}</b>}
+            </a>
+          );
+        })}
+      </nav>
+      <div className="panes">
+        {view("support", <Support keyName={KEY} tick={tick} active={page === "support"} onKeys={onKeys} onCounts={setCounts} />)}
+        {view("insights", <Insights tick={tick} keyName={KEY} onKeys={onKeys} />)}
+        {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} />)}
+        {view("sponsors", <Sponsors keyName={KEY} tick={tick} onKeys={onKeys} />)}
+        {view(
+          "traffic",
+          <div className="grid sites">
+            {SITES.map((s) => (
+              <SiteCard key={s.id} site={s} range={range} tick={tick} onKeys={onKeys} />
+            ))}
+          </div>,
+        )}
+        {view("load", <Loading range={range} tick={tick} onKeys={onKeys} />)}
       </div>
-      <Loading range={range} tick={tick} onKeys={() => setKeys(true)} />
       {keys && (
         <Keys
           onDone={() => {
