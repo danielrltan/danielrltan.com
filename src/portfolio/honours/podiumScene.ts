@@ -30,6 +30,8 @@ const READY_OFF_P = 0.9;
 const SHADOW_SPIN_STEP = 0.03;
 const FREE_BOX = { x0: 0.262, x1: 0.99, y0: 0.15, y1: 0.93 };
 
+export const plaqueFont = (px: number) => `600 ${px}px "Zalando Sans SemiExpanded", system-ui, sans-serif`;
+
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   const words = text.split(" ");
   const lines: string[] = [];
@@ -111,25 +113,32 @@ export function createPodiumScene(
     const ink = onOrange ? "#ffffff" : SLATE;
     const pad = 0.16 * PX;
     g.fillStyle = onOrange ? "rgba(255,255,255,.82)" : DEEP;
-    g.font = `600 ${0.15 * PX}px Geist, system-ui, sans-serif`;
+    g.font = plaqueFont(0.15 * PX);
     g.fillText(t.category, pad, pad + 0.15 * PX);
     const metric = t.metric ?? "";
     g.fillStyle = onOrange ? "#ffffff" : "#ff4f00";
+    const maxW = c.width - pad * 2;
     let fs = 0.78 * PX;
     g.font = `700 ${fs}px Offbit, monospace`;
-    while (g.measureText(metric).width > c.width - pad * 2 && fs > 20) {
+    while (g.measureText(metric).width > maxW && fs > 20) {
       fs -= 4;
       g.font = `700 ${fs}px Offbit, monospace`;
     }
     const y0 = pad + 0.3 * PX + fs * 0.82;
     g.fillText(metric, pad, y0);
     g.fillStyle = ink;
-    g.font = `600 ${0.25 * PX}px Geist, system-ui, sans-serif`;
-    const lines = wrapLines(g, t.title, c.width - pad * 2);
+    let ts = 0.25 * PX;
+    g.font = plaqueFont(ts);
+    const tw = g.measureText(t.title).width;
+    if (tw > maxW) {
+      ts = Math.max(0.23 * PX, Math.floor((ts * maxW) / tw));
+      g.font = plaqueFont(ts);
+    }
+    const lines = wrapLines(g, t.title, maxW);
     lines.forEach((l, k) => g.fillText(l, pad, y0 + 0.38 * PX + k * 0.3 * PX));
     if (t.context) {
       g.fillStyle = onOrange ? "rgba(255,255,255,.85)" : MUTED;
-      g.font = `600 ${0.15 * PX}px Geist, system-ui, sans-serif`;
+      g.font = plaqueFont(0.15 * PX);
       g.fillText(t.context, pad, y0 + 0.38 * PX + lines.length * 0.3 * PX + 0.08 * PX);
     }
     return canvasTex(c);
@@ -154,14 +163,14 @@ export function createPodiumScene(
     g.fillText(t.metric ?? "", pad, mid + fs * 0.04);
     const x2 = pad + (t.metric ? COL + 0.1 * PX : 0);
     const ts = 0.19 * PX;
-    g.font = `600 ${ts}px Geist, system-ui, sans-serif`;
+    g.font = plaqueFont(ts);
     const tl = wrapLines(g, t.title, c.width - x2 - pad).slice(0, 2);
     const top = mid - (0.13 * PX + tl.length * 0.22 * PX) / 2;
     g.fillStyle = MUTED;
-    g.font = `600 ${0.12 * PX}px Geist, system-ui, sans-serif`;
+    g.font = plaqueFont(0.12 * PX);
     g.fillText(t.category, x2, top + 0.04 * PX);
     g.fillStyle = SLATE;
-    g.font = `600 ${ts}px Geist, system-ui, sans-serif`;
+    g.font = plaqueFont(ts);
     tl.forEach((l, k) => g.fillText(l, x2, top + 0.24 * PX + k * 0.22 * PX));
     return canvasTex(c);
   }
