@@ -33,11 +33,11 @@
   --font-dot: "Offbit Dot", monospace;
   --font-pixel: "Offbit", monospace;
   --font-display:
-    "Geist", system-ui, -apple-system, sans-serif;
+    "Zalando Sans SemiExpanded", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body:
-    "Zalando Sans SemiExpanded", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    "Zalando Sans SemiExpanded", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono:
-    "Zalando Sans SemiExpanded", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    "Zalando Sans SemiExpanded", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --text-base: 12px;
 
