@@ -347,6 +347,11 @@ html[data-hero-covering]:not([data-hero-park]) .portfolio-about {
   margin: 12px 0 0;
   text-wrap: pretty;
 }
+@media (min-width: 901px) and (max-width: 1180px) {
+  .portfolio-about .about-lede {
+    max-width: 28ch;
+  }
+}
 .about-lede .accent {
   color: var(--accent-deep, #c23d00);
   font-weight: 600;
@@ -489,7 +494,7 @@ html[data-about-covered] .render-frame {
   margin-top: 10px;
 }
 .c-study .study-col {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
 }
@@ -512,6 +517,7 @@ html[data-about-covered] .render-frame {
   font-family: var(--font-body, "Geist", sans-serif);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink, #0d0e10);
   line-height: 1.25;
 }

@@ -1,3 +1,5 @@
+const NO_BREAK = "\u2060";
+
 export interface Stint {
   when: string;
   year: string;
@@ -39,7 +41,7 @@ export const STINTS: Stint[] = [
     pull: {
       metric: "90s → 20s",
       caption:
-        "manual triage per ticket, via an OpenAI-backed automation flow deployed to 89M users",
+        `manual triage per ticket, via an OpenAI-${NO_BREAK}backed automation flow deployed to 89M users`,
     },
     bullets: [
       "Engineered a ticket automation extension that **resolved 30% of support load autonomously**, **cutting response times by 50%** and improving SLA compliance at scale for **89M users**.",

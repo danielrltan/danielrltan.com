@@ -562,7 +562,7 @@
   z-index: 4;
   left: 48px;
   bottom: 150px;
-  width: min(320px, calc(100vw - 32px));
+  width: min(336px, calc(100vw - 32px));
   padding: 18px 20px;
   background: var(--bg-surface);
   border: 1px solid var(--ink-hairline);

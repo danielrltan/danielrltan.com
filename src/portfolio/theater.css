@@ -104,7 +104,6 @@
   margin: 0 0 var(--space-2, 8px);
   font-family: var(--font-body);
   font-size: var(--fs-meta, 13px);
-  font-variant-numeric: tabular-nums;
   color: rgba(242, 239, 233, 0.6);
 }
 .theater-stack {
