@@ -167,7 +167,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     let bg = "#eef0f3";
     let ghost = "#d8dade";
     let accent = "#ff4f00";
-    let chipFont = '600 11px "Geist", system-ui, sans-serif';
+    let chipFont = '600 11px "Zalando Sans SemiExpanded", system-ui, sans-serif';
     let cell: number = SEAM.irisCell;
     let gridCols = 0;
     let gridRows = 0;
@@ -484,7 +484,13 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     });
     layout();
     drawParked();
-    if (document.fonts?.ready) document.fonts.ready.then(() => { dirty = true; wake(); });
+    const fontSet = document.fonts;
+    const onFonts = () => {
+      dirty = true;
+      wake();
+    };
+    fontSet?.ready.then(onFonts);
+    fontSet?.addEventListener("loadingdone", onFonts);
 
     let down: { x: number; y: number; px: number; py: number; moved: number; touch: boolean } | null = null;
 
@@ -652,6 +658,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       offRm();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      fontSet?.removeEventListener("loadingdone", onFonts);
       wrap.removeEventListener("pointerdown", onDown);
       wrap.removeEventListener("pointermove", onMove);
       wrap.removeEventListener("pointerup", onUp);

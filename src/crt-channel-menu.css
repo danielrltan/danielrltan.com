@@ -162,7 +162,7 @@
 .snc-dial-label-ghost {
   grid-area: 1 / 1;
   min-width: 0;
-  font: 650 15px/1 "Geist", system-ui, sans-serif;
+  font: 650 15px/1 "Zalando Sans SemiExpanded", system-ui, sans-serif;
   letter-spacing: -0.01em;
   white-space: nowrap;
   color: var(--ink);
