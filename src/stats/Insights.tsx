@@ -307,7 +307,7 @@ function LiveTab({ data }: { data: Live }) {
                   {c.players.map((p, j) => (
                     <span className="court-player" key={j}>
                       <span className={p.name ? "" : "dim"}>{p.name ?? "Guest"}</span>
-                      {p.bot && <span className="chip static bot">Matt</span>}
+                      {p.bot && !p.ghost && <span className="chip static bot">Matt</span>}
                       {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
                       {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
                     </span>
