@@ -157,6 +157,7 @@ export function installHeroWipe(): void {
   let covering: boolean | null = null;
   let lastDiving = false;
   let lastY = -1;
+  let lastSmooth = false;
 
   const q = <T extends Element>(sel: string) => document.querySelector<T>(sel);
   const heroLayer = () => q<HTMLElement>(".scroll-layer--hero");
@@ -541,8 +542,10 @@ export function installHeroWipe(): void {
 
   const update = (force = false) => {
     const y = window.scrollY;
-    if (!force && y === lastY) return;
+    const smooth = getLenis()?.isScrolling === "smooth";
+    if (!force && y === lastY && smooth === lastSmooth) return;
     lastY = y;
+    lastSmooth = smooth;
     const ratio = y / vh;
 
     if (y > 0) heroHandoff.set("armed");
@@ -562,12 +565,12 @@ export function installHeroWipe(): void {
         irisHidden = false;
       }
       const parkRange = ratio < TEARDOWN_VH;
-      setPark(parkRange ? (cssPark ? "" : "manual") : null);
-      if (!cssPark) {
-        if (parkRange && parkDriven.length === 0) buildPark();
-        else if (!parkRange && parkDriven.length) cancelAll(parkDriven);
+      const manualPark = !cssPark || smooth;
+      setPark(parkRange ? (manualPark ? "manual" : "") : null);
+      if (parkRange && manualPark) {
+        if (parkDriven.length === 0) buildPark();
         scrub(parkDriven, y);
-      }
+      } else if (parkDriven.length) cancelAll(parkDriven);
 
       const inRange = y > BUILD_MIN_PX && y < vh * TEARDOWN_VH;
       if (inRange && !built) build();
