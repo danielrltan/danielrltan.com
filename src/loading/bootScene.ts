@@ -26,7 +26,7 @@ export function createBootScene(host: HTMLElement): BootScene {
   HL.inject(document);
   fig.setAttribute("data-hairline", boot.name);
   const svg = HL.mk("svg", { viewBox: "0 0 400 320", "aria-hidden": "true" }, fig);
-  const handle = boot.mount({ stage: fig, svg, read: { textContent: null } }, 0);
+  const handle = boot.mount({ stage: fig, svg }, 0);
   const pct = textSlot(div("bscene__pct", root));
   let shown = -1;
 
