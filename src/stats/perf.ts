@@ -249,9 +249,9 @@ function mapFor(key: string, file: string) {
   let p = mapCache.get(file);
   if (!p) {
     p = fetch(`${API}/sourcemap?file=${encodeURIComponent(file)}`, { headers: { Authorization: `Bearer ${key}` } })
-      .then((r) => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r.status)))
+      .then((r) => (r.ok ? r.json() : null))
       .then((m) => (m && typeof m.mappings === "string" ? decode(m) : null))
-      .catch(() => (mapCache.delete(file), null));
+      .catch(() => null);
     mapCache.set(file, p);
   }
   return p;

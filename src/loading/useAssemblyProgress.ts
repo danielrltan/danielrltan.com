@@ -93,7 +93,7 @@ export function useAssemblyProgress(): AssemblyState {
           setState({ combinedPct, climaxReady, loaderDone });
         }
 
-        if (loaderDone) return;
+        if (loaderDone && climaxReady) return;
       }
 
       raf = requestAnimationFrame(tick);

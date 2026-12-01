@@ -4,9 +4,6 @@ export const DUR = {
 } as const;
 export const toMs = (s: number) => Math.round(s * 1000);
 export const STAGGER = 0.06;
-export const STAGGER_MAX_STEPS = 5;
-export const REVEAL_LIFT_PX = 16;
-export const CHROME_LIFT_PX = 8;
 
 export const EASE_CSS = {
   out: "cubic-bezier(0.22, 1, 0.36, 1)",
@@ -112,13 +109,11 @@ export const reducedMotion = (() => {
 export const isCoarsePointer = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
 export const SEAM = {
-  overlayZ: 12,
   holdEdgeVh: 0.3,
   holdEdgeFrac: 0.4,
   relayDockAt: 0.28,
   relayPx: 12,
   irisCell: 16, irisCellPhone: 12, irisRimCells: 2,
-  bootGapMs: 110,
 } as const;
 
 export const SEAM_MQ = {

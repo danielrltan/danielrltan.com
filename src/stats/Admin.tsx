@@ -971,6 +971,7 @@ export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () =
   const [tab, setTab] = useState<Tab>(() => (TABS as readonly string[]).includes(lsGet("stats.adminTab")) ? (lsGet("stats.adminTab") as Tab) : "Players");
   const [items, setItems] = useState<AdminItem[]>([]);
   const [bad, setBad] = useState("");
+  const loaded = useRef("");
   useEffect(() => {
     if (!keyVal) return;
     let live = true;
@@ -979,8 +980,9 @@ export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () =
         if (!live) return;
         setItems(r.items ?? []);
         setBad("");
+        loaded.current = keyVal;
       })
-      .catch((e) => live && setBad(e instanceof KeyError ? "Key rejected" : `Couldn’t load (${e.message})`));
+      .catch((e) => live && loaded.current !== keyVal && setBad(e instanceof KeyError ? "Key rejected" : `Couldn’t load (${e.message})`));
     return () => {
       live = false;
     };

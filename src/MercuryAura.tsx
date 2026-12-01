@@ -18,6 +18,7 @@ const MASK_DOWN = 6;
 const HUG_SIGMA = 0.026;
 const HUG_T = 0.2;
 const BLUR_TAPS = 8;
+const BLUR_SIGMA = BLUR_TAPS / 2.5;
 
 const FRAGMENT = `
   precision highp float;
@@ -187,7 +188,7 @@ function makeHugRig(): HugRig {
     uniforms: {
       uSrc: { value: null },
       uStep: { value: new THREE.Vector2() },
-      uSigma: { value: BLUR_TAPS / 2.5 },
+      uSigma: { value: BLUR_SIGMA },
     },
     depthTest: false,
     depthWrite: false,
@@ -324,8 +325,7 @@ export function MercuryAura({ cursorRef, positionsRef, reduced }: Props) {
     gl.setRenderTarget(rig.rtA);
     gl.clear(true, false, false);
     gl.render(rig.maskScene, camera);
-    const sigmaTaps = BLUR_TAPS / 2.5;
-    const spread = Math.max(1, (HUG_SIGMA * mh) / sigmaTaps);
+    const spread = Math.max(1, (HUG_SIGMA * mh) / BLUR_SIGMA);
     rig.blurMat.uniforms.uSrc!.value = rig.rtA.texture;
     (rig.blurMat.uniforms.uStep!.value as THREE.Vector2).set(spread / mw, 0);
     gl.setRenderTarget(rig.rtB);
