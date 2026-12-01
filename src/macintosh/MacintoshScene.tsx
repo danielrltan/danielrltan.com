@@ -235,7 +235,7 @@ function LogoSprite({
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
-  const fontReady = usePixelFontReady();
+  const fontReady = useScreenFontReady();
   const texture = useMemo(
     () => makeLogoTexture(logo, index),
     [logo, index, fontReady],
@@ -267,17 +267,22 @@ const CARD_INK = "#0d0e10";
 const CARD_INK_FAINT = "rgba(13, 14, 16, 0.34)";
 const CARD_ACCENT = "#ff4f00";
 
-const PIXEL_FONT = "'VT323', 'Courier New', monospace";
-const BODY_FONT = "'Geist', 'Inter', system-ui, sans-serif";
+const SCREEN_FONT =
+  "'Zalando Sans SemiExpanded', 'Geist', 'Inter', system-ui, sans-serif";
+const SCREEN_FONT_WEIGHTS = [400, 500, 600] as const;
+const screenFont = (px: number, weight: (typeof SCREEN_FONT_WEIGHTS)[number] = 400) =>
+  `${weight} ${px}px ${SCREEN_FONT}`;
 
-let pixelFontLoaded = false;
-function usePixelFontReady(): boolean {
-  const [ready, setReady] = useState(pixelFontLoaded);
+let screenFontLoaded = false;
+function useScreenFontReady(): boolean {
+  const [ready, setReady] = useState(screenFontLoaded);
   useEffect(() => {
-    if (pixelFontLoaded) return;
+    if (screenFontLoaded) return;
     let alive = true;
-    document.fonts.load(`16px ${PIXEL_FONT}`).then(() => {
-      pixelFontLoaded = true;
+    Promise.all(
+      SCREEN_FONT_WEIGHTS.map((wt) => document.fonts.load(screenFont(16, wt))),
+    ).then(() => {
+      screenFontLoaded = true;
       if (alive) setReady(true);
     });
     return () => {
@@ -314,19 +319,19 @@ function makeLogoTexture(logo: SkillLogo, index: number): THREE.CanvasTexture {
 
   const idx = String(index + 1).padStart(2, "0");
   ctx.fillStyle = CARD_INK_FAINT;
-  ctx.font = `26px ${PIXEL_FONT}`;
+  ctx.font = screenFont(20, 500);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  drawTracked(ctx, idx, PAD, PAD + Math.round(h * 0.029), 3);
+  drawTracked(ctx, idx, PAD, PAD + Math.round(h * 0.029), 2);
 
   const maxNameW = w - PAD * 2;
-  let nameSize = 150;
-  ctx.font = `${nameSize}px ${PIXEL_FONT}`;
-  while (ctx.measureText(logo.label).width > maxNameW && nameSize > 48) {
+  let nameSize = 112;
+  ctx.font = screenFont(nameSize, 600);
+  while (ctx.measureText(logo.label).width > maxNameW && nameSize > 40) {
     nameSize -= 2;
-    ctx.font = `${nameSize}px ${PIXEL_FONT}`;
+    ctx.font = screenFont(nameSize, 600);
   }
-  const nameBaseline = h / 2 + nameSize * 0.34;
+  const nameBaseline = h / 2 + nameSize * 0.42;
   ctx.fillStyle = CARD_INK;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -737,7 +742,7 @@ function drawTuiFrame(
   drawTicks(ctx, x, y, w, h, arm, t);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.font = `19px ${PIXEL_FONT}`;
+  ctx.font = screenFont(14, 500);
   if (opts.label) {
     const text = ` ${opts.label} `;
     const lw = ctx.measureText(text).width + 14;
@@ -934,7 +939,7 @@ function drawVideoPanel(
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   ctx.fillStyle = CRT_ACCENT;
   drawTicks(ctx, x, y, w, h, 14, 2);
-  ctx.font = `19px ${PIXEL_FONT}`;
+  ctx.font = screenFont(14, 600);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   const label = "▶ WATCH";
@@ -998,13 +1003,13 @@ function drawProjectDetail(
   ctx.strokeRect(backX + 0.75, backY + 0.75, backW - 1.5, backH - 1.5);
   ctx.restore();
   ctx.fillStyle = backHot ? CRT_HOT : CRT_ACCENT;
-  ctx.font = `17px ${PIXEL_FONT}`;
+  ctx.font = screenFont(13, 600);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  drawTracked(ctx, "< BACK", backX + 15, barH / 2 + 1, 2);
+  drawTracked(ctx, "< BACK", backX + 15, barH / 2 + 1, 1.5);
 
   const crumbX = backX + backW + 18;
-  ctx.font = `16px ${PIXEL_FONT}`;
+  ctx.font = screenFont(13);
   ctx.fillStyle = CRT_TEXT_DIM;
   const crumbBase = "~/projects/";
   ctx.fillText(crumbBase, crumbX, barH / 2 + 1);
@@ -1051,16 +1056,26 @@ function drawProjectDetail(
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fillStyle = CRT_TEXT_DIM;
-  ctx.font = `15px ${PIXEL_FONT}`;
-  drawTracked(ctx, project.meta.toUpperCase(), cX, y, 1.5);
+  const meta = project.meta.toUpperCase();
+  const metaTrack = 0.8;
+  let metaSize = 12;
+  ctx.font = screenFont(metaSize, 500);
+  while (
+    ctx.measureText(meta).width + meta.length * metaTrack > textMaxW &&
+    metaSize > 9
+  ) {
+    metaSize -= 1;
+    ctx.font = screenFont(metaSize, 500);
+  }
+  drawTracked(ctx, meta, cX, y, metaTrack);
   y += Math.round(h * 0.05);
 
-  let titleSize = Math.round(h * 0.07);
-  ctx.font = `${titleSize}px ${PIXEL_FONT}`;
+  let titleSize = Math.round(h * 0.053);
+  ctx.font = screenFont(titleSize, 600);
   const maxTitleW = textMaxW;
-  while (ctx.measureText(project.title).width > maxTitleW && titleSize > 22) {
+  while (ctx.measureText(project.title).width > maxTitleW && titleSize > 18) {
     titleSize -= 2;
-    ctx.font = `${titleSize}px ${PIXEL_FONT}`;
+    ctx.font = screenFont(titleSize, 600);
   }
   ctx.save();
   ctx.fillStyle = "#ff8a3d";
@@ -1130,9 +1145,9 @@ function drawProjectDetail(
   const btnY = h - PAD - btnH;
   const hasLink = !!(project.liveHref || project.repoHref);
 
-  const tagFont = `15px ${PIXEL_FONT}`;
+  const tagFont = screenFont(12, 500);
   const rowH = Math.round(h * 0.042);
-  const tagGapX = 12;
+  const tagGapX = 10;
   const tagGapY = 8;
   ctx.font = tagFont;
   type Tok = { label: string; openW: number; labW: number; tw: number };
@@ -1171,12 +1186,12 @@ function drawProjectDetail(
 
   let bodySize = Math.round(h * 0.027);
   const minBodySize = Math.max(13, Math.round(h * 0.0185));
-  let lineH = Math.round(bodySize * 1.5);
+  let lineH = Math.round(bodySize * 1.45);
   let blurbLines: string[] = [];
   for (;;) {
-    ctx.font = `${bodySize}px ${BODY_FONT}`;
+    ctx.font = screenFont(bodySize);
     blurbLines = wrapText(ctx, project.blurb, textMaxW);
-    lineH = Math.round(bodySize * 1.5);
+    lineH = Math.round(bodySize * 1.45);
     if (blurbLines.length * lineH <= availH || bodySize <= minBodySize) break;
     bodySize -= 1;
   }
@@ -1229,7 +1244,7 @@ function drawProjectDetail(
   if (hasLink) {
     const raw = project.liveHref ? liveLinkLabel(project.liveHref) : "Source";
     const label = raw.toUpperCase();
-    ctx.font = `19px ${PIXEL_FONT}`;
+    ctx.font = screenFont(14, 600);
     ctx.textBaseline = "middle";
     const arrow = "  →";
     const btnW = Math.round(ctx.measureText(label + arrow).width + 40);
@@ -1407,18 +1422,20 @@ function drawAsciiSphere(
 
   ctx.fillStyle = CRT_BASE;
   ctx.fillRect(0, 0, w, h);
-  ctx.font = `${fontPx}px ${PIXEL_FONT}`;
-  ctx.textBaseline = "top";
-  ctx.textAlign = "left";
+  ctx.font = screenFont(Math.round(fontPx * 0.53), 600);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const v = code[r * cols + c]!;
       if (!v) continue;
       const ch = ASCII_SPHERE_RAMP[(v >> 16) - 1]!;
       ctx.fillStyle = `rgb(255,${(v >> 8) & 255},${v & 255})`;
-      ctx.fillText(ch, c * cellW, r * cellH);
+      ctx.fillText(ch, (c + 0.5) * cellW, (r + 0.5) * cellH);
     }
   }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
   return true;
 }
 
@@ -1449,7 +1466,7 @@ function drawScreen(
     const totalChars = lines.reduce((s, l) => s + l.length, 0);
     const charsToShow = Math.floor(bootProgress * totalChars * 1.25);
     let remaining = charsToShow;
-    ctx.font = `30px ${PIXEL_FONT}`;
+    ctx.font = screenFont(23, 500);
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
     const x = Math.round(w * 0.07);
@@ -1470,7 +1487,7 @@ function drawScreen(
     }
     if (cursorOn) {
       ctx.fillStyle = CRT_HOT;
-      ctx.fillRect(caretX + 5, caretY + 3, 15, 26);
+      ctx.fillRect(caretX + 5, caretY - 2, 13, 24);
     }
     return;
   }
@@ -1490,7 +1507,7 @@ function drawScreen(
 
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  ctx.font = `17px ${PIXEL_FONT}`;
+  ctx.font = screenFont(13);
   ctx.fillStyle = CRT_TEXT_DIM;
   const shell = "daniel@os:~$ ls projects.dir";
   const shellY = frameY + Math.round(h * 0.06);
@@ -1498,7 +1515,7 @@ function drawScreen(
   if (cursorOn) {
     const sw = ctx.measureText(shell).width;
     ctx.fillStyle = CRT_HOT;
-    ctx.fillRect(inX + sw + 7, shellY - 14, 10, 17);
+    ctx.fillRect(inX + sw + 7, shellY - 13, 9, 16);
   }
 
   const rowsTop = Math.round(h * LIST_ROWS_TOP);
@@ -1522,12 +1539,12 @@ function drawScreen(
     const indent = hovered ? 12 : 0;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.font = `${Math.round(rowH * 0.32)}px ${PIXEL_FONT}`;
+    ctx.font = screenFont(Math.round(rowH * 0.25), 500);
     ctx.fillStyle = hovered ? CRT_ACCENT : CRT_TEXT_DIM;
     const idx = String(i + 1).padStart(2, "0");
     const idxX = inX + indent;
     ctx.fillText(idx, idxX, ry + rowH / 2);
-    const idxW = ctx.measureText(idx).width;
+    const idxW = ctx.measureText("00").width;
 
     const thumbH = Math.round(rowH * 0.74);
     const thumbW = Math.round(thumbH * 1.5);
@@ -1547,17 +1564,17 @@ function drawScreen(
     const date = p.meta.split(" · ")[0]!.toUpperCase();
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
-    ctx.font = `${Math.round(rowH * 0.2)}px ${PIXEL_FONT}`;
+    ctx.font = screenFont(Math.round(rowH * 0.155), 500);
     ctx.fillStyle = hovered ? CRT_TEXT : CRT_TEXT_DIM;
     ctx.fillText(date, inRight, ry + rowH * 0.46);
 
     const tx = thumbX + thumbW + 22;
     const nameMaxW = inRight - dateColW - tx;
-    let nameSize = Math.round(rowH * 0.42);
-    ctx.font = `${nameSize}px ${PIXEL_FONT}`;
-    while (ctx.measureText(p.title).width > nameMaxW && nameSize > 16) {
+    let nameSize = Math.round(rowH * 0.33);
+    ctx.font = screenFont(nameSize, 600);
+    while (ctx.measureText(p.title).width > nameMaxW && nameSize > 14) {
       nameSize -= 2;
-      ctx.font = `${nameSize}px ${PIXEL_FONT}`;
+      ctx.font = screenFont(nameSize, 600);
     }
     ctx.textAlign = "left";
     ctx.fillStyle = hovered ? CRT_HOT : CRT_TEXT;
@@ -1566,19 +1583,19 @@ function drawScreen(
     const stackRaw = p.meta.split(" · ")[1] ?? "";
     if (stackRaw) {
       const stackMaxW = inRight - tx - (hovered ? Math.round(w * 0.1) : 0);
-      let stackSize = Math.round(rowH * 0.2);
-      ctx.font = `${stackSize}px ${PIXEL_FONT}`;
+      let stackSize = Math.round(rowH * 0.155);
+      ctx.font = screenFont(stackSize, 500);
       let stack = stackRaw.toUpperCase();
-      while (ctx.measureText(stack).width > stackMaxW && stackSize > 11) {
+      while (ctx.measureText(stack).width > stackMaxW && stackSize > 9) {
         stackSize -= 1;
-        ctx.font = `${stackSize}px ${PIXEL_FONT}`;
+        ctx.font = screenFont(stackSize, 500);
       }
       ctx.fillStyle = hovered ? CRT_TEXT : CRT_TEXT_DIM;
       ctx.fillText(stack, tx, ry + rowH * 0.78);
     }
 
     if (hovered) {
-      ctx.font = `${Math.round(rowH * 0.2)}px ${PIXEL_FONT}`;
+      ctx.font = screenFont(Math.round(rowH * 0.155), 600);
       const openText = "OPEN ↵";
       const ow = ctx.measureText(openText).width + 22;
       const oh = Math.round(rowH * 0.3);
@@ -1596,7 +1613,7 @@ function drawScreen(
     ctx.textBaseline = "alphabetic";
   });
 
-  ctx.font = `15px ${PIXEL_FONT}`;
+  ctx.font = screenFont(12, 500);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   const statusY = frameY + frameH;

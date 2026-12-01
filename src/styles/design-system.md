@@ -101,8 +101,8 @@ callout's voice: Offbit Bold, lowercase, `--fs-label` (16) or `--fs-label-sm`
 (14), `letter-spacing: 0.01em`. Dates, roles and readouts use the body face
 500 at `--fs-meta`, sentence case, no tracking. Big pixel display type
 (section wordmarks, names, values) and the diegetic Mac CRT text keep their
-caps. VT323 is retired (owner, 2026-12-01): the Mac CRT text uses the body
-face.
+caps. The terminal bitmap face is retired (owner, 2026-12-01): the Mac CRT
+text and the orbiting tech-stack cards use the body face.
 
 ---
 
