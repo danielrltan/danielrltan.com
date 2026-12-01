@@ -21,21 +21,29 @@ const {
   tset,
   tval,
   tween,
-  unproj,
   disposer,
   flatDot,
   mk,
   place,
-  pointer,
   put,
   register,
   solid
 } = HL;
-const D = 34, W = 32, H = 44, DEEP = 1.2, TURN = 0.35;
-const TEXT = ["xxxxx xxx", "xxx xxxxx", "xxxxxx xx", "xxxx xx", "xx xxxxx", "x"];
+const D = 30, W = 46, H = 34, DEEP = 1.2, TURN = 0.35;
+const GLYPH = {
+  D: ["110", "101", "101", "101", "110"],
+  A: ["010", "101", "111", "101", "101"],
+  N: ["1001", "1101", "1011", "1001", "1001"],
+  I: ["111", "010", "010", "010", "111"],
+  E: ["111", "100", "110", "100", "111"],
+  L: ["100", "100", "100", "100", "111"],
+  T: ["111", "010", "010", "010", "010"]
+};
+const LINES = ["DANIEL", "TAN"], PX = 1.24, GY = 37.3, GZ = 28.5;
+const KEYS_TYPE = [2, 4, 1, 3, 4, 2, 3, 1, 2];
 const KX = 45, KY = 3, KL = 38, KW = 28, KH = 4.5;
 const KEY = 9.4, PITCH = 10.6, CAP = 6.4, NR = 4.8, NH = 7;
-const STEP = 40, PRESS = 5, R0 = 0.7, R1 = 1.5;
+const STEP = 7, GAP = 30, PRESS = 3.2, TAP = 170, R0 = 0.42, R1 = 1.05;
 const cs = Math.cos(TURN), sn = Math.sin(TURN);
 const tw = (x, y) => [D / 2 + (x - D / 2) * cs - (y - W / 2) * sn, W / 2 + (x - D / 2) * sn + (y - W / 2) * cs];
 const turn = (ring) => ring.map((q) => ({ ...q, u: tw(q.u, q.v)[0], v: tw(q.u, q.v)[1], nu: q.nu * cs - q.nv * sn, nv: q.nu * sn + q.nv * cs }));
@@ -52,9 +60,9 @@ function cord(P) {
   }
   return open(pts);
 }
-function mount({ stage, svg, read }, value) {
+function mount({ stage, svg }, value) {
   const bag = disposer();
-  const C = Cam(45, 0.5, 3.1);
+  const C = Cam(45, 0.5, 2.85);
   const crt = [[0, 0], [D, 0], [0, W], [D, W]].map((p) => tw(...p));
   fit(C, [...crt.map((p) => [...p, 0]), ...crt.map((p) => [...p, H]), [KX + KL, KY, 0], [KX + KL, KY + KW, 0], [KX, KY, 0], [OUT[0], OUT[1], 0]], 200, 166);
   const P = proj(C), front = facing(C);
@@ -63,19 +71,33 @@ function mount({ stage, svg, read }, value) {
   const g = mk("g", {}, svg);
   const [br, bi] = rings(0, 0, D, W, 5, 1.4);
   put(solid(g), prism(P, front, turn(br), turn(bi), 0, H));
-  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 8, 8.5, 24, 2.5, 4)), H)), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(4.2, 20, 27.8, 39.5, 3.2, 4), 0), class: "nf" }, g);
-  mk("path", { d: onFace(rrect(5.4, 21.2, 26.8, 38.4, 2.4, 4), DEEP), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(4.5, 11.5, 15.5, 12.9, 0.7, 2), 0), class: "nf" }, g);
+  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 13, 8, 33, 2.2, 4)), H)), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(4.4, 12.6, 41.6, 32, 3.2, 4), 0), class: "nf" }, g);
+  mk("path", { d: onFace(rrect(5.6, 13.8, 40.4, 30.8, 2.4, 4), DEEP), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(5.5, 8.4, 18, 9.8, 0.7, 2), 0), class: "nf" }, g);
   mk("path", { d: seg(Q(D, 3, 4.5), Q(D, W - 3, 4.5)), class: "nf lo" }, g);
-  const cells = [];
-  TEXT.forEach((row, r) => [...row].forEach((ch, c) => {
-    if (ch !== "x") return;
+  const cells = [], starts = [];
+  const cell = (col, row, letter2) => {
     const el = mk("circle", { r: R0, class: "dot off" }, g);
-    place(el, Q(D - DEEP, 25.3 - c * 2.3, 36.6 - r * 2.8));
-    cells.push({ el, v: -1, cls: "dot off" });
-  }));
+    place(el, Q(D - DEEP, GY - col * PX, GZ - row * PX));
+    cells.push({ el, v: -1, cls: "dot off", letter: letter2 });
+  };
+  let letter = 0;
+  LINES.forEach((word, line) => {
+    let col = 0;
+    [...word].forEach((ch) => {
+      const gl = GLYPH[ch];
+      starts.push(cells.length);
+      gl.forEach((bits, row) => [...bits].forEach((b, c) => {
+        if (b === "1") cell(col + c, line * 6 + row, letter);
+      }));
+      col += gl[0].length + 1;
+      letter++;
+    });
+    if (line === LINES.length - 1) cell(col, line * 6 + 4, letter);
+  });
   const N = cells.length, count = (v) => Math.floor(clamp(v, 0, 100) / 100 * N);
+  const startOf = new Set(starts);
   mk("path", { d: cord(P), class: "nf lo" }, g);
   const kp = (x, y) => [KX + x, KY + y];
   const [sr, si] = rings(KX, KY, KX + KL, KY + KW, 4, 1.1);
@@ -84,16 +106,18 @@ function mount({ stage, svg, read }, value) {
   [[0, "nf"], [0.9, "nf lo"]].forEach(([b, cls]) => mk("path", { d: poly(ringAt(P, rrect(...kp(3.8 + b, 16 + b), ...kp(11.2 - b, 25 - b), 1.4 - b, 3), KH)), class: cls }, g));
   const [nx, ny] = kp(7.4, 8.7);
   mk("path", { d: poly(ringAt(P, rrect(nx - NR - 1, ny - NR - 1, nx + NR + 1, ny + NR + 1, NR + 1, 5), KH)), class: "nf lo" }, g);
-  const items = [{ n: "knob", x: nx, y: ny, top: KH + NH, press: 2.4 }];
+  const items = [{ n: 0, x: nx, y: ny, top: KH + NH }];
   [[2, 0, 1], [1, 0, 0], [4, 1, 1], [3, 1, 0]].forEach(([n, row, col]) => {
     const [x, y] = kp(19.4 + row * PITCH, 19.3 - col * PITCH);
-    items.push({ n: "key " + n, x, y, top: KH + CAP, press: PRESS });
+    items.push({ n, x, y, top: KH + CAP });
   });
+  const keyOf = (n) => items.find((it) => it.n === n);
   const h = KEY / 2, t = h - 1.1;
   items.forEach((it, i) => {
     it.el = solid(g);
-    it.tw = tween(0);
+    it.tw = tween(0, TAP);
     it.drawn = NaN;
+    it.up = 0;
     if (i) {
       it.foot = rrect(it.x - h, it.y - h, it.x + h, it.y + h, 1.8, 4);
       it.cap = rrect(it.x - t, it.y - t, it.x + t, it.y + t, 1.3, 4);
@@ -114,7 +138,7 @@ function mount({ stage, svg, read }, value) {
     }
   }
   const knob = spring(clamp(value, 0, 100));
-  let typed = count(value), last = 0, act = -1, angDrawn = NaN;
+  let typed = count(value), last = 0, angDrawn = NaN, lettersOn = -1;
   cells.forEach((c, i) => {
     c.tw = tween(i < typed ? 1 : 0);
   });
@@ -127,7 +151,7 @@ function mount({ stage, svg, read }, value) {
       if (c.now >= 0.25) head = i;
     }
     cells.forEach((c, i) => {
-      const cls = c.now < 0.25 ? "dot off" : i === head && act < 0 ? "dot" : "dot m";
+      const cls = c.now < 0.25 ? "dot off" : i === head ? "dot" : "dot m";
       if (cls !== c.cls) {
         c.cls = cls;
         c.el.setAttribute("class", cls);
@@ -137,17 +161,29 @@ function mount({ stage, svg, read }, value) {
         c.el.setAttribute("r", lerp(R0, R1, clamp(c.now, 0, 1)).toFixed(2));
       }
     });
+    const on = head < 0 ? 0 : cells[head].letter + 1;
+    if (lettersOn < 0) lettersOn = on;
+    for (let l = lettersOn; l < on && l < KEYS_TYPE.length; l++) {
+      const it = keyOf(KEYS_TYPE[l]);
+      tset(it.tw, PRESS, now, 0);
+      it.up = now + TAP;
+    }
+    lettersOn = Math.max(lettersOn, on);
     const ang = Math.PI / 4 + clamp(knob.x, 0, 100) / 100 * 1.5 * Math.PI;
     items.forEach((it) => {
+      if (it.up && now >= it.up) {
+        it.up = 0;
+        tset(it.tw, 0, now, 0);
+      }
       const s = tval(it.tw, now);
-      if (!tdone(it.tw, now)) moving = true;
+      if (!tdone(it.tw, now) || it.up) moving = true;
       if (s !== it.drawn || it.notch && ang !== angDrawn) {
         it.drawn = s;
         drawItem(it, s, ang);
       }
     });
     angDrawn = ang;
-    const ncls = head < 0 && act < 0 ? "dot" : "dot m";
+    const ncls = head < 0 ? "dot" : "dot m";
     if (items[0].notch.getAttribute("class") !== ncls) items[0].notch.setAttribute("class", ncls);
     return moving;
   });
@@ -158,7 +194,7 @@ function mount({ stage, svg, read }, value) {
     if (n > typed) {
       let at = Math.max(now, last);
       for (let i = typed; i < n; i++) {
-        at += STEP;
+        at += STEP + (startOf.has(i) ? GAP : 0);
         tset(cells[i].tw, 1, now, at - now);
       }
       last = at;
@@ -169,36 +205,14 @@ function mount({ stage, svg, read }, value) {
     typed = n;
     B.wake();
   }
-  function hit([sx, sy]) {
-    for (let i = items.length - 1; i > 0; i--) {
-      const it = items[i], [x2, y2] = unproj(C, sx, sy, it.top);
-      if (Math.abs(x2 - it.x) <= h + 0.6 && Math.abs(y2 - it.y) <= h + 0.6) return i;
-    }
-    const [x, y] = unproj(C, sx, sy, items[0].top);
-    return Math.hypot(x - nx, y - ny) <= NR + 0.8 ? 0 : -1;
-  }
-  function setActive(a) {
-    if (a === act) return;
-    const now = performance.now(), from = items[a >= 0 ? a : act];
-    act = a;
-    items.forEach((it, i) => {
-      const d = Math.hypot(it.x - from.x, it.y - from.y) / PITCH;
-      const s = a < 0 ? 0 : i === a ? it.press : clamp(1.8 / d, 0.6, 1.8);
-      tset(it.tw, s, now, d * 45);
-      it.el.sil.classList.toggle("hi", i === a);
-    });
-    read.textContent = a < 0 ? "rest" : items[a].n;
-    B.wake();
-  }
-  bag.add(pointer(stage, { move: (p) => setActive(hit(p)), leave: () => setActive(-1) }));
   bag.add(() => svg.replaceChildren());
   return { set: progress, destroy: bag.dispose };
 }
 export const boot = {
   name: "boot",
-  means: "A small computer boots: its screen types line by line as progress rises, and the keypad's keys sink under the pointer.",
-  rules: [1, 2, 4, 8],
+  means: "A small computer boots into its owner's name, typed letter by letter on the keypad as progress rises.",
+  rules: [4, 5, 6, 8],
   range: [0, 50, 100],
-  tour: [[238, 227], [285, 227], [235, 201], null],
+  tour: null,
   mount
 };
