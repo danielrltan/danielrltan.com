@@ -389,3 +389,46 @@ Rules:
 - Tap targets are >= 44 x 44 px after any transform (drei `<Html>` labels are
   scaled down on phones: grow the hit box with an invisible `::before`, not
   the type).
+
+## Chrome Canvas layer (`src/fx/`)
+
+A post-processing pass over the live page, ported from the preview lab's
+"Chrome Canvas" preset without its scroll mode. It adds no ScrollTriggers,
+pins, Lenis options or transitions; it only reads scroll and pointer input.
+
+- **Mount.** `ChromeCanvasFx` renders from `App.tsx` once `ready` flips, for
+  desktop and phone, as a portal into `document.body` so no ancestor can
+  become its backdrop root.
+- **Layers.** `.ccfx-ov` (z 20) is a fixed, full-viewport, `pointer-events:
+  none` div whose `backdrop-filter: url(#ccfx-filter)` runs an inline SVG
+  filter over everything beneath it: `<main>` (10), the hero layer (11) and
+  the seam layer (12). `.ccfx-grain` (z 21) sits on top. The HUD (30 and up),
+  menus, lightbox, loader, scroll cover, theater and cursors stay crisp above.
+  Both layers are `aria-hidden` and never take hits, hover or focus.
+- **Effects, in the lab's terms.** Pixel wake 0.5 (30 px tiles that move
+  under the pointer and drag against the scroll; a click or tap sends a soft
+  ring: ripple 0.2, 8 px cap, 2 rings at most). Fisheye 0.2 (k 0.05 at rest,
+  0.08 at speed; 0.6x on the phone site). Velocity aberration 0.35 (red and
+  blue split vertically with scroll speed). Orange bloom 0.35 (warm halo
+  keyed on `#ff4f00`, held off large orange fields so white type stays white,
+  swelling with scroll). Film grain 0.15 (128 px noise tile, one grain per
+  CSS pixel, `soft-light`, opacity 0.042 x (1 + 0.3 x speed)).
+- **Gating.** The SVG chain runs only in Chromium (`userAgentData` brands,
+  else a user agent check that excludes Firefox, Safari and every iOS
+  browser) with `backdrop-filter: url()` support, and not on the low tier.
+  Everyone else gets grain only. Reduced motion is followed live: no rings,
+  no aberration, no lens swell, half the wake drag, still grain.
+- **Overrides.** `?fx=0` removes the layer. `?fx=1` forces the full chain and
+  turns the watchdog and tier gate off (for testing). No parameter means
+  automatic.
+- **Loop.** One rAF loop runs only while the pointer moves, the page scrolls,
+  a ring is alive or the wake is settling; at rest it stops and the grain
+  holds still. It pauses while the tab is hidden. SVG attributes are written
+  only when a quantised value changes. The chain is switched off while the
+  nav menu or the theater is open.
+- **Watchdog.** While the loop runs it watches frame intervals. Four frames in
+  a row over 100 ms drop straight to grain only; four over 50 ms, or 60% of
+  the last 48 over 34 ms, step down one level: bloom off, then fisheye off,
+  then wake and aberration off (grain only). It never steps back up. The level
+  is kept in `sessionStorage.ccfxLevel`, and a site tier demotion to `low`
+  also drops to grain only.
