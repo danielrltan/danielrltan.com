@@ -1,10 +1,11 @@
 import { StrictMode, useCallback, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, ArrowUpRight, BarChart3, Gauge, Inbox, KeyRound, Megaphone, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, BarChart3, DollarSign, Gauge, Inbox, KeyRound, Megaphone, RefreshCw, Users, type LucideIcon } from "lucide-react";
 import { KeyError, loadPoddle, loadSite, lsGet, lsSet, type Day, type Row, type SiteStats } from "./data";
 import { Loading } from "./Loading";
 import { Admin } from "./Admin";
 import { Sponsors } from "./Sponsors";
+import { Payments } from "./Payments";
 import { Support, type SupportCounts } from "./Support";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
 import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
@@ -16,6 +17,7 @@ const PAGES: { id: string; name: string; icon: LucideIcon; range?: boolean }[] =
   { id: "support", name: "Support", icon: Inbox },
   { id: "insights", name: "Insights", icon: Activity },
   { id: "players", name: "Players", icon: Users },
+  { id: "payments", name: "Payments", icon: DollarSign },
   { id: "sponsors", name: "Sponsors", icon: Megaphone },
   { id: "traffic", name: "Traffic", icon: BarChart3, range: true },
   { id: "load", name: "Load", icon: Gauge, range: true },
@@ -340,6 +342,7 @@ function App() {
         {view("support", <Support keyName={KEY} tick={tick} active={page === "support"} onKeys={onKeys} onCounts={setCounts} />)}
         {view("insights", <Insights tick={tick} keyName={KEY} onKeys={onKeys} />)}
         {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} />)}
+        {view("payments", <Payments keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("sponsors", <Sponsors keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view(
           "traffic",

@@ -14,8 +14,8 @@
   --blue-dim: rgba(124, 188, 255, 0.32);
   --green: #5fd273;
   --red: #ff8a8e;
-  --sans: "Zalando Sans SemiExpanded", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 * {
@@ -188,9 +188,10 @@ h1 {
   align-items: baseline;
   gap: 10px;
   margin-top: 4px;
+  font-family: var(--mono);
   font-size: 28px;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .delta {
@@ -540,9 +541,10 @@ h1 {
 }
 .tile-value {
   margin-top: 2px;
+  font-family: var(--mono);
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .tiles.small .tile-value {
@@ -1044,6 +1046,7 @@ h1 {
 .share span {
   min-width: 34px;
   color: var(--muted);
+  font-family: var(--mono);
 }
 .filter {
   width: 160px;
@@ -1119,6 +1122,10 @@ h1 {
 .chip.bot:hover {
   color: #ffb347;
   border-color: rgba(255, 179, 71, 0.4);
+}
+.chip.ghost-seat {
+  color: #c9a7ff;
+  border-color: rgba(201, 167, 255, 0.4);
 }
 .chip.st-away,
 .chip.st-afk {
@@ -2702,6 +2709,7 @@ textarea.adm-in {
 .sup-n {
   margin-left: 6px;
   color: var(--faint);
+  font-family: var(--mono);
 }
 .sup-warn {
   color: var(--red);
@@ -2995,4 +3003,47 @@ textarea.adm-in {
   .sup-card .card-head {
     flex-wrap: wrap;
   }
+}
+
+.pay-card .ins-tiles + .ins-tiles {
+  margin-top: 10px;
+}
+.pay-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0 24px;
+}
+.pay-table td.mono,
+.pay-table th {
+  white-space: nowrap;
+}
+.pay-table .pay-acts {
+  text-align: right;
+  white-space: nowrap;
+}
+.pay-table .pay-acts .icon-btn {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+}
+.pay-list {
+  max-height: 520px;
+  overflow: auto;
+}
+.pay-exp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.pay-exp-form .adm-in {
+  width: auto;
+  flex: 1 1 140px;
+}
+.pay-exp-form .pay-amt {
+  flex: 0 1 120px;
+}
+.pay-err {
+  margin-bottom: 10px;
 }

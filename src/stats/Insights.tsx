@@ -170,7 +170,7 @@ function CountryMap({ rows, unit, share }: { rows: { cc: string; n: number }[]; 
 }
 
 type Series = { name: string; color: string };
-export function DayChart({ days, series, values, dec = 0 }: { days: string[]; series: Series[]; values: number[][]; dec?: number }) {
+export function DayChart({ days, series, values, dec = 0, fmtV }: { days: string[]; series: Series[]; values: number[][]; dec?: number; fmtV?: (v: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const totals = days.map((_, i) => values.reduce((a, v) => a + (v[i] ?? 0), 0));
   const max = Math.max(1, ...totals);
@@ -203,7 +203,7 @@ export function DayChart({ days, series, values, dec = 0 }: { days: string[]; se
           {series.map((s, si) => (
             <div className="tip-row" key={s.name}>
               <i className="dot" style={{ background: s.color }} />
-              {s.name} <b>{dec ? hrs(values[si][hover]) : n0(values[si][hover])}</b>
+              {s.name} <b>{fmtV ? fmtV(values[si][hover] ?? 0) : dec ? hrs(values[si][hover]) : n0(values[si][hover])}</b>
             </div>
           ))}
         </div>
@@ -212,7 +212,7 @@ export function DayChart({ days, series, values, dec = 0 }: { days: string[]; se
   );
 }
 
-function Legend({ series }: { series: Series[] }) {
+export function Legend({ series }: { series: Series[] }) {
   return (
     <div className="legend ins-legend">
       {series.map((s) => (
@@ -268,7 +268,7 @@ export function Seg<T extends string | number>({ value, options, onChange, label
   );
 }
 
-const MODES: Record<string, string> = { human: "Human", bot: "Matt", tour: "Tournament", tourbot: "Tournament Matt" };
+const MODES: Record<string, string> = { human: "Human", bot: "Matt", ghost: "Ghost", tour: "Tournament", tourbot: "Tournament Matt" };
 const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
 function LiveTab({ data }: { data: Live }) {
@@ -307,7 +307,8 @@ function LiveTab({ data }: { data: Live }) {
                   {c.players.map((p, j) => (
                     <span className="court-player" key={j}>
                       <span className={p.name ? "" : "dim"}>{p.name ?? "Guest"}</span>
-                      {p.bot && <span className="chip static bot">Matt</span>}
+                      {p.bot && !p.ghost && <span className="chip static bot">Matt</span>}
+                      {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
                       {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
                     </span>
                   ))}
