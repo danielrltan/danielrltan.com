@@ -3000,3 +3000,46 @@ textarea.adm-in {
     flex-wrap: wrap;
   }
 }
+
+.pay-card .ins-tiles + .ins-tiles {
+  margin-top: 10px;
+}
+.pay-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0 24px;
+}
+.pay-table td.mono,
+.pay-table th {
+  white-space: nowrap;
+}
+.pay-table .pay-acts {
+  text-align: right;
+  white-space: nowrap;
+}
+.pay-table .pay-acts .icon-btn {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+}
+.pay-list {
+  max-height: 520px;
+  overflow: auto;
+}
+.pay-exp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.pay-exp-form .adm-in {
+  width: auto;
+  flex: 1 1 140px;
+}
+.pay-exp-form .pay-amt {
+  flex: 0 1 120px;
+}
+.pay-err {
+  margin-bottom: 10px;
+}

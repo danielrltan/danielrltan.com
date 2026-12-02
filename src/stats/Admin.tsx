@@ -281,7 +281,7 @@ function Confirm({ id, st, label, onConfirm }: { id: string; st: Record<string, 
   );
 }
 
-const SUBS = ["Overview", "Play", "Inbox & gifts", "Items"] as const;
+const SUBS = ["Overview", "Play", "Inbox & gifts", "Items", "Purchases"] as const;
 type Sub = (typeof SUBS)[number];
 
 function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; name: string; items: AdminItem[]; onGone: () => void; onRenamed: (n: string) => void }) {
@@ -633,6 +633,35 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
                       {g.withdrawable && <Confirm id={`g${g.id}`} st={st} label="Withdraw" onConfirm={() => withdrawGift(g.id)} />}
                     </div>
                     {g.note && <div className="adm-text">{g.note}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {sub === "Purchases" && (
+          <>
+            <div className="adm-sub first">
+              Purchases <b>{(p.purchases ?? []).length}</b>
+              {(p.purchases ?? []).length > 0 && (
+                <span className="chip static">${(((p.purchases ?? []).filter((b) => b.status === "paid").reduce((a, b) => a + b.cents, 0)) / 100).toFixed(2)} kept</span>
+              )}
+            </div>
+            {(p.purchases ?? []).length === 0 ? (
+              <div className="list-empty adm-pad">None</div>
+            ) : (
+              <div className="adm-list">
+                {(p.purchases ?? []).map((b) => (
+                  <div className="adm-line" key={b.id}>
+                    <div className="adm-line-top">
+                      <span className="chip static">{n0(b.coins)} coins</span>
+                      <span className="chip static">${(b.cents / 100).toFixed(2)}</span>
+                      <span className="dim">{when(b.paidAt ?? b.at)}</span>
+                      <span className="adm-spacer" />
+                      <span className={`chip static${b.status === "refunded" ? " st-away" : ""}`}>{b.status === "refunded" ? "Refunded" : "Paid"}</span>
+                    </div>
+                    {b.status === "refunded" && b.taken < b.coins && <div className="adm-text dim">{n0(b.coins - b.taken)} coins already spent</div>}
                   </div>
                 ))}
               </div>

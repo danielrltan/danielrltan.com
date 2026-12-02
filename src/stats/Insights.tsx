@@ -170,7 +170,7 @@ function CountryMap({ rows, unit, share }: { rows: { cc: string; n: number }[]; 
 }
 
 type Series = { name: string; color: string };
-export function DayChart({ days, series, values, dec = 0 }: { days: string[]; series: Series[]; values: number[][]; dec?: number }) {
+export function DayChart({ days, series, values, dec = 0, fmtV }: { days: string[]; series: Series[]; values: number[][]; dec?: number; fmtV?: (v: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const totals = days.map((_, i) => values.reduce((a, v) => a + (v[i] ?? 0), 0));
   const max = Math.max(1, ...totals);
@@ -203,7 +203,7 @@ export function DayChart({ days, series, values, dec = 0 }: { days: string[]; se
           {series.map((s, si) => (
             <div className="tip-row" key={s.name}>
               <i className="dot" style={{ background: s.color }} />
-              {s.name} <b>{dec ? hrs(values[si][hover]) : n0(values[si][hover])}</b>
+              {s.name} <b>{fmtV ? fmtV(values[si][hover] ?? 0) : dec ? hrs(values[si][hover]) : n0(values[si][hover])}</b>
             </div>
           ))}
         </div>
@@ -212,7 +212,7 @@ export function DayChart({ days, series, values, dec = 0 }: { days: string[]; se
   );
 }
 
-function Legend({ series }: { series: Series[] }) {
+export function Legend({ series }: { series: Series[] }) {
   return (
     <div className="legend ins-legend">
       {series.map((s) => (

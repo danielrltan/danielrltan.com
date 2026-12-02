@@ -202,9 +202,11 @@ export type AdminPlayer = {
   owned: string[];
   notices: AdminNotice[];
   gifts: AdminGift[];
+  purchases?: AdminPurchase[];
   live?: { state: "menu" | "court" | "watching" } | null;
   stats?: AdminStats;
 };
+export type AdminPurchase = { id: number; at: number; paidAt: number | null; endedAt: number | null; pack: string; coins: number; cents: number; status: "paid" | "refunded"; taken: number };
 export type AdminItem = { id: string; name: string; kind: string; rarity: string; sold?: boolean; won?: boolean };
 export type AdminCode = { code: string; coins: number; item: string | null; items?: string[]; maxUses: number; uses: number; endsAt: number | null; off: boolean; madeAt: number | null };
 export type AdminLog = { at: number; action: string; target: string | null; detail: unknown };
