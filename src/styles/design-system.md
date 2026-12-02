@@ -84,7 +84,9 @@ Zalando Sans SemiExpanded is the only sans on the public site. The admin page
 (`admin.html`, `src/stats/stats.css`) uses Helvetica (Helvetica Neue, Helvetica,
 then Arial) for text and Fragment Mono, a monospaced Helvetica built from
 Nimbus Sans, for numbers, totals, dates and other readouts (owner,
-2026-12-02). Fragment Mono has one weight, so mono readouts are set at 400. The owner
+2026-12-02). Fragment Mono has one weight: readouts are set at 400, and the
+large totals and stat tiles at 700, which the browser synthesises (owner,
+2026-12-02). The owner
 retired the earlier display sans (2026-12-01); no stack names it, not even as
 a fallback.
 
