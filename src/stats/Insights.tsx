@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Eye, KeyRound } from "lucide-react";
-import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type Segment } from "./data";
+import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
 
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -271,6 +271,19 @@ export function Seg<T extends string | number>({ value, options, onChange, label
 const MODES: Record<string, string> = { human: "Human", bot: "Matt", ghost: "Ghost", tour: "Tournament", tourbot: "Tournament Matt" };
 const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
+function Seat({ p, side }: { p?: LivePlayer; side: "a" | "b" }) {
+  if (!p) return <div className={`seat ${side} empty`}>Waiting</div>;
+  const kind = p.ghost ? " ghost" : p.bot ? " bot" : p.name ? "" : " guest";
+  return (
+    <div className={`seat ${side}${kind}`}>
+      <span className="seat-name">{p.name ?? "Guest"}</span>
+      {p.bot && !p.ghost && <span className="chip static bot">Matt</span>}
+      {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
+      {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
+    </div>
+  );
+}
+
 function LiveTab({ data }: { data: Live }) {
   const courts = data.courts ?? [];
   return (
@@ -292,27 +305,23 @@ function LiveTab({ data }: { data: Live }) {
           <div className="courts">
             {courts.map((c, i) => (
               <div className="court" key={i}>
-                <span className="chip static">{mode(c.mode)}</span>
-                <span className="court-score">
-                  {c.score?.[0] ?? 0}
-                  <i>–</i>
-                  {c.score?.[1] ?? 0}
-                </span>
-                <span className="court-time">{clock(c.secs)}</span>
-                <span className="court-watch" title="Watching">
-                  <Eye size={13} />
-                  {c.watchers}
-                </span>
-                <span className="court-players">
-                  {c.players.map((p, j) => (
-                    <span className="court-player" key={j}>
-                      <span className={p.name ? "" : "dim"}>{p.name ?? "Guest"}</span>
-                      {p.bot && !p.ghost && <span className="chip static bot">Matt</span>}
-                      {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
-                      {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
-                    </span>
-                  ))}
-                </span>
+                <div className="court-meta">
+                  <span className="chip static">{mode(c.mode)}</span>
+                  <span className="court-time">{clock(c.secs)}</span>
+                  <span className="court-watch" title="Watching">
+                    <Eye size={13} />
+                    {c.watchers}
+                  </span>
+                </div>
+                <div className="court-match">
+                  <Seat p={c.players[0]} side="a" />
+                  <div className="court-vs">
+                    <b>{c.score?.[0] ?? 0}</b>
+                    <i>vs</i>
+                    <b>{c.score?.[1] ?? 0}</b>
+                  </div>
+                  <Seat p={c.players[1]} side="b" />
+                </div>
               </div>
             ))}
           </div>
