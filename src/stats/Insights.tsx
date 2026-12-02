@@ -277,7 +277,7 @@ function Seat({ p, side }: { p?: LivePlayer; side: "a" | "b" }) {
   return (
     <div className={`seat ${side}${kind}`}>
       <span className="seat-name">{p.name ?? "Guest"}</span>
-      {p.bot && !p.ghost && <span className="chip static bot">Matt</span>}
+      {p.bot && !p.ghost && !/matt/i.test(p.name ?? "") && <span className="chip static bot">Matt</span>}
       {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
       {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
     </div>
