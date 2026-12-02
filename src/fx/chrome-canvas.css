@@ -17,7 +17,7 @@
 
 .ccfx-grain {
   position: fixed;
-  inset: 0;
+  inset: -128px 0 0 -128px;
   z-index: 21;
   pointer-events: none;
   opacity: 0;
@@ -25,6 +25,7 @@
   background-repeat: repeat;
   background-position: 0 0;
   image-rendering: pixelated;
+  will-change: transform, opacity;
 }
 
 @keyframes ccfx-pause {

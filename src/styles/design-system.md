@@ -438,6 +438,12 @@ pins, Lenis options or transitions; it only reads scroll and pointer input.
 - **Overrides.** `?fx=0` removes the layer. `?fx=1` forces the full chain and
   turns the watchdog and tier gate off (for testing). No parameter means
   automatic.
+- **Scroll.** While the page scrolls, and for 220 ms after it settles, the
+  filter is switched off (`backdrop-filter: none`) and only the grain runs,
+  so a scroll costs no filter passes. The bloom fades back in once the page
+  is still. The scroll aberration and the lens swell are therefore inactive.
+  The grain moves with a transform on a layer 128 px larger than the
+  viewport, so its flicker never repaints.
 - **Loop.** One rAF loop runs only while the pointer moves, the page scrolls,
   a ring is alive or the wake is settling, plus a tail of 300 ms and at least
   6 frames after input; at rest it stops and the grain holds still. It pauses

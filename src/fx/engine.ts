@@ -51,6 +51,7 @@ const INTRO_S = 0.7;
 const STEP = { sim: 0.05, real: 0.25, fresh: 1 / 60 } as const;
 const RATE = { vel: 8, ptr: 14 } as const;
 const TAIL = { ms: 300, frames: 6 } as const;
+const HOLD_MS = 220;
 const DOG = {
   window: 48,
   slowMs: 34,
@@ -341,7 +342,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
 
   const grainFrames: string[] = [];
   for (let i = 0; i < GRAIN.frames; i++) {
-    grainFrames.push(`${Math.floor(Math.random() * GRAIN.tile)}px ${Math.floor(Math.random() * GRAIN.tile)}px`);
+    grainFrames.push(`translate3d(${Math.floor(Math.random() * GRAIN.tile)}px, ${Math.floor(Math.random() * GRAIN.tile)}px, 0)`);
   }
   grain.style.backgroundImage = `url("${noiseTile(GRAIN.tile, GRAIN.chroma)}")`;
   grain.style.backgroundSize = `${GRAIN.tile}px ${GRAIN.tile}px`;
@@ -356,6 +357,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
   let clickCount = 0;
 
   let vel = 0;
+  let scrollAt = -Infinity;
   let yPrev = NaN;
   let intro = reducedMotion.value ? 1 : 0;
   let chainIn = intro;
@@ -699,7 +701,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
     if (still || now < grainNext) return;
     grainNext = now + 1000 / GRAIN.fps;
     grainIndex = (grainIndex + 1) % GRAIN.frames;
-    grain.style.backgroundPosition = grainFrames[grainIndex];
+    grain.style.transform = grainFrames[grainIndex];
   };
 
   const resizeNow = () => {
@@ -767,8 +769,6 @@ export function startChromeCanvas(o: FxOptions): () => void {
     const rm = reducedMotion.value;
     const grow = rm ? 1 : real / INTRO_S;
     intro = Math.min(1, intro + grow);
-    chainIn = Math.min(1, chainIn + grow);
-    const ease = cubicOut(Math.min(intro, chainIn));
 
     const lenis = getLenis();
     const y = lenis ? lenis.animatedScroll : window.scrollY;
@@ -781,6 +781,10 @@ export function startChromeCanvas(o: FxOptions): () => void {
       if (dy === 0 && Math.abs(vel) < 0.02) vel = 0;
     }
     const speed = Math.min(4, Math.abs(vel));
+    if (dy !== 0 || vel !== 0) scrollAt = now;
+    const scrolling = now - scrollAt < HOLD_MS;
+    chainIn = scrolling ? 0 : Math.min(1, chainIn + grow);
+    const ease = cubicOut(Math.min(intro, chainIn));
 
     const mvx = Number.isNaN(ptr.px) || wasFresh ? 0 : (ptr.x - ptr.px) / real;
     const mvy = Number.isNaN(ptr.py) || wasFresh ? 0 : (ptr.y - ptr.py) / real;
@@ -798,11 +802,12 @@ export function startChromeCanvas(o: FxOptions): () => void {
 
     const eff = effLevel();
     let wakeBusy = false;
-    if (eff < LEVEL.grain && !paused && !rm) {
+    if (eff < LEVEL.grain && !paused && !rm && !scrolling) {
       wakeBusy = simulate(dt, real);
       if (wakeBusy || mapLive) encodeWake();
     } else clearWake();
-    applyChain(eff, speed, ease, rm);
+    if (scrolling) setFilter(false);
+    else applyChain(eff, speed, ease, rm);
 
     const active = now - inputAt < TAIL.ms || inputFrames < TAIL.frames;
     inputFrames++;
@@ -998,6 +1003,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
     delete overlay.dataset.fxShed;
     grain.style.backgroundImage = "";
     grain.style.opacity = "";
+    grain.style.transform = "";
     svg.remove();
   };
 }

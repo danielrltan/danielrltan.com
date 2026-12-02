@@ -122,7 +122,7 @@ export function RoomHUD({ visible }: Props) {
           whiteSpace: "nowrap",
         }}
       >
-        Daniel Tan
+        <span className="brand-mark-text">Daniel Tan</span>
       </a>
     </div>
   );
