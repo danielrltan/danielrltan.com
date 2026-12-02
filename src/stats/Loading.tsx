@@ -114,7 +114,7 @@ function Flame({ blocks, span, unit }: { blocks: Block[]; span: [number, number]
     const g = c.getContext("2d")!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    g.font = "11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    g.font = "11px 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     g.textBaseline = "middle";
     for (const b of blocks) {
       if (b.depth >= depth) continue;
