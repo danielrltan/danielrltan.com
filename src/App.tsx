@@ -7,9 +7,6 @@ const SignatureCapture = lazy(() =>
   import("./SignatureCapture").then((m) => ({ default: m.SignatureCapture })),
 );
 const PhoneSite = lazy(() => import("./phone/PhoneSite"));
-const ChromeCanvasFx = lazy(() =>
-  import("./fx/ChromeCanvasFx").then((m) => ({ default: m.ChromeCanvasFx })),
-);
 import { AssemblyProvider } from "./loading";
 import { BootLoader } from "./loading/BootLoader";
 import { HeroSignature } from "./hero/HeroSignature";
@@ -274,12 +271,6 @@ export default function App() {
               </>
             )}
           </>
-        )}
-
-        {ready && (
-          <Suspense fallback={null}>
-            <ChromeCanvasFx phone={PHONE} />
-          </Suspense>
         )}
       </div>
     </AssemblyProvider>
