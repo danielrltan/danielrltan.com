@@ -16,6 +16,7 @@ import { SeamLayer } from "./seams/SeamLayer";
 import { installHeroWipe } from "./hero/heroWipe";
 import { useFinePointer } from "./useMedia";
 import { StatusBar } from "./StatusBar";
+import { ChromeCanvasFx } from "./fx/ChromeCanvasFx";
 import { isLowTier, demoteTier } from "./capabilityTier";
 import { BREAKPOINT, HERO, MQ, matches } from "./motion";
 
@@ -272,6 +273,8 @@ export default function App() {
             )}
           </>
         )}
+
+        {ready && <ChromeCanvasFx phone={PHONE} />}
       </div>
     </AssemblyProvider>
   );
