@@ -32,11 +32,15 @@ const lensGain = (k: number) => k / (1 + k);
 const ABER = { amount: 0.35, maxPx: 14, deskH: 900, phoneH: 844 } as const;
 const BLOOM = {
   sigma: 0.05,
-  rise: [0.09, 0.26],
+  rise: [0.03, 0.18],
   fall: [0.22, 0.42],
-  guard: [0.4, 0.65, 0.95, 0.985],
+  field: [0.3, 0.75],
+  fieldMix: 0.6,
+  guard: [0.1, 0.5, 0.82, 0.9],
+  floor: 0.55,
   color: [1, 0.45, 0.15],
-  strength: 0.11,
+  strength: 0.26,
+  phone: 0.6,
   boost: 0.45,
   boostAt: 2.5,
   taps: 48,
@@ -134,7 +138,8 @@ function bloomTable(gain: number): string {
   const vals: string[] = [];
   for (let i = 0; i <= BLOOM.taps; i++) {
     const x = i / BLOOM.taps;
-    const v = g * smoothstep(BLOOM.rise[0], BLOOM.rise[1], x) * (1 - smoothstep(BLOOM.fall[0], BLOOM.fall[1], x));
+    const band = smoothstep(BLOOM.rise[0], BLOOM.rise[1], x) * (1 - smoothstep(BLOOM.fall[0], BLOOM.fall[1], x));
+    const v = g * (band + BLOOM.fieldMix * smoothstep(BLOOM.field[0], BLOOM.field[1], x));
     vals.push(Math.min(1, v).toFixed(4));
   }
   s = vals.join(" ");
@@ -147,7 +152,7 @@ function guardTable(): string {
   const vals: string[] = [];
   for (let i = 0; i <= BLOOM.guardTaps; i++) {
     const x = i / BLOOM.guardTaps;
-    vals.push((smoothstep(a, b, x) * (1 - smoothstep(c, d, x))).toFixed(4));
+    vals.push(((BLOOM.floor + (1 - BLOOM.floor) * smoothstep(a, b, x)) * (1 - smoothstep(c, d, x))).toFixed(4));
   }
   return vals.join(" ");
 }
@@ -157,6 +162,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
   const html = document.documentElement;
   let level: Level = o.level;
   const kMax = (phone ? LENS.phone : 1) * LENS.amount * LENS.swell;
+  const bloomScale = phone ? BLOOM.phone : 1;
 
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("width", "0");
@@ -473,8 +479,8 @@ export function startChromeCanvas(o: FxOptions): () => void {
     samples[sampleHead] = slow;
     slowCount += slow;
     sampleHead = (sampleHead + 1) % DOG.window;
-    let hit = severeRun >= DOG.run || (sampleCount === DOG.window && slowCount >= DOG.window * DOG.ratio);
     const inTrial = trialOn;
+    let hit = (!inTrial && severeRun >= DOG.run) || (sampleCount === DOG.window && slowCount >= DOG.window * DOG.ratio);
     if (inTrial) {
       trialSeen++;
       trialSlow += slow;
@@ -654,8 +660,8 @@ export function startChromeCanvas(o: FxOptions): () => void {
     const bloomOn = eff === LEVEL.full;
     if (bloomOn) {
       setStr(litIn2, base);
-      const boost = 1 + BLOOM.boost * Math.min(1, speed / BLOOM.boostAt);
-      setStr(bloomA, bloomTable(BLOOM.strength * boost * ease));
+      const boost = rm ? 1 : 1 + BLOOM.boost * Math.min(1, speed / BLOOM.boostAt);
+      setStr(bloomA, bloomTable(BLOOM.strength * bloomScale * boost * ease));
     }
     const src = bloomOn ? "lit" : base;
     let q = 0;
@@ -813,7 +819,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
       resizePending;
     applyGrain(now, speed, cubicOut(intro), rm || !motion);
 
-    const busy = motion || wasFresh || probeLeft > 0 || (shedding && shedFast + shedSlow < DOG.shedMin);
+    const busy = motion || wasFresh || probeLeft > 0 || trialOn || (shedding && shedFast + shedSlow < DOG.shedMin);
     if (busy && !document.hidden) raf = requestAnimationFrame(frame);
     else {
       running = false;

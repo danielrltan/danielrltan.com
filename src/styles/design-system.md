@@ -422,10 +422,12 @@ pins, Lenis options or transitions; it only reads scroll and pointer input.
   split vertically with scroll speed). Orange bloom 0.35 (a pale halo
   around large orange objects: the `#ff4f00` key is blurred at 0.05 x
   viewport height, the halo shows where that orange mass is between about
-  0.09 and 0.42 so text and thin outlines do not glow and areas inside
-  orange fields are left alone, and pixels darker than luma 0.4 or brighter
-  than 0.95 are guarded so dark type and white surfaces keep their colour;
-  peak 0.11, up to 1.45x with scroll). Film grain 0.15 (128 px noise tile,
+  0.03 and 0.42 so text and thin outlines do not glow, large orange fields
+  get a gentle lift of their own (0.6 of the peak above a mass of 0.3 to
+  0.75), dark pixels take the halo at 55%, and pixels brighter than linear
+  luma 0.82 to 0.9 are guarded so white type, keycaps and paper keep their
+  colour; peak 0.26, 0.6x on the phone, up to 1.45x with scroll, no swell
+  under reduced motion). Film grain 0.15 (128 px noise tile,
   one grain per CSS pixel, `soft-light`, opacity 0.042 x (1 + 0.3 x speed)).
 - **Gating.** The SVG chain runs only in Chromium (`userAgentData` brands,
   else a user agent check that excludes Firefox, Safari and every iOS
@@ -452,8 +454,11 @@ pins, Lenis options or transitions; it only reads scroll and pointer input.
   (this runs before the site's own perf lock, which needs 8 slow frames). If
   frames stay slow with the filter off, the cause is elsewhere: the filter
   stays off and nothing is recorded. If frames recover, the filter fades back
-  in on trial; if it is slow again within 4 s and fast again once switched
-  off, the level steps down for the session: bloom off, then fisheye off,
+  in on trial, and the loop keeps sampling until the 30-frame trial ends,
+  even at rest. During a trial only the slow ratio counts, not a single run
+  of slow frames, so two unrelated hitches do not demote. If the trial is
+  slow and frames are fast again once switched off, the level steps down for
+  the session: bloom off, then fisheye off,
   then wake and aberration off (grain only), two steps at once when gaps were
   over 70 ms. A single hitch therefore only blinks the effect. The level is
   kept in `sessionStorage.ccfxLevel` and never steps back up; a site tier
