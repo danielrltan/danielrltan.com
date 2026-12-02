@@ -7,6 +7,9 @@ const SignatureCapture = lazy(() =>
   import("./SignatureCapture").then((m) => ({ default: m.SignatureCapture })),
 );
 const PhoneSite = lazy(() => import("./phone/PhoneSite"));
+const ChromeCanvasFx = lazy(() =>
+  import("./fx/ChromeCanvasFx").then((m) => ({ default: m.ChromeCanvasFx })),
+);
 import { AssemblyProvider } from "./loading";
 import { BootLoader } from "./loading/BootLoader";
 import { HeroSignature } from "./hero/HeroSignature";
@@ -16,7 +19,6 @@ import { SeamLayer } from "./seams/SeamLayer";
 import { installHeroWipe } from "./hero/heroWipe";
 import { useFinePointer } from "./useMedia";
 import { StatusBar } from "./StatusBar";
-import { ChromeCanvasFx } from "./fx/ChromeCanvasFx";
 import { isLowTier, demoteTier } from "./capabilityTier";
 import { BREAKPOINT, HERO, MQ, matches } from "./motion";
 
@@ -274,7 +276,11 @@ export default function App() {
           </>
         )}
 
-        {ready && <ChromeCanvasFx phone={PHONE} />}
+        {ready && (
+          <Suspense fallback={null}>
+            <ChromeCanvasFx phone={PHONE} />
+          </Suspense>
+        )}
       </div>
     </AssemblyProvider>
   );
