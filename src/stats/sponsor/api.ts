@@ -10,7 +10,7 @@ export type SpRow = {
   w: number; h: number; v: number; status: string; panel: number; name: string; start: number | null; end: number | null; listed: number; price: number; offer: boolean;
   feature: number; total: number; pkg: number; discount: number; mode: string; corner: boolean; decided: number | null; stripe: string | null; authLeft: number | null;
   showing: boolean; ord: number; refunded: number | null; fit: { s: number; x: number; y: number } | null; byBuyer: boolean; account: boolean; adminNote: string;
-  board?: string | null;
+  board?: string | null; reason?: string | null;
 };
 export type SpPanel = { id: number; name: string; price: number; corner: boolean; booked: { id: number; company: string; from: string; to: string; now: boolean }[] };
 export type SpAsk = { id: number; kind: "panel" | "court"; ref: number; text: string; at: number; done: number | null; company: string | null; contact: string | null; email: string | null };
@@ -21,7 +21,7 @@ export type SpData = {
 export type BbRow = {
   id: number; at: number; company: string; contact: string; email: string; website?: string; category: string; w: number; h: number; v: number; mode: string; price: number;
   status: string; review_at: number | null; live_at: number | null; ended_at: number | null; releasesAt: number | null; stripe: string | null; fit: SpRow["fit"];
-  account: boolean; adminNote: string; refunded: number | null; byBuyer?: boolean; board?: string | null; now?: number;
+  account: boolean; adminNote: string; refunded: number | null; byBuyer?: boolean; board?: string | null; now?: number; reason?: string | null;
 };
 export type BbData = {
   configured: boolean; paused: boolean; state: "open" | "locked" | "review" | string; price: number; buyIn: number; heat: number; players: number; rate: number;
@@ -30,7 +30,8 @@ export type BbData = {
 export type AuBid = { id: number; amount: number; company: string; logo_ok: boolean; w: number; h: number; v: number; fit: SpRow["fit"]; email: string | null; card: string | null; board?: string | null };
 export type AuCheck = { id: number; auction: number; amount: number; company: string; logo_w: number; logo_h: number; logo_v: number; fit: SpRow["fit"]; panel: number; ends_at: number; board?: string | null };
 export type AuLive = { id: number; panel: number; endsAt: number | null; buyNow: number; bids: { id: number; amount: number; at: number; company: string; logo_ok: boolean; email: string | null; card: string | null }[] };
-export type AuData = { now: number; toCheck: AuCheck[]; reviews: { id: number; panel: number; startsAt: number; bid: AuBid | null }[]; live?: AuLive[] };
+export type AuRefused = { id: number; auction: number; panel: number; amount: number; company: string; decidedAt: number | null; reason: string | null };
+export type AuData = { now: number; toCheck: AuCheck[]; reviews: { id: number; panel: number; startsAt: number; bid: AuBid | null }[]; live?: AuLive[]; refused?: AuRefused[] };
 
 export const boardOfRow = (r: { board?: string | null; mode?: string }) => boardOf(r.board) ?? boardOf(r.mode);
 

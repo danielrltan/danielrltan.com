@@ -2613,6 +2613,21 @@ textarea.adm-in {
   background: var(--hover);
   font-size: 13px;
 }
+.spn-ask.why {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+}
+.spn-ask.why > span:first-child,
+.spn-why {
+  flex: 1 1 100%;
+}
+.spn-why {
+  font-size: 13px;
+}
+.spn-reason {
+  white-space: pre-wrap;
+}
 .spn-link {
   margin-top: 10px;
   padding: 0;

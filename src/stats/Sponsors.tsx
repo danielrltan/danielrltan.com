@@ -68,7 +68,9 @@ const ERR: Record<string, string> = {
   rate: "Too many requests: wait a minute.",
   changed: "A different bid is on top now: check it again.",
   paid: "Stripe already took a payment for this auction from a bid no longer on top. Nobody was charged: refund it in Stripe, then approve again.",
+  reason: "The reason is too long: 500 characters at most.",
 };
+const REASON_MAX = 500;
 const errText = (e: unknown) => (e instanceof KeyError ? "Key rejected" : ERR[String((e as Error)?.message)] ?? `Failed: ${String((e as Error)?.message ?? e)}`);
 
 const panelIn = (r: SpRow, k: Filter, now: number) =>
@@ -102,16 +104,38 @@ function Seg<T extends string>({ value, options, onChange, count }: { value: T; 
 type Run = (id: string, fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 type St = Record<string, { busy?: boolean; msg?: string; err?: boolean }>;
 
-function Act({ id, st, run, label, ask, go, danger, fn, ok }: { id: string; st: St; run: Run; label: string; ask?: string; go?: boolean; danger?: boolean; fn: () => Promise<unknown>; ok?: string }) {
+function Act({ id, st, run, label, ask, go, danger, fn, ok, reason }: { id: string; st: St; run: Run; label: string; ask?: string; go?: boolean; danger?: boolean; fn: (reason?: string) => Promise<unknown>; ok?: string; reason?: boolean }) {
   const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState("");
   const s = st[id];
   const cls = `btn${go ? " primary" : danger ? " danger" : ""}`;
+  const yes = () => {
+    setAsking(false);
+    if (!reason) return run(id, fn, ok);
+    const w = why.trim();
+    return run(id, () => fn(w || undefined), w && ok ? `${ok}, reason emailed` : ok).then((done) => (done && setWhy(""), done));
+  };
   return (
     <span className="adm-go">
       {asking ? (
-        <span className="spn-ask">
+        <span className={`spn-ask${reason ? " why" : ""}`}>
           <span>{ask}</span>
-          <button className={cls} onClick={() => (setAsking(false), run(id, fn, ok))}>
+          {reason && (
+            <input
+              className="adm-in spn-why"
+              autoFocus
+              maxLength={REASON_MAX}
+              placeholder="Optional: sent to them in the email"
+              aria-label="Reason"
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.preventDefault(), yes());
+                else if (e.key === "Escape") setAsking(false);
+              }}
+            />
+          )}
+          <button className={cls} onClick={yes}>
             Yes
           </button>
           <button className="btn ghost" onClick={() => setAsking(false)}>
@@ -309,6 +333,7 @@ function PanelCard({ r, sp, keyVal, st, run, fresh }: { r: SpRow; sp: SpData; ke
             ["Package", `${r.pkg} month${r.pkg > 1 ? "s" : ""}${r.discount ? `, ${Math.round(r.discount * 100)}% off` : ""}`],
             ["Total", `${usd(r.total)}, charged at once`],
             ["Payment", pay],
+            ["Reason", r.reason ? <span className="spn-reason">{r.reason}</span> : null],
             ["Hold left", r.authLeft != null ? `${left(r.authLeft)}, then released by itself` : null],
             ["Refunded", r.refunded ? `${whenUtc(r.refunded)}${r.byBuyer ? ", cancelled by the buyer" : ", by you"}` : null],
             ["Contact", r.contact],
@@ -327,7 +352,7 @@ function PanelCard({ r, sp, keyVal, st, run, fresh }: { r: SpRow; sp: SpData; ke
         {r.status === "pending" && (
           <>
             <Act id={id("approve")} st={st} run={run} go label={`Approve: charge ${usd(ordTotal)}`} ask={`Charge ${usd(ordTotal)} and book ${r.company} on ${ord.length > 1 ? ord.length + " panels" : r.name}?`} fn={() => post({ op: "approve", id: r.id })} ok="Charged, booked" />
-            <Act id={id("reject")} st={st} run={run} danger label="Reject: release" ask={`Release ${r.company}'s hold? Nothing is charged.`} fn={() => post({ op: "reject", id: r.id })} ok="Released" />
+            <Act id={id("reject")} st={st} run={run} danger reason label="Reject: release" ask={`Release ${r.company}'s hold? Nothing is charged.`} fn={(why) => post({ op: "reject", id: r.id, ...(why ? { reason: why } : {}) })} ok="Released" />
           </>
         )}
         {r.status === "live" && <Act id={id("pull")} st={st} run={run} danger label="Pull" ask={`Take ${r.company} off the boards? Nothing is refunded by this.`} fn={() => post({ op: "pull", id: r.id })} ok="Pulled" />}
@@ -379,6 +404,7 @@ function CourtCard({ r, keyVal, st, run, fresh }: { r: BbRow; keyVal: string; st
             ["Spot", "King of the Court"],
             ["Price", usd(r.price)],
             ["Payment", pay],
+            ["Reason", r.reason ? <span className="spn-reason">{r.reason}</span> : null],
             ["Hold left", r.status === "review" && r.releasesAt && r.now ? `${left(Math.max(0, r.releasesAt - r.now))}, then released by itself` : null],
             ["Refunded", r.refunded ? `${whenUtc(r.refunded)}${r.byBuyer ? ", cancelled by the buyer" : ", by you"}` : null],
             ["Contact", r.contact],
@@ -398,7 +424,7 @@ function CourtCard({ r, keyVal, st, run, fresh }: { r: BbRow; keyVal: string; st
         {r.status === "review" && (
           <>
             <Act id={id("approve")} st={st} run={run} go label={`Approve: charge ${usd(r.price)}`} ask={`Charge ${usd(r.price)} and put ${r.company} on the court now?`} fn={() => post({ op: "approve", id: r.id })} ok="On the court" />
-            <Act id={id("reject")} st={st} run={run} danger label="Reject: release" ask={`Release ${r.company}'s hold? Nothing is charged.`} fn={() => post({ op: "reject", id: r.id })} ok="Released" />
+            <Act id={id("reject")} st={st} run={run} danger reason label="Reject: release" ask={`Release ${r.company}'s hold? Nothing is charged.`} fn={(why) => post({ op: "reject", id: r.id, ...(why ? { reason: why } : {}) })} ok="Released" />
           </>
         )}
         {r.status === "live" && <Act id={id("pull")} st={st} run={run} danger label="Pull" ask={`Take ${r.company} off the court? The spot opens now; nothing is refunded by this.`} fn={() => post({ op: "pull", id: r.id })} ok="Pulled" />}
@@ -486,7 +512,8 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
   if (!au) return <div className="adm-pad"><div className="spinner" /></div>;
   const post = (b: Record<string, unknown>) => spPost(keyVal, "auctions", b);
   const live = (au.live ?? []).filter((a) => a.bids.length);
-  if (!au.reviews.length && !au.toCheck.length && !live.length) return <div className="list-empty adm-pad">Nothing waiting, no bids open</div>;
+  const refused = au.refused ?? [];
+  if (!au.reviews.length && !au.toCheck.length && !live.length && !refused.length) return <div className="list-empty adm-pad">Nothing waiting, no bids open</div>;
   return (
     <>
       {au.reviews.length > 0 && (
@@ -517,7 +544,7 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
                 {b && (
                   <div className="spn-acts">
                     <Act id={`auok${a.id}`} st={st} run={run} go label={`Approve: charge ${usd(b.amount)}`} ask={`Charge ${b.company} ${usd(b.amount)} and put them on ${panelName(a.panel)} for a month?`} fn={() => post({ op: "approve", id: a.id, bid: b.id })} ok="Charged, booked" />
-                    <Act id={`auno${a.id}`} st={st} run={run} danger label="Refuse: next bid" ask={`Refuse ${b.company}'s logo? Nothing is charged; the next highest bid wins at its own amount.`} fn={() => post({ op: "refuse", id: a.id, bid: b.id })} ok="Refused" />
+                    <Act id={`auno${a.id}`} st={st} run={run} danger reason label="Refuse: next bid" ask={`Refuse ${b.company}'s logo? Nothing is charged; the next highest bid wins at its own amount.`} fn={(why) => post({ op: "refuse", id: a.id, bid: b.id, ...(why ? { reason: why } : {}) })} ok="Refused" />
                   </div>
                 )}
               </div>
@@ -569,6 +596,27 @@ function AuctionsTab({ au, keyVal, st, run }: { au: AuData | "off" | null; keyVa
                   </div>
                 </div>
               ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {refused.length > 0 && (
+        <div className="spn-group">
+          <div className="spn-group-head">Refused</div>
+          {refused.map((x) => (
+            <div className="spn-item" key={x.id} data-kind="refused" data-id={x.id}>
+              <div className="spn-item-head">
+                <b>{x.company}</b>
+                <span className="chip static spn-st rejected">Refused, nothing charged</span>
+              </div>
+              <Meta
+                rows={[
+                  ["Panel", panelName(x.panel)],
+                  ["Winning bid", usd(x.amount)],
+                  ["Reason", x.reason ? <span className="spn-reason">{x.reason}</span> : "None given"],
+                  ["Decided", whenUtc(x.decidedAt)],
+                ]}
+              />
             </div>
           ))}
         </div>
