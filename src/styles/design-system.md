@@ -80,8 +80,10 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 | `--font-dot` | Offbit Dot | Hero name, section markers (loud, sparing) |
 | `--font-pixel` | Offbit (solid) | Retro feel without dot rendering |
 
-Zalando Sans SemiExpanded is the only sans on the site, the admin page
-included (its number readouts use the system monospace stack). The owner
+Zalando Sans SemiExpanded is the only sans on the public site. The admin page
+(`admin.html`, `src/stats/stats.css`) uses Helvetica (Helvetica Neue, Helvetica,
+then Arial) for text and Roboto Mono for numbers, totals, dates and other
+readouts (owner, 2026-12-02). The owner
 retired the earlier display sans (2026-12-01); no stack names it, not even as
 a fallback.
 
