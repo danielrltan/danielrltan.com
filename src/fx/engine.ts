@@ -24,7 +24,7 @@ const WAKE = {
   maxD: 0.05,
   quantPx: 2,
 } as const;
-const LENS = { amount: 0.2, distortion: 0.25, swell: 0.15, phone: 0.6 } as const;
+const LENS = { amount: 0.2, distortion: 0.25, swell: 0.15, phone: 0.6, mix: 0 } as const;
 const K_MAX = LENS.amount * (LENS.distortion + LENS.swell);
 const lensGain = (k: number) => k / (1 + k);
 const ABER = { amount: 0.35, maxPx: 14, deskH: 900, phoneH: 844 } as const;
@@ -492,7 +492,7 @@ export function startChromeCanvas(o: FxOptions): () => void {
     if (level < LEVEL.noLens) {
       const swell = rm ? 0 : smoothstep01(speed / 3);
       const k = lensScale * LENS.amount * (LENS.distortion + LENS.swell * swell);
-      const q = Math.round((lensGain(k) / lensGain(kMax)) * ease * 1000) / 1000;
+      const q = Math.round((lensGain(k) / lensGain(kMax)) * ease * LENS.mix * 1000) / 1000;
       if (mapLive) {
         setStr(geoIn2, "map");
         setNum(geoScale, S);
