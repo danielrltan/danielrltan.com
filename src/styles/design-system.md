@@ -82,8 +82,9 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 
 Zalando Sans SemiExpanded is the only sans on the public site. The admin page
 (`admin.html`, `src/stats/stats.css`) uses Helvetica (Helvetica Neue, Helvetica,
-then Arial) for text and Roboto Mono for numbers, totals, dates and other
-readouts (owner, 2026-12-02). The owner
+then Arial) for text and Fragment Mono, a monospaced Helvetica built from
+Nimbus Sans, for numbers, totals, dates and other readouts (owner,
+2026-12-02). Fragment Mono has one weight, so mono readouts are set at 400. The owner
 retired the earlier display sans (2026-12-01); no stack names it, not even as
 a fallback.
 
