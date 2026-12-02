@@ -396,39 +396,66 @@ A post-processing pass over the live page, ported from the preview lab's
 "Chrome Canvas" preset without its scroll mode. It adds no ScrollTriggers,
 pins, Lenis options or transitions; it only reads scroll and pointer input.
 
-- **Mount.** `ChromeCanvasFx` renders from `App.tsx` once `ready` flips, for
-  desktop and phone, as a portal into `document.body` so no ancestor can
-  become its backdrop root.
+- **Mount.** `ChromeCanvasFx` is lazy-loaded from `App.tsx` once `ready`
+  flips (its own chunk, outside the main bundle), for desktop and phone, and
+  renders as a portal into `document.body` so no ancestor can become its
+  backdrop root.
 - **Layers.** `.ccfx-ov` (z 20) is a fixed, full-viewport, `pointer-events:
   none` div whose `backdrop-filter: url(#ccfx-filter)` runs an inline SVG
   filter over everything beneath it: `<main>` (10), the hero layer (11) and
   the seam layer (12). `.ccfx-grain` (z 21) sits on top. The HUD (30 and up),
   menus, lightbox, loader, scroll cover, theater and cursors stay crisp above.
   Both layers are `aria-hidden` and never take hits, hover or focus.
+- **Nothing moves at rest.** Hit testing uses the undistorted layout, so the
+  picture must match it whenever the page is still. At rest the only stage
+  that runs is the bloom, which recolours pixels and never moves them. The
+  lens, the aberration and the wake appear only during scroll or pointer
+  input and fade out with it.
 - **Effects, in the lab's terms.** Pixel wake 0.5 (30 px tiles that move
-  under the pointer and drag against the scroll; a click or tap sends a soft
-  ring: ripple 0.2, 8 px cap, 2 rings at most). Fisheye 0.2 (k 0.05 at rest,
-  0.08 at speed; 0.6x on the phone site). Velocity aberration 0.35 (red and
-  blue split vertically with scroll speed). Orange bloom 0.35 (warm halo
-  keyed on `#ff4f00`, held off large orange fields so white type stays white,
-  swelling with scroll). Film grain 0.15 (128 px noise tile, one grain per
-  CSS pixel, `soft-light`, opacity 0.042 x (1 + 0.3 x speed)).
+  under the pointer and drag against the scroll; a mouse click, or a touch
+  tap that stays within 10 px and is not cancelled by a scroll, sends a soft
+  ring: ripple 0.2, 8 px cap on the ring's own push, 2 rings at most).
+  Fisheye 0.2, as the scroll swell only (k up to 0.03, 0.6x on the phone
+  site); the lab's resting bulge is left out because it drew links up to
+  16 px away from where they click. Velocity aberration 0.35 (red and blue
+  split vertically with scroll speed). Orange bloom 0.35 (a pale halo
+  around large orange objects: the `#ff4f00` key is blurred at 0.05 x
+  viewport height, the halo shows where that orange mass is between about
+  0.09 and 0.42 so text and thin outlines do not glow and areas inside
+  orange fields are left alone, and pixels darker than luma 0.4 or brighter
+  than 0.95 are guarded so dark type and white surfaces keep their colour;
+  peak 0.11, up to 1.45x with scroll). Film grain 0.15 (128 px noise tile,
+  one grain per CSS pixel, `soft-light`, opacity 0.042 x (1 + 0.3 x speed)).
 - **Gating.** The SVG chain runs only in Chromium (`userAgentData` brands,
   else a user agent check that excludes Firefox, Safari and every iOS
   browser) with `backdrop-filter: url()` support, and not on the low tier.
-  Everyone else gets grain only. Reduced motion is followed live: no rings,
-  no aberration, no lens swell, half the wake drag, still grain.
+  Everyone else gets grain only. Reduced motion is followed live: no wake,
+  no rings, no aberration, no lens, bloom without the scroll swell, still
+  grain.
 - **Overrides.** `?fx=0` removes the layer. `?fx=1` forces the full chain and
   turns the watchdog and tier gate off (for testing). No parameter means
   automatic.
 - **Loop.** One rAF loop runs only while the pointer moves, the page scrolls,
-  a ring is alive or the wake is settling; at rest it stops and the grain
-  holds still. It pauses while the tab is hidden. SVG attributes are written
-  only when a quantised value changes. The chain is switched off while the
-  nav menu or the theater is open.
-- **Watchdog.** While the loop runs it watches frame intervals. Four frames in
-  a row over 100 ms drop straight to grain only; four over 50 ms, or 60% of
-  the last 48 over 34 ms, step down one level: bloom off, then fisheye off,
-  then wake and aberration off (grain only). It never steps back up. The level
-  is kept in `sessionStorage.ccfxLevel`, and a site tier demotion to `low`
-  also drops to grain only.
+  a ring is alive or the wake is settling, plus a tail of 300 ms and at least
+  6 frames after input; at rest it stops and the grain holds still. It pauses
+  while the tab is hidden. Decay uses the real frame gap (capped at 0.25 s),
+  so the effect settles on time on slow machines. SVG attributes are written
+  only when a quantised value changes. A resize updates the sizes in place
+  and rebuilds the filter once, 150 ms after the last event; a resize to the
+  same size, or a DPR change, is handled too. The chain is switched off while
+  the nav menu, the theater or the Recents lightbox is open.
+- **Watchdog.** Frame gaps count only while the filter is on. While the page
+  is idle and the filter is on, a probe samples 20 frames every 4 s (it stops
+  after 3 quiet probes until the next scroll). Three gaps in a row over 50 ms,
+  or 60% of the last 48 over 34 ms, switch the filter off at once for 1.5 s
+  (this runs before the site's own perf lock, which needs 8 slow frames). If
+  frames stay slow with the filter off, the cause is elsewhere: the filter
+  stays off and nothing is recorded. If frames recover, the filter fades back
+  in on trial; if it is slow again within 4 s and fast again once switched
+  off, the level steps down for the session: bloom off, then fisheye off,
+  then wake and aberration off (grain only), two steps at once when gaps were
+  over 70 ms. A single hitch therefore only blinks the effect. The level is
+  kept in `sessionStorage.ccfxLevel` and never steps back up; a site tier
+  demotion to `low` also drops to grain only.
+- **Tokens.** The fx tuning constants live in `src/fx/engine.ts` next to the
+  code that reads them; the smoothing goes through `damp()` from `motion.ts`.

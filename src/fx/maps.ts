@@ -21,7 +21,7 @@ function paint(w: number, h: number, texel: Texel): string {
   return c.toDataURL("image/png");
 }
 
-const smooth = (a: number, b: number, x: number) => {
+export const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
@@ -54,7 +54,7 @@ export function aberrationMap(W: number, H: number): string {
   return paint(mw, mh, (i, j, px, o) => {
     const u = (i + 0.5) / mw;
     const v = (j + 0.5) / mh;
-    const w = 1 + (smooth(0.15, 0.75, Math.hypot(u - 0.5, v - 0.5)) - 1) * 0.7;
+    const w = 1 + (smoothstep(0.15, 0.75, Math.hypot(u - 0.5, v - 0.5)) - 1) * 0.7;
     const y = v * H;
     const e = Math.min(1, Math.max(0, (Math.min(y, H - y) - 8) / 10));
     px[o] = 128;

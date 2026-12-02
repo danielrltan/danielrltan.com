@@ -1,5 +1,5 @@
 import { isLowTier } from "../capabilityTier";
-import { LEVEL } from "./graph";
+import { LEVEL, toLevel, type Level } from "./level";
 
 export type FxMode = "off" | "force" | "auto";
 
@@ -39,16 +39,17 @@ function supportsBackdropUrl(): boolean {
   }
 }
 
-export function readStoredLevel(): number {
+export function readStoredLevel(): Level {
   try {
-    const n = Number(sessionStorage.getItem(STORE_KEY));
-    return Number.isInteger(n) && n >= LEVEL.full && n <= LEVEL.grain ? n : LEVEL.full;
+    const raw = sessionStorage.getItem(STORE_KEY);
+    const n = Number(raw);
+    return raw !== null && Number.isInteger(n) && n >= LEVEL.full && n <= LEVEL.grain ? toLevel(n) : LEVEL.full;
   } catch {
     return LEVEL.full;
   }
 }
 
-export function storeLevel(level: number): void {
+export function storeLevel(level: Level): void {
   try {
     sessionStorage.setItem(STORE_KEY, String(level));
   } catch {
@@ -56,7 +57,7 @@ export function storeLevel(level: number): void {
   }
 }
 
-export function initialLevel(mode: FxMode): number {
+export function initialLevel(mode: FxMode): Level {
   if (mode === "force") return LEVEL.full;
   if (!isChromium() || !supportsBackdropUrl()) return LEVEL.grain;
   if (isLowTier()) return LEVEL.grain;

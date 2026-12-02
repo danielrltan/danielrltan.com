@@ -35,7 +35,8 @@
 }
 
 html:has(.navx-spill-root[data-open="true"]) .ccfx-ov,
-html:has(.theater.is-open) .ccfx-ov {
+html:has(.theater.is-open) .ccfx-ov,
+html:has(.recents-focus.is-open) .ccfx-ov {
   animation: ccfx-pause 0.01s linear 0.24s forwards;
 }
 
