@@ -227,6 +227,10 @@ html.loading-active body {
   display: block;
 }
 
+.brand-mark-text {
+  position: relative;
+  top: 0.125em;
+}
 .brand-mark {
   display: inline-flex;
   align-items: center;
