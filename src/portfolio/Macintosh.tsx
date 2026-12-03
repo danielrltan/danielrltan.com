@@ -25,6 +25,8 @@ import { scrollToY } from "../scroll";
 import { MQ, reducedMotion as reducedMotionPref } from "../motion";
 import {
   CRT_LAYOUT,
+  CRT_RADII,
+  CRT_TEX_W,
   MAC_BEATS,
   MAC_CINE_END_DEFAULT,
   macJumpProgress,
@@ -328,15 +330,18 @@ export function Macintosh() {
           const btnH = CRT_LAYOUT.btnHFrac * h;
           const bx = 0.007 * w;
           const by = 0.010 * h;
+          const px = w / CRT_TEX_W;
           const closeStyle: React.CSSProperties = {
             left: x + pad + bx,
             top: y + (barH - backH) / 2 + by,
             width: backW,
             height: Math.max(backH, 30),
+            borderRadius: CRT_RADII.btn * px,
           };
           const linkStyle: React.CSSProperties = {
             left: x + pad + bx,
             top: y + h - pad - btnH - by,
+            borderRadius: CRT_RADII.btn * px,
             height: Math.max(btnH, 34),
             width:
               (screenRect.linkWFrac && screenRect.linkWFrac > 0
@@ -365,7 +370,7 @@ export function Macintosh() {
                   <button
                     type="button"
                     className="mac-crt-video"
-                    style={{ left: vx, top: vy, width: f.w * w, height: f.h * h }}
+                    style={{ left: vx, top: vy, width: f.w * w, height: f.h * h, borderRadius: CRT_RADII.panel * px }}
                     onClick={() => setTheaterProject(selected)}
                     onPointerEnter={() => setHoveredControl("video")}
                     onPointerLeave={() => setHoveredControl(null)}

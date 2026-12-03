@@ -5,6 +5,7 @@ export { g2Extrude } from "./extrude";
 export type { G2Solid, G2ExtrudeOptions } from "./extrude";
 export { g2RoundedBox } from "./box";
 export { g2PlaneGeometry } from "./plane";
-export { g2RoundRectPath } from "./canvas";
+export { g2RoundRectPath, g2CornerTicks, cssG2Radius } from "./canvas";
+export type { G2PathOptions } from "./canvas";
 export { G2_GLSL } from "./glsl";
 export { G2_FROM_CIRCLE, G2_ICON, G2_PODIUM_R, G2_BLOCK_R, G2_VOXEL_R, G2_LOGO_CARD_R } from "./tokens";

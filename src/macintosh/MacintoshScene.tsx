@@ -12,8 +12,8 @@ import { useMedia } from "../useMedia";
 import { seamBus } from "../seams/bus";
 import { onScrollJump } from "../scroll";
 import { markSectionCanvasCreated } from "../useSectionCanvasMount";
-import { CRT_LAYOUT, MAC_BEATS, macLandedC, type MacCine } from "./macBeats";
-import { G2_LOGO_CARD_R, g2PlaneGeometry, g2RoundRectPath } from "../g2";
+import { CRT_LAYOUT, CRT_RADII, CRT_TEX_H, CRT_TEX_W, MAC_BEATS, macLandedC, type MacCine } from "./macBeats";
+import { G2_LOGO_CARD_R, g2CornerTicks, g2PlaneGeometry, g2RoundRectPath } from "../g2";
 
 const TUNE_MODE = isTuneMode("mac");
 
@@ -719,25 +719,16 @@ function useProjectImages(projects: MacProject[]): number {
   return version;
 }
 
-function drawTicks(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  arm: number,
-  t: number,
-) {
-  const corners: [number, number, number, number][] = [
-    [x, y, 1, 1],
-    [x + w, y, -1, 1],
-    [x, y + h, 1, -1],
-    [x + w, y + h, -1, -1],
-  ];
-  for (const [cx, cy, sx, sy] of corners) {
-    ctx.fillRect(sx < 0 ? cx - arm : cx, sy < 0 ? cy - t : cy, arm, t);
-    ctx.fillRect(sx < 0 ? cx - t : cx, sy < 0 ? cy - arm : cy, t, arm);
-  }
+function fillG2(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  g2RoundRectPath(ctx, x, y, w, h, r);
+  ctx.fill();
+}
+
+function strokeG2(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  g2RoundRectPath(ctx, x, y, w, h, r);
+  ctx.stroke();
 }
 
 function drawTuiFrame(
@@ -749,13 +740,14 @@ function drawTuiFrame(
   opts: { label?: string; rightLabel?: string; labelHot?: boolean } = {},
 ) {
   ctx.save();
+  const r = CRT_RADII.frame;
   ctx.strokeStyle = CRT_HAIRLINE;
   ctx.lineWidth = 1;
-  ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w) - 1, Math.round(h) - 1);
-  const arm = Math.round(Math.min(w, h) * 0.035) + 8;
+  strokeG2(ctx, Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w) - 1, Math.round(h) - 1, r - 0.5);
+  const arm = Math.max(Math.round(Math.min(w, h) * 0.035) + 8, r + 14);
   const t = 2;
   ctx.fillStyle = CRT_ACCENT;
-  drawTicks(ctx, x, y, w, h, arm, t);
+  g2CornerTicks(ctx, x, y, w, h, arm, t, r);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.font = screenFont(14, 500);
@@ -790,12 +782,13 @@ function drawProjectThumbCover(
   dy: number,
   dw: number,
   dh: number,
+  r: number,
 ): boolean {
   const img = getProjectImage(src);
   if (!imageReady(img)) return false;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(dx, dy, dw, dh);
+  g2RoundRectPath(ctx, dx, dy, dw, dh, r);
   ctx.clip();
   drawCover(ctx, img, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
   ctx.restore();
@@ -813,8 +806,8 @@ function useScreenTexture(
   hovered: "back" | "link" | "video" | null,
 ): THREE.CanvasTexture {
 
-  const h = 640;
-  const w = Math.round((h * 780) / 550);
+  const h = CRT_TEX_H;
+  const w = CRT_TEX_W;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -931,9 +924,10 @@ function drawVideoPanel(
   hot: boolean,
 ) {
   const { x, y, w, h } = rect;
+  const r = CRT_RADII.panel;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x, y, w, h);
+  g2RoundRectPath(ctx, x, y, w, h, r);
   ctx.clip();
   ctx.globalAlpha = 1;
   ctx.fillStyle = CRT_BASE;
@@ -952,9 +946,9 @@ function drawVideoPanel(
   }
   ctx.strokeStyle = hot ? CRT_ACCENT : CRT_HAIRLINE;
   ctx.lineWidth = hot ? 2 : 1;
-  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  strokeG2(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5);
   ctx.fillStyle = CRT_ACCENT;
-  drawTicks(ctx, x, y, w, h, 14, 2);
+  g2CornerTicks(ctx, x, y, w, h, r + 10, 2, r);
   ctx.font = screenFont(14, 600);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -964,7 +958,7 @@ function drawVideoPanel(
   const cx = x + 12;
   const cy = y + h - ch - 12;
   ctx.fillStyle = hot ? CRT_HOT : CRT_ACCENT;
-  ctx.fillRect(cx, cy, cw, ch);
+  fillG2(ctx, cx, cy, cw, ch, CRT_RADII.chip);
   ctx.fillStyle = CRT_ACCENT_INK;
   ctx.fillText(label, cx + 12, cy + ch / 2 + 1);
   ctx.restore();
@@ -1009,14 +1003,14 @@ function drawProjectDetail(
   const backHot = hovered === "back";
   if (backHot) {
     ctx.fillStyle = "rgba(255, 79, 0, 0.22)";
-    ctx.fillRect(backX, backY, backW, backH);
+    fillG2(ctx, backX, backY, backW, backH, CRT_RADII.btn);
   }
   ctx.save();
   ctx.shadowColor = backHot ? "rgba(255, 79, 0, 0.6)" : "rgba(255, 79, 0, 0.35)";
   ctx.shadowBlur = backHot ? 9 : 5;
   ctx.strokeStyle = CRT_ACCENT;
   ctx.lineWidth = backHot ? 2 : 1.5;
-  ctx.strokeRect(backX + 0.75, backY + 0.75, backW - 1.5, backH - 1.5);
+  strokeG2(ctx, backX + 0.75, backY + 0.75, backW - 1.5, backH - 1.5, CRT_RADII.btn - 0.75);
   ctx.restore();
   ctx.fillStyle = backHot ? CRT_HOT : CRT_ACCENT;
   ctx.font = screenFont(13, 600);
@@ -1130,7 +1124,7 @@ function drawProjectDetail(
       ctx.shadowBlur = 18;
       ctx.strokeStyle = CRT_ACCENT;
       ctx.lineWidth = 2;
-      ctx.strokeRect(rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6);
+      strokeG2(ctx, rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6, CRT_RADII.panel + 3);
       ctx.restore();
     }
     drawVideoPanel(ctx, project, rect, headReveal, DETAIL_VIDEO_HOT);
@@ -1144,16 +1138,17 @@ function drawProjectDetail(
     const panelBottom = frameTop + frameH - Math.round(h * 0.05);
     const imgTop = Math.round(panelTop + (panelBottom - panelTop - imgH) / 2);
     ctx.globalAlpha = headReveal;
-    const drew = drawProjectThumbCover(ctx, project.image!, imgX, imgTop, imgW, imgH);
+    const pr = CRT_RADII.panel;
+    const drew = drawProjectThumbCover(ctx, project.image!, imgX, imgTop, imgW, imgH, pr);
     if (!drew) {
       ctx.fillStyle = CRT_BAR;
-      ctx.fillRect(imgX, imgTop, imgW, imgH);
+      fillG2(ctx, imgX, imgTop, imgW, imgH, pr);
     }
     ctx.strokeStyle = CRT_HAIRLINE;
     ctx.lineWidth = 1;
-    ctx.strokeRect(imgX + 0.5, imgTop + 0.5, imgW - 1, imgH - 1);
+    strokeG2(ctx, imgX + 0.5, imgTop + 0.5, imgW - 1, imgH - 1, pr - 0.5);
     ctx.fillStyle = CRT_ACCENT;
-    drawTicks(ctx, imgX, imgTop, imgW, imgH, 14, 2);
+    g2CornerTicks(ctx, imgX, imgTop, imgW, imgH, pr + 10, 2, pr);
     ctx.globalAlpha = 1;
   }
 
@@ -1271,7 +1266,7 @@ function drawProjectDetail(
     ctx.shadowColor = CRT_ACCENT;
     ctx.shadowBlur = linkHot ? 26 : 16;
     ctx.fillStyle = CRT_ACCENT;
-    ctx.fillRect(bx, btnY, btnW, btnH);
+    fillG2(ctx, bx, btnY, btnW, btnH, CRT_RADII.btn);
     ctx.restore();
     ctx.fillStyle = CRT_ACCENT_INK;
     ctx.textAlign = "left";
@@ -1546,10 +1541,15 @@ function drawScreen(
     const hovered = hoverIndex === i;
 
     if (hovered) {
+      ctx.save();
       ctx.fillStyle = "rgba(255, 79, 0, 0.10)";
-      ctx.fillRect(frameX + 2, ry, frameW - 4, rowH);
+      ctx.beginPath();
+      g2RoundRectPath(ctx, frameX + 2, ry, frameW - 4, rowH, CRT_RADII.row);
+      ctx.fill();
+      ctx.clip();
       ctx.fillStyle = CRT_ACCENT;
       ctx.fillRect(frameX + 2, ry, 4, rowH);
+      ctx.restore();
     }
 
     const indent = hovered ? 12 : 0;
@@ -1566,16 +1566,17 @@ function drawScreen(
     const thumbW = Math.round(thumbH * 1.5);
     const thumbX = idxX + idxW + 18;
     const thumbY = ry + Math.round((rowH - thumbH) / 2);
+    const tr = CRT_RADII.thumb;
     const drew = p.image
-      ? drawProjectThumbCover(ctx, p.image, thumbX, thumbY, thumbW, thumbH)
+      ? drawProjectThumbCover(ctx, p.image, thumbX, thumbY, thumbW, thumbH, tr)
       : false;
     if (!drew) {
       ctx.fillStyle = CRT_BAR;
-      ctx.fillRect(thumbX, thumbY, thumbW, thumbH);
+      fillG2(ctx, thumbX, thumbY, thumbW, thumbH, tr);
     }
     ctx.strokeStyle = hovered ? CRT_ACCENT : CRT_HAIRLINE;
     ctx.lineWidth = 1;
-    ctx.strokeRect(thumbX + 0.5, thumbY + 0.5, thumbW - 1, thumbH - 1);
+    strokeG2(ctx, thumbX + 0.5, thumbY + 0.5, thumbW - 1, thumbH - 1, tr - 0.5);
 
     const date = p.meta.split(" · ")[0]!.toUpperCase();
     ctx.textAlign = "right";
@@ -1618,7 +1619,7 @@ function drawScreen(
       const ox = inRight - ow;
       const oy = ry + rowH - oh - Math.round(rowH * 0.1);
       ctx.fillStyle = CRT_ACCENT;
-      ctx.fillRect(ox, oy, ow, oh);
+      fillG2(ctx, ox, oy, ow, oh, CRT_RADII.chip);
       ctx.fillStyle = CRT_ACCENT_INK;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

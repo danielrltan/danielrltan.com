@@ -31,6 +31,18 @@ export const CRT_LAYOUT = {
   btnHFrac: 0.085,
 } as const;
 
+export const CRT_TEX_H = 640;
+export const CRT_TEX_W = Math.round((CRT_TEX_H * 780) / 550);
+
+export const CRT_RADII = {
+  frame: 30,
+  panel: 16,
+  btn: 11,
+  row: 8,
+  chip: 6,
+  thumb: 6,
+} as const;
+
 export const macLandedC = (end: number) =>
   (MAC_BEATS.bootEnd + (end - MAC_BEATS.powerOffLead)) / 2;
 

@@ -4,6 +4,7 @@ import { lockScroll, unlockScroll } from "../scroll";
 import { MQ, SEAM, matches, reducedMotion } from "../motion";
 import { bayer4, cellMask, seg } from "../seams";
 import { RECENTS_TAGS } from "./recentsTags";
+import { cssG2Radius, g2RoundRectPath } from "../g2/canvas";
 
 interface Photo {
   src: string;
@@ -168,6 +169,8 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     let ghost = "#d8dade";
     let accent = "#ff4f00";
     let chipFont = '600 11px "Zalando Sans SemiExpanded", system-ui, sans-serif';
+    let photoR = 15;
+    let chipR = 7;
     let cell: number = SEAM.irisCell;
     let gridCols = 0;
     let gridRows = 0;
@@ -191,6 +194,8 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       ghost = cs.getPropertyValue("--bg-deep").trim() || ghost;
       accent = cs.getPropertyValue("--accent").trim() || accent;
       chipFont = `600 11px ${cs.getPropertyValue("--font-mono").trim() || "system-ui, sans-serif"}`;
+      photoR = cssG2Radius(cs, phone ? "--radius-xs" : "--radius-sm", phone ? 7 : 15);
+      chipR = cssG2Radius(cs, "--radius-xs", 7);
       bgRGB = toRGB(bg, BG_FALLBACK);
       cell = matches(MQ.compact) ? SEAM.irisCellPhone : SEAM.irisCell;
       gridCols = Math.ceil(W / cell);
@@ -327,10 +332,16 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx!.translate(d.mx, d.my);
         if (d.rot) ctx!.rotate(d.rot);
-        if (ready[d.i]) ctx!.drawImage(imgs[d.i], -d.w / 2, -d.h / 2, d.w, d.h);
-        else {
+        ctx!.beginPath();
+        g2RoundRectPath(ctx!, -d.w / 2, -d.h / 2, d.w, d.h, photoR * (d.w / colW));
+        if (ready[d.i]) {
+          ctx!.save();
+          ctx!.clip();
+          ctx!.drawImage(imgs[d.i], -d.w / 2, -d.h / 2, d.w, d.h);
+          ctx!.restore();
+        } else {
           ctx!.fillStyle = ghost;
-          ctx!.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+          ctx!.fill();
         }
       }
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -338,18 +349,24 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       rectsRef.current = rects;
       const hr = hoverKey && !dragging ? rects.find((r) => r.key === hoverKey) : undefined;
       if (hr) {
+        const hrR = photoR * (hr.w / colW);
         ctx!.strokeStyle = accent;
         ctx!.lineWidth = 2;
-        ctx!.strokeRect(hr.x - 1, hr.y - 1, hr.w + 2, hr.h + 2);
+        ctx!.beginPath();
+        g2RoundRectPath(ctx!, hr.x - 1, hr.y - 1, hr.w + 2, hr.h + 2, hrR + 1);
+        ctx!.stroke();
         const tag = photos[hr.i].tag;
         const label = `${pad2(hr.i + 1)}${tag ? ` · ${tag}` : ""}`;
         ctx!.font = chipFont;
         const tw = ctx!.measureText(label).width + 16;
+        const chipY = hr.y + hr.h + 5;
         ctx!.fillStyle = accent;
-        ctx!.fillRect(hr.x - 1, hr.y + hr.h + 1, tw, 22);
+        ctx!.beginPath();
+        g2RoundRectPath(ctx!, hr.x - 1, chipY, tw, 22, chipR);
+        ctx!.fill();
         ctx!.fillStyle = "#fff";
         ctx!.textBaseline = "middle";
-        ctx!.fillText(label, hr.x + 7, hr.y + hr.h + 12.5);
+        ctx!.fillText(label, hr.x + 7, chipY + 11.5);
       }
       let covered = 0;
       let white = 0;

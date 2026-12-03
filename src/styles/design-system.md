@@ -302,12 +302,32 @@ theater ticks (`--radius-lg` plus `--tick-off`) and `.hud-btn--compact`
 - Pixel art and the pixel voice: Offbit glyphs, the phone zipper, dithers,
   the hero pixel iris, the Recents cell iris, chevrons, the cursors, the
   dial's pixel grid icon.
-- The Mac CRT terminal UI drawn on the screen canvas (the `.rec` frame, its
-  corner ticks, BACK, WATCH and the CTA) and the DOM hotspots that sit on
-  top of it (`.mac-crt-*`). If the drawn buttons are ever rounded, the
-  hotspots need a matching `borderRadius` scaled by on-screen width over
-  texture width.
+- On the Mac CRT: the title bar, the title underline, the blurb rule, the
+  block cursor, the status strip and the bracket tags (they are text).
 - Text-only elements (`.navx-spill-label`, `.hobbies-label`).
+
+### Canvas-drawn UI
+
+Canvas UI uses the same corner through `g2RoundRectPath`, so it matches the
+DOM around it.
+
+- Recents (`RecentsCanvas.tsx`): photo cards take `--radius-sm`
+  (`--radius-xs` below 600px wide), scaled with each card's drawn size; the
+  hover ring is concentric (card radius plus 1px) and the label chip takes
+  `--radius-xs`. `cssG2Radius(cs, token, fallback)` reads a token and returns
+  the canvas radius, multiplying by `G2_FROM_CIRCLE` where the browser has no
+  `corner-shape` so the canvas matches the circular CSS fallback in size.
+- Mac CRT (`MacintoshScene.tsx`): radii are canvas pixels on the 908 x 640
+  screen texture, in `CRT_RADII` (`src/macintosh/macBeats.ts`): `.rec` frame
+  30, video panel and project image 16, BACK and the CTA 11, list hover row
+  8, WATCH and OPEN chips 6, list thumbnails 6. Corner ticks are drawn with
+  `g2CornerTicks`, which strokes the rounded outline inside each corner box,
+  so they bend with the corner like the theater ticks. The DOM hotspots over
+  the drawn buttons (`.mac-crt-close`, `.mac-crt-link`, `.mac-crt-video`) set
+  `borderRadius` to the same radius times on-screen width over
+  `CRT_TEX_W`, so their focus rings follow the drawn shape.
+- The keypad "copied!" screen and the Mac logo cards: see **G2 geometry**
+  below.
 
 ---
 
@@ -323,7 +343,7 @@ Import from `src/g2` (the index re-exports everything).
 | `extrude.ts` | `g2Extrude(solids, { depth, edge, n, segs })`: an indexed solid whose plan outline and edge profile are both n = 4, with exact normals; the edge is clamped to 0.85 of the smallest convex radius of curvature and the value used is in `userData.edge` |
 | `box.ts` | `g2RoundedBox(w, h, d, r, { segs })`: flat faces, superellipse edges, superellipsoid corners; lighter than `RoundedBoxGeometry`, which is only G1 |
 | `plane.ts` | `g2PlaneGeometry(w, h, r)` with `PlaneGeometry` UVs |
-| `canvas.ts` | `g2RoundRectPath(ctx or Path2D, x, y, w, h, r)` |
+| `canvas.ts` | `g2RoundRectPath(ctx or Path2D, x, y, w, h, r)` (allocation free, safe per frame; r 0 gives a plain rect), `g2CornerTicks(ctx, x, y, w, h, arm, thickness, r)`, `cssG2Radius(cs, token, fallback)` |
 | `glsl.ts` | `G2_GLSL` |
 | `tokens.ts` | `G2_FROM_CIRCLE` (1.8409), `G2_ICON` (r 0.14, rDetail 0.09, rInner 0.06, edge 0.03, depth 0.42, 6 corner and 4 profile segments), `G2_PODIUM_R` 0.165, `G2_BLOCK_R` 0.11, `G2_VOXEL_R` 0.14, `G2_LOGO_CARD_R` 0.04 |
 
