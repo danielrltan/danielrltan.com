@@ -69,17 +69,6 @@ export function crtTexToQuad(u: number, v: number): [number, number] {
 
 export const CRT_PIC_HALF = crtTexToQuad(1, 0.5)[0] - 0.5;
 
-export function crtTexRectToQuad(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): { x: number; y: number; w: number; h: number } {
-  const [x0, y0] = crtTexToQuad(x, y);
-  const [x1, y1] = crtTexToQuad(x + w, y + h);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
-
 export const macLandedC = (end: number) =>
   (MAC_BEATS.bootEnd + (end - MAC_BEATS.powerOffLead)) / 2;
 
