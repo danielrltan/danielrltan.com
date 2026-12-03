@@ -98,7 +98,7 @@
     padding: var(--space-4h);
     background: var(--bg-surface);
     border: 1px solid var(--ink-hairline);
-    border-radius: 0;
+    border-radius: var(--radius-md);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
     transition: background var(--t-fast) var(--ease-out),
@@ -152,7 +152,7 @@
     box-sizing: border-box;
     background: var(--bg-surface);
     border: 1px solid var(--ink-hairline);
-    border-radius: 0;
+    border-radius: var(--radius-md);
   }
   .keypad-section .keypad-contact-chip {
     display: flex;
@@ -173,6 +173,16 @@
   }
   .keypad-section .keypad-contact-chip:first-child {
     border-top: 0;
+    border-top-left-radius: calc(var(--radius-md) - 1px);
+    border-top-right-radius: calc(var(--radius-md) - 1px);
+  }
+  .keypad-section .keypad-contact-chip:last-child {
+    border-bottom-left-radius: calc(var(--radius-md) - 1px);
+    border-bottom-right-radius: calc(var(--radius-md) - 1px);
+  }
+  .keypad-section .keypad-contact-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .keypad-section .keypad-contact-name {
     font-family: var(--font-mono);

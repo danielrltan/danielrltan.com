@@ -171,13 +171,16 @@
   justify-items: center;
 }
 .recents-focus-frame {
+  --frame-pad: 10px;
   background: var(--bg-surface);
-  padding: 10px;
+  padding: var(--frame-pad);
+  border-radius: var(--radius-lg);
   box-shadow: 0 1px 0 rgba(13, 14, 16, 0.06), 0 40px 60px -30px rgba(13, 14, 16, 0.45);
   cursor: zoom-out;
 }
 .recents-focus-frame img {
   display: block;
+  border-radius: max(var(--radius-2xs), calc(var(--radius-lg) - var(--frame-pad)));
   max-width: min(520px, 84vw);
   max-height: min(520px, 62vh, calc(100vh - var(--focus-ctl-bottom) - 144px));
   max-height: min(520px, 62svh, calc(100svh - var(--focus-ctl-bottom) - 144px));
@@ -211,8 +214,10 @@
   background: var(--bg-surface);
   color: var(--ink);
   border: 1px solid var(--ink-hairline);
-  width: 40px;
-  height: 40px;
+  border-radius: 50%;
+  corner-shape: round;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: inline-grid;
   place-items: center;

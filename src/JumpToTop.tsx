@@ -125,7 +125,6 @@ export function JumpToTop({ visible = true }: Props) {
         width: 44,
         height: 44,
         padding: 0,
-        borderRadius: 0,
         color: "var(--ink)",
         cursor: "pointer",
         ...face,

@@ -111,7 +111,7 @@ export function RoomHUD({ visible }: Props) {
           width: "auto",
           height: isMobile ? 44 : TOP_STRIP_CHIP_H,
           minWidth: 44,
-          padding: isMobile ? "0 12px" : "0 16px",
+          padding: isMobile ? "0 16px" : "0 22px",
           pointerEvents: dodge ? "none" : "auto",
           opacity: dodge ? 0 : 1,
           color: "var(--accent)",

@@ -25,6 +25,10 @@ import { scrollToY } from "../scroll";
 import { MQ, reducedMotion as reducedMotionPref } from "../motion";
 import {
   CRT_LAYOUT,
+  CRT_RADII,
+  CRT_TEX_H,
+  CRT_TEX_W,
+  crtTexRectToQuad,
   MAC_BEATS,
   MAC_CINE_END_DEFAULT,
   macJumpProgress,
@@ -321,30 +325,34 @@ export function Macintosh() {
 
         {selected && !narrow && screenRect && screenRect.vis > 0.4 && (() => {
           const { x, y, w, h } = screenRect;
-          const pad = CRT_LAYOUT.padFrac * w;
-          const barH = CRT_LAYOUT.titleBarFrac * h;
-          const backW = CRT_LAYOUT.backWFrac * w;
-          const backH = CRT_LAYOUT.backHFrac * barH;
-          const btnH = CRT_LAYOUT.btnHFrac * h;
-          const bx = 0.007 * w;
-          const by = 0.010 * h;
-          const closeStyle: React.CSSProperties = {
-            left: x + pad + bx,
-            top: y + (barH - backH) / 2 + by,
-            width: backW,
-            height: Math.max(backH, 30),
-          };
-          const linkStyle: React.CSSProperties = {
-            left: x + pad + bx,
-            top: y + h - pad - btnH - by,
-            height: Math.max(btnH, 34),
-            width:
-              (screenRect.linkWFrac && screenRect.linkWFrac > 0
-                ? screenRect.linkWFrac
-                : 0.26) *
-                w +
-              6,
-          };
+          const TW = CRT_TEX_W;
+          const TH = CRT_TEX_H;
+          const padPx = Math.round(TW * CRT_LAYOUT.padFrac);
+          const barPx = Math.round(TH * CRT_LAYOUT.titleBarFrac);
+          const backWPx = Math.round(TW * CRT_LAYOUT.backWFrac);
+          const backHPx = Math.round(barPx * CRT_LAYOUT.backHFrac);
+          const btnHPx = Math.round(TH * CRT_LAYOUT.btnHFrac);
+          const linkWPx =
+            screenRect.linkWFrac && screenRect.linkWFrac > 0
+              ? screenRect.linkWFrac * TW
+              : 0.26 * TW;
+          const toScreen = (q: { x: number; y: number; w: number; h: number }): React.CSSProperties => ({
+            left: x + q.x * w,
+            top: y + q.y * h,
+            width: q.w * w,
+            height: q.h * h,
+          });
+          const closeStyle = toScreen(
+            crtTexRectToQuad(
+              padPx / TW,
+              Math.round((barPx - backHPx) / 2) / TH,
+              backWPx / TW,
+              backHPx / TH,
+            ),
+          );
+          const linkStyle = toScreen(
+            crtTexRectToQuad(padPx / TW, (TH - padPx - btnHPx) / TH, linkWPx / TW, btnHPx / TH),
+          );
           return (
             <div className="mac-crt-controls">
               <button
@@ -359,13 +367,12 @@ export function Macintosh() {
               />
               {selected.video && screenRect.videoFrac && (() => {
                 const f = screenRect.videoFrac;
-                const vx = x + (f.x - 0.008) * w;
-                const vy = y + (f.y + 0.006) * h;
+                const q = crtTexRectToQuad(f.x, f.y, f.w, f.h);
                 return (
                   <button
                     type="button"
                     className="mac-crt-video"
-                    style={{ left: vx, top: vy, width: f.w * w, height: f.h * h }}
+                    style={{ ...toScreen(q), borderRadius: CRT_RADII.panel * (q.w * w) / (f.w * TW) }}
                     onClick={() => setTheaterProject(selected)}
                     onPointerEnter={() => setHoveredControl("video")}
                     onPointerLeave={() => setHoveredControl(null)}
@@ -451,7 +458,7 @@ export function Macintosh() {
                     </svg>
                   </span>
                 </button>
-                <div id={panelId} className="mac-acc-panel" role="region">
+                <div id={panelId} className="mac-acc-panel" role="region" inert={!open}>
                   <div className="mac-acc-panel-inner">
                     {p.video && (
                       <button

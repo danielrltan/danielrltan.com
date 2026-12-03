@@ -7,6 +7,9 @@
   cursor: pointer;
   background: #ffffff;
   color: var(--ink);
+  border-radius: var(--radius-pill);
+  corner-shape: var(--corner-pill);
+  overflow: clip;
   outline: 2px solid transparent;
   outline-offset: 3px;
   transition: background var(--t-press) var(--ease-out),
@@ -35,7 +38,9 @@
   position: relative;
   display: flex;
   align-items: stretch;
-  width: 50px;
+  box-sizing: border-box;
+  width: 58px;
+  padding-left: 6px;
   background: var(--accent);
 }
 .snc-dial-window {
@@ -89,7 +94,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 12px;
+  padding: 0 17px 0 12px;
   background: rgba(255, 79, 0, 0.1);
   border-left: 1px solid rgba(13, 14, 16, 0.12);
   transition: background var(--t-press) var(--ease-out);
@@ -124,7 +129,8 @@
   height: 46px;
 }
 .snc-dial[data-mobile="true"] .snc-dial-numblock {
-  width: 42px;
+  width: 48px;
+  padding-left: 5px;
 }
 .snc-dial[data-mobile="true"] .snc-dial-window {
   transform: scale(0.82);
@@ -144,7 +150,7 @@
   text-overflow: ellipsis;
 }
 .snc-dial[data-mobile="true"] .snc-dial-trigger {
-  padding: 0 10px;
+  padding: 0 14px 0 10px;
 }
 .snc-dial[data-mobile="true"]:active {
   outline-color: var(--accent);
@@ -252,6 +258,8 @@
   height: 44px;
   background: #ffffff;
   border: 1px solid rgba(13, 14, 16, 0.16);
+  border-radius: 50%;
+  corner-shape: round;
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
@@ -309,6 +317,8 @@
 .navx-spill-label {
   position: relative;
   padding: 2px 4px;
+  border-radius: var(--radius-pill);
+  corner-shape: var(--corner-pill);
   background: none;
   border: none;
   box-shadow: none;
@@ -338,6 +348,10 @@
   content: "";
   position: absolute;
   inset: -18px -14px;
+}
+.navx-spill-label:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
 }
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) {
   .navx-spill-label {

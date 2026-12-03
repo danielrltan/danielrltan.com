@@ -434,7 +434,7 @@ function TuneHud({
         fontFamily: "var(--font-mono)",
         fontSize: 12,
         lineHeight: 1.55,
-        borderRadius: 6,
+        borderRadius: "var(--radius-sm)",
         pointerEvents: "none",
         boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
         minWidth: 320,

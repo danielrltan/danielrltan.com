@@ -195,6 +195,7 @@ export function mountMacRelay(opts: {
         st.width = `${SEAM.relayPx}px`;
         st.height = `${SEAM.relayPx}px`;
         st.background = ORANGE;
+        st.borderRadius = "var(--radius-2xs)";
         st.boxShadow = "0 0 0 2px rgba(255,79,0,.25), 0 0 0 4px rgba(255,79,0,.12)";
         st.transformOrigin = "0 0";
         st.willChange = "transform, opacity";

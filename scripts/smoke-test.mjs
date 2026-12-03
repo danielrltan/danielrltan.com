@@ -553,6 +553,11 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   page.on("pageerror", (e) => pageErrors.push((e.stack || e.message).split("\n").slice(0, 4).join(" <- ")));
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("response", (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`));
+  let macGlbPath = "";
+  page.on("request", (r) => {
+    const p = new globalThis.URL(r.url()).pathname;
+    if (/\/assets\/mac-[\w-]+\.glb$/.test(p)) macGlbPath = p.slice(1);
+  });
   await page.addInitScript(() => {
     window.__events = window.rumEvents = [];
   });
@@ -701,7 +706,8 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   const imgs = await page.evaluate(() => [...document.images].filter((i) => i.complete).map((i) => ({ src: i.currentSrc || i.src, ok: i.naturalWidth > 0 })));
   const broken = imgs.filter((i) => !i.ok);
   check(broken.length === 0, `all ${imgs.length} loaded <img> intact${broken.length ? ": " + broken.map((i) => i.src).join(", ") : ""}`);
-  for (const path of ["resume/Daniel_Tan_Resume.pdf", "mac.glb", "render.webp", "hobbies/glove.glb"]) {
+  check(macGlbPath !== "", `mac.glb requested from a content-hashed /assets URL (${macGlbPath || "none"})`);
+  for (const path of ["resume/Daniel_Tan_Resume.pdf", ...(macGlbPath ? [macGlbPath] : []), "render.webp", "hobbies/glove.glb"]) {
     const r = await page.request.get(new globalThis.URL(path, URL).toString());
     const html = (r.headers()["content-type"] || "").includes("text/html");
     check(r.ok() && !html, `asset 200: /${path}`);

@@ -142,7 +142,7 @@
   flex: 1;
   background: var(--bg-surface);
   border: 1px solid var(--ink-hairline);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: var(--space-4h);
   display: flex;
   flex-direction: column;
@@ -293,7 +293,7 @@
     display: block;
     background: var(--bg-surface);
     border: 1px solid var(--ink-hairline);
-    border-radius: 0;
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
   .bp-tile,
@@ -566,6 +566,7 @@
   padding: 18px 20px;
   background: var(--bg-surface);
   border: 1px solid var(--ink-hairline);
+  border-radius: var(--radius-md);
   box-shadow: 0 1px 0 rgba(13, 14, 16, 0.04), 0 24px 48px -32px rgba(194, 61, 0, 0.18);
   pointer-events: none;
   transition:

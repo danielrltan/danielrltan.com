@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { HOBBIES } from "../../other/hobbies";
+import { g2Extrude, g2RoundRect } from "../../g2";
 import type { Fluid } from "./fluid";
 
 const DRIFT = 16;
@@ -77,11 +78,11 @@ function addCarFloor(obj: THREE.Object3D): void {
   mat.color.set(0x262626);
   mat.roughness = 0.55;
   mat.side = THREE.DoubleSide;
-  const pan = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.86, 0.02), mat);
+  const pan = new THREE.Mesh(g2Extrude({ outer: g2RoundRect(-0.36, -0.93, 0.72, 1.86, 0.16) }, { depth: 0.02, edge: 0.008 }), mat);
   pan.position.set(0, 0, 0.245);
   const tunnelMat = mat.clone();
   tunnelMat.color.set(0x171717);
-  const tunnel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.03), tunnelMat);
+  const tunnel = new THREE.Mesh(g2Extrude({ outer: g2RoundRect(-0.08, -0.75, 0.16, 1.5, 0.07) }, { depth: 0.03, edge: 0.01 }), tunnelMat);
   tunnel.position.set(0, -0.05, 0.255);
   mesh.parent.add(pan, tunnel);
 }

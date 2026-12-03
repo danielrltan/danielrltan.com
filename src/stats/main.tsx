@@ -9,6 +9,7 @@ import { Payments } from "./Payments";
 import { Support, type SupportCounts } from "./Support";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
 import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
+import "../styles/corners.css";
 import "./stats.css";
 
 const RANGES = [7, 30, 90] as const;

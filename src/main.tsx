@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./styles/corners.css";
 import App from "./App";
 import { initTier } from "./capabilityTier";
 import "./index.css";

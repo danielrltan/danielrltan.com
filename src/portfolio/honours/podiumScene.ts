@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { G2_BLOCK_R, G2_PODIUM_R, G2_VOXEL_R, g2RoundedBox } from "../../g2";
 
 export interface PodiumEntry {
   category: string;
@@ -207,7 +207,7 @@ export function createPodiumScene(
         }
     }
     for (const s of [-1, 1]) cells.push([3 * s, 5, 0], [3 * s, 4, 0], [3 * s, 6, 0]);
-    const geo = track(new THREE.BoxGeometry(v * 0.94, v * 0.94, v * 0.94));
+    const geo = track(g2RoundedBox(v * 0.94, v * 0.94, v * 0.94, v * 0.94 * G2_VOXEL_R, { segs: 2 }));
     const im = new THREE.InstancedMesh(geo, mat, cells.length);
     const m4 = new THREE.Matrix4();
     cells.forEach(([x, y, z], k) => im.setMatrixAt(k, m4.makeTranslation(x * v, y * v + v / 2, z * v)));
@@ -232,7 +232,7 @@ export function createPodiumScene(
     const onOrange = f === featured[0];
     const g = new THREE.Group();
     g.position.set(x, 0, 0);
-    const body = new THREE.Mesh(track(new RoundedBoxGeometry(PW, h, PD, 4, 0.09)), onOrange ? M_ORANGE : M_WHITE);
+    const body = new THREE.Mesh(track(g2RoundedBox(PW, h, PD, G2_PODIUM_R, { segs: 8 })), onOrange ? M_ORANGE : M_WHITE);
     body.position.y = h / 2;
     body.castShadow = body.receiveShadow = true;
     g.add(body);
@@ -264,7 +264,7 @@ export function createPodiumScene(
     const yaw = (k % 2 ? 1 : -1) * (0.04 + (k % 3) * 0.018);
     g.position.set(TX + (k % 2 ? 0.07 : -0.07), y, -0.15);
     g.rotation.y = yaw;
-    const body = new THREE.Mesh(track(new RoundedBoxGeometry(BW, BH, BD, 3, 0.06)), M_WHITE);
+    const body = new THREE.Mesh(track(g2RoundedBox(BW, BH, BD, G2_BLOCK_R, { segs: 6 })), M_WHITE);
     body.position.y = BH / 2;
     body.castShadow = body.receiveShadow = true;
     g.add(body);
