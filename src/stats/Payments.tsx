@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Plus, Square, Trash2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { adminGet, KeyError, lsGet, lsSet } from "./data";
 import { Block, DayChart, Legend, Seg, Tiles } from "./Insights";
 
@@ -106,14 +106,6 @@ const when = (t: number) =>
     hour: "numeric",
     minute: "2-digit",
   });
-const dayLabel = (d: string) =>
-  new Date(d + "T00:00:00Z").toLocaleDateString("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-const today = () => new Date().toISOString().slice(0, 10);
 const STATUS: Record<Buy["status"], string> = {
   paid: "Paid",
   refunded: "Refunded",
