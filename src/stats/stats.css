@@ -64,7 +64,7 @@ h1 {
   display: flex;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--card);
 }
 .seg button {
@@ -72,7 +72,7 @@ h1 {
   background: none;
   color: var(--muted);
   padding: 4px 12px;
-  border-radius: 5px;
+  border-radius: calc(var(--radius-sm) - 4px);
   font-family: var(--mono);
   font-size: 13px;
   cursor: pointer;
@@ -94,7 +94,7 @@ h1 {
   border: 1px solid var(--border-2);
   background: var(--card);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
     color 0.15s,
@@ -138,7 +138,7 @@ h1 {
 }
 .card {
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--card);
   overflow: hidden;
 }
@@ -155,7 +155,7 @@ h1 {
   font-weight: 500;
 }
 .favicon {
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .ext {
   margin-left: auto;
@@ -201,7 +201,7 @@ h1 {
   font-weight: 500;
   letter-spacing: 0;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .delta.up {
   color: var(--green);
@@ -219,7 +219,7 @@ h1 {
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
 }
 .dot.visitors {
   background: var(--blue);
@@ -253,7 +253,7 @@ h1 {
   bottom: 0;
   left: 0;
   right: 0;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
   min-height: 0;
   transition: opacity 0.12s;
 }
@@ -281,7 +281,7 @@ h1 {
   min-width: 150px;
   padding: 8px 10px;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--raised);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   pointer-events: none;
@@ -337,7 +337,7 @@ h1 {
 .list-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--raised);
 }
 .list-label,
@@ -379,6 +379,7 @@ h1 {
   border: 2px solid var(--border-2);
   border-top-color: var(--text);
   border-radius: 50%;
+  corner-shape: round;
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin {
@@ -401,7 +402,7 @@ h1 {
   width: min(420px, 100%);
   padding: 20px;
   border: 1px solid var(--border-2);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--card);
 }
 .dialog h3 {
@@ -424,7 +425,7 @@ h1 {
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font-family: var(--mono);
   font-size: 13px;
@@ -490,7 +491,7 @@ h1 {
 .legend-item i {
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
 }
 .legend-item b {
   color: var(--text);
@@ -512,7 +513,7 @@ h1 {
   border: 1px solid var(--border-2);
   background: none;
   color: var(--muted);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 3px 10px;
   font-family: var(--mono);
   font-size: 12px;
@@ -532,7 +533,7 @@ h1 {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   margin: 14px 20px 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .tile {
@@ -568,7 +569,7 @@ h1 {
 .flame {
   position: relative;
   margin: 0 20px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #050505;
   cursor: zoom-in;
   max-height: 380px;
@@ -628,7 +629,7 @@ h1 {
   background: none;
   text-align: left;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text);
 }
@@ -652,7 +653,7 @@ h1 {
 .detail {
   margin: 16px 20px 0;
   border: 1px solid var(--border-2);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding-bottom: 16px;
   background: #070707;
 }
@@ -712,6 +713,7 @@ h1 {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--red);
   margin-right: 5px;
   vertical-align: 1px;
@@ -725,7 +727,7 @@ h1 {
   top: 0;
   height: 100%;
   min-width: 1px;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
   background: #7c818a;
 }
 .ph-redirect { background: #a5aab2; }
@@ -824,7 +826,7 @@ h1 {
   gap: 1px;
   margin: 16px 20px 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--border);
   overflow: hidden;
 }
@@ -916,7 +918,7 @@ h1 {
   right: 0;
   display: flex;
   flex-direction: column-reverse;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
   overflow: hidden;
   transition: opacity 0.12s;
 }
@@ -951,7 +953,7 @@ h1 {
 }
 .hist-bar {
   background: var(--blue);
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-2xs) var(--radius-2xs) 0 0;
   min-height: 1px;
 }
 .hist-val {
@@ -1035,14 +1037,14 @@ h1 {
 .share-track {
   flex: 1;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--raised);
   overflow: hidden;
 }
 .share-track div {
   height: 100%;
   background: var(--blue);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .share span {
   min-width: 34px;
@@ -1055,7 +1057,7 @@ h1 {
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font-size: 13px;
 }
@@ -1074,7 +1076,7 @@ h1 {
   min-width: 0;
   padding: 10px 12px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .court-meta {
@@ -1132,7 +1134,7 @@ h1 {
   min-height: 42px;
   padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
 }
 .seat.b {
@@ -1291,7 +1293,7 @@ h1 {
   max-width: 100%;
   padding: 0 28px 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--text);
   font-family: var(--sans);
@@ -1311,7 +1313,7 @@ h1 {
   top: 5px;
   bottom: 5px;
   background: rgba(124, 188, 255, 0.16);
-  border-radius: 3px;
+  border-radius: var(--radius-2xs);
   pointer-events: none;
 }
 .ins-table.compare td.cmp span {
@@ -1359,7 +1361,7 @@ h1 {
   min-height: 34px;
   padding: 6px 10px;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font-size: 14px;
 }
@@ -1399,7 +1401,7 @@ textarea.adm-in {
   gap: 8px;
   border: 1px solid transparent;
   background: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 6px 12px;
   cursor: pointer;
   max-width: 100%;
@@ -1474,6 +1476,7 @@ textarea.adm-in {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  corner-shape: round;
   background: #a5aab2;
 }
 .adm-rar.r-rare {
@@ -1529,7 +1532,7 @@ textarea.adm-in {
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .adm-form.flat {
   padding: 0;
@@ -1635,6 +1638,7 @@ textarea.adm-in {
   border: 2px solid var(--border-2);
   border-top-color: currentColor;
   border-radius: 50%;
+  corner-shape: round;
   animation: spin 0.7s linear infinite;
   display: inline-block;
 }
@@ -1656,7 +1660,7 @@ textarea.adm-in {
   position: relative;
   width: 30px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--border-2);
   transition: background 0.15s;
 }
@@ -1667,7 +1671,7 @@ textarea.adm-in {
   left: 2px;
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--text);
   transition: transform 0.15s;
 }
@@ -1716,7 +1720,7 @@ textarea.adm-in {
   display: grid;
   place-items: center;
   padding: 26px 12px 30px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background:
     radial-gradient(120% 70% at 20% 0%, rgba(255, 255, 255, 0.55), transparent 60%),
@@ -1746,6 +1750,13 @@ textarea.adm-in {
   --nt-tone: #00c2ff;
   --nt-deep: #0068c2;
   --nt-tint: #e3f6ff;
+}
+.adm-nt,
+.adm-nt::before,
+.adm-nt *,
+.adm-nt *::before,
+.adm-nt *::after {
+  corner-shape: round;
 }
 .adm-nt::before {
   content: "";
@@ -1880,7 +1891,7 @@ textarea.adm-in {
   margin-top: 12px;
   padding: 14px;
   border: 1px solid rgba(255, 138, 142, 0.35);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: grid;
   gap: 12px;
 }
@@ -1892,7 +1903,7 @@ textarea.adm-in {
   max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 .adm-pick-kind {
@@ -1932,7 +1943,7 @@ textarea.adm-in {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -1950,7 +1961,7 @@ textarea.adm-in {
   margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--border-2);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--hover);
 }
 .adm-made code {
@@ -2098,7 +2109,7 @@ textarea.adm-in {
   }
 }
 .adm-multi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
-.adm-multi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--border-2); border-radius: 999px; font-size: 13px; }
+.adm-multi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--border-2); border-radius: var(--radius-full); font-size: 13px; }
 .adm-multi-chip .adm-x { padding: 2px; }
 .adm-multi-clear { background: none; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 6px; }
 .adm-multi-clear:hover { color: var(--text, #fff); }
@@ -2117,7 +2128,7 @@ textarea.adm-in {
 }
 .adm-matt {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .adm-matt-row {
@@ -2230,7 +2241,7 @@ textarea.adm-in {
 .adm-main .adm-shots .tile {
   flex: 1 1 120px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 @container (max-width: 700px) {
   .adm-t6 .ins-tiles {
@@ -2263,7 +2274,7 @@ textarea.adm-in {
 }
 .adm-side {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 16px;
   align-self: start;
 }
@@ -2384,6 +2395,7 @@ textarea.adm-in {
   height: 7px;
   margin: -3.5px 0 0 -3.5px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--c);
   box-shadow: 0 0 0 1.5px var(--card);
 }
@@ -2392,6 +2404,7 @@ textarea.adm-in {
   position: absolute;
   inset: -6px;
   border-radius: 50%;
+  corner-shape: round;
 }
 .wm-dot.on {
   box-shadow: 0 0 0 1.5px var(--text);
@@ -2437,7 +2450,7 @@ textarea.adm-in {
 .spn-n {
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--blue-dim);
   color: var(--blue);
   font-family: var(--mono);
@@ -2482,7 +2495,7 @@ textarea.adm-in {
 }
 .spn-item {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   min-width: 0;
 }
@@ -2550,7 +2563,7 @@ textarea.adm-in {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--hover);
 }
@@ -2593,7 +2606,7 @@ textarea.adm-in {
   height: 12px;
   margin-right: 6px;
   border: 1px solid var(--border-2);
-  border-radius: 3px;
+  border-radius: var(--radius-2xs);
   vertical-align: -2px;
 }
 .spn-acts {
@@ -2609,7 +2622,7 @@ textarea.adm-in {
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
   font-size: 13px;
 }
@@ -2689,7 +2702,7 @@ textarea.adm-in {
   }
 }
 
-.live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--border-2); vertical-align: 1px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; corner-shape: round; background: var(--border-2); vertical-align: 1px; }
 .live-dot.on { background: var(--green); box-shadow: 0 0 0 0 rgba(95, 210, 115, 0.6); animation: live-dot 2s ease-out infinite; }
 @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(95, 210, 115, 0.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(95, 210, 115, 0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot.on { animation: none; } }
@@ -2719,7 +2732,7 @@ textarea.adm-in {
   gap: 10px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   text-decoration: none;
   font-weight: 500;
@@ -2741,7 +2754,7 @@ textarea.adm-in {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   background: var(--blue);
   color: #000;
   font: 400 12px/20px var(--mono);
@@ -2851,6 +2864,7 @@ textarea.adm-in {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--blue);
 }
 .sup-item.unread b {
@@ -3005,7 +3019,7 @@ textarea.adm-in {
 .sup-dl {
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .sup-dl-row {
@@ -3048,7 +3062,7 @@ textarea.adm-in {
   font-style: normal;
   font-size: 12px;
   padding: 1px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   color: var(--faint);
   text-decoration: line-through;

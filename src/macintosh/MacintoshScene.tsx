@@ -13,6 +13,7 @@ import { seamBus } from "../seams/bus";
 import { onScrollJump } from "../scroll";
 import { markSectionCanvasCreated } from "../useSectionCanvasMount";
 import { CRT_LAYOUT, MAC_BEATS, macLandedC, type MacCine } from "./macBeats";
+import { G2_LOGO_CARD_R, g2PlaneGeometry, g2RoundRectPath } from "../g2";
 
 const TUNE_MODE = isTuneMode("mac");
 
@@ -222,6 +223,10 @@ function LogoOrbit({
   );
 }
 
+const LOGO_CARD_W = 0.66;
+const LOGO_CARD_H = 0.355;
+const LOGO_CARD_GEO = g2PlaneGeometry(LOGO_CARD_W, LOGO_CARD_H, G2_LOGO_CARD_R);
+
 function LogoSprite({
   logo,
   index,
@@ -251,7 +256,7 @@ function LogoSprite({
 
   return (
     <mesh ref={meshRef} position={position}>
-      <planeGeometry args={[0.66, 0.355]} />
+      <primitive object={LOGO_CARD_GEO} attach="geometry" />
       <meshBasicMaterial
         ref={matRef}
         map={texture}
@@ -305,17 +310,28 @@ function makeLogoTexture(logo: SkillLogo, index: number): THREE.CanvasTexture {
   ctx.fillRect(0, 0, w, h);
 
   const FRAME = 3;
+  const CARD_R = G2_LOGO_CARD_R * (w / LOGO_CARD_W);
   ctx.strokeStyle = "rgba(13, 14, 16, 0.13)";
   ctx.lineWidth = FRAME;
-  ctx.strokeRect(FRAME / 2, FRAME / 2, w - FRAME, h - FRAME);
+  ctx.beginPath();
+  g2RoundRectPath(ctx, FRAME / 2, FRAME / 2, w - FRAME, h - FRAME, CARD_R - FRAME / 2);
+  ctx.stroke();
 
   const TICK = 6;
   const ARM_X = Math.round(w * 0.13);
   const ARM_Y = Math.round(h * 0.19);
   const TICK_INSET = 22;
-  ctx.fillStyle = CARD_ACCENT;
-  ctx.fillRect(TICK_INSET, TICK_INSET, ARM_X, TICK);
-  ctx.fillRect(TICK_INSET, TICK_INSET, TICK, ARM_Y);
+  const TICK_C = TICK_INSET + TICK / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, TICK_INSET + ARM_X, TICK_INSET + ARM_Y);
+  ctx.clip();
+  ctx.strokeStyle = CARD_ACCENT;
+  ctx.lineWidth = TICK;
+  ctx.beginPath();
+  g2RoundRectPath(ctx, TICK_C, TICK_C, w - 2 * TICK_C, h - 2 * TICK_C, CARD_R - TICK_C);
+  ctx.stroke();
+  ctx.restore();
 
   const idx = String(index + 1).padStart(2, "0");
   ctx.fillStyle = CARD_INK_FAINT;
@@ -2332,7 +2348,7 @@ function MacTuneHUD() {
         background: "rgba(20, 17, 14, 0.92)",
         color: "#fff",
         padding: "16px 18px",
-        borderRadius: 10,
+        borderRadius: "var(--radius-md)",
         fontFamily: "var(--font-mono)",
         fontSize: 11,
         letterSpacing: "0.06em",

@@ -7,6 +7,7 @@ import { MAC_PROJECTS } from "../macintosh/projects";
 import { HOBBIES } from "../other/hobbies";
 import { SOCIALS } from "../socials";
 import { track } from "../analytics";
+import { G2_VOXEL_R, g2RoundedBox } from "../g2";
 import type { StageCtx, StageState, StationImpl, StationKey } from "./stage";
 
 type Mount = (key: StationKey, impl: StationImpl) => void;
@@ -468,7 +469,7 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
       for (const [x, y, z] of T) cells[tc].push({ pi, s: tv, p: new THREE.Vector3(pl.x + x * tv, ty + (y + 0.5) * tv, z * tv), layer: pl.h + 1 + y * 0.3 });
     });
     const maxLayer = 9 + 3;
-    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const geo = g2RoundedBox(1, 1, 1, G2_VOXEL_R, { segs: 2 });
     const mats: Record<string, THREE.Material> = {
       white: new THREE.MeshStandardMaterial({ color: "#f4f5f7", roughness: 0.55 }),
       orange: new THREE.MeshPhysicalMaterial({ color: "#ff4f00", roughness: 0.5, specularIntensity: 0, emissive: "#ff4f00", emissiveIntensity: 0.2 }),

@@ -7,9 +7,41 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = json.load(open(os.path.join(ROOT, "src/macintosh/macSpec.json")))
 OUT = os.path.join(ROOT, "public/mac.glb")
 S = SPEC["scale"]
+EDGE = SPEC["edges"]
+N = EDGE["exponent"]
+PROFILE = 2.0 ** (-2.0 / N)
 
 def u(inches):
     return inches * S
+
+def se_point(a, n):
+    c, s = math.cos(a), math.sin(a)
+    c = 0.0 if abs(c) < 1e-12 else c
+    s = 0.0 if abs(s) < 1e-12 else s
+    p = math.copysign(abs(c) ** (1.0 / (n - 1.0)), c)
+    q = math.copysign(abs(s) ** (1.0 / (n - 1.0)), s)
+    k = (abs(p) ** n + abs(q) ** n) ** (1.0 / n)
+    return p / k, q / k
+
+_SE_ANGLES = {}
+
+def se_angles(n, segs, dense=20000):
+    key = (n, segs)
+    if key not in _SE_ANGLES:
+        pts = [se_point(i / dense * math.pi / 2, n) for i in range(dense + 1)]
+        m = [0.0]
+        for i in range(dense):
+            m.append(m[-1] + math.dist(pts[i], pts[i + 1]) + (math.pi / 2) / dense)
+        out = []
+        j = 0
+        for k in range(segs + 1):
+            target = m[-1] * k / segs
+            while j < dense - 1 and m[j + 1] < target:
+                j += 1
+            f = min(1.0, max(0.0, (target - m[j]) / (m[j + 1] - m[j])))
+            out.append((j + f) / dense * math.pi / 2)
+        _SE_ANGLES[key] = out
+    return _SE_ANGLES[key]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -47,7 +79,7 @@ def add_box(name, size, center, mat=None):
         ob.data.materials.append(mat)
     return ob
 
-def add_rounded_rect_prism(name, w, h, r, depth, center, axis="y", mat=None, segs=8):
+def add_rounded_rect_prism(name, w, h, r, depth, center, axis="y", mat=None, segs=EDGE["cornerSegs"]):
     """A rounded-rectangle extruded along `axis` (used as a boolean cutter or
     the glass). Built in the XZ plane (front-facing) then extruded along Y."""
     verts = []
@@ -56,9 +88,9 @@ def add_rounded_rect_prism(name, w, h, r, depth, center, axis="y", mat=None, seg
     corners = [(hw - r, hh - r, 0), (-hw + r, hh - r, math.pi / 2),
                (-hw + r, -hh + r, math.pi), (hw - r, -hh + r, 3 * math.pi / 2)]
     for (ox, oz, a0) in corners:
-        for i in range(segs + 1):
-            a = a0 + (i / segs) * (math.pi / 2)
-            verts.append(Vector((ox + r * math.cos(a), 0.0, oz + r * math.sin(a))))
+        for al in se_angles(N, segs):
+            p, q = se_point(a0 + al, N)
+            verts.append(Vector((ox + r * p, 0.0, oz + r * q)))
     bm = bmesh.new()
     front = [bm.verts.new(v + Vector((0, -depth / 2, 0))) for v in verts]
     back = [bm.verts.new(v + Vector((0, depth / 2, 0))) for v in verts]
@@ -84,9 +116,45 @@ def boolean(target, cutter, op="DIFFERENCE"):
     mod.operation = op
     mod.object = cutter
     mod.solver = "EXACT"
+    keep = len(target.data.materials)
     bpy.context.view_layer.objects.active = target
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    mats = target.data.materials
+    while len(mats) > keep and mats[len(mats) - 1] is None:
+        mats.pop(index=len(mats) - 1)
     bpy.data.objects.remove(cutter, do_unlink=True)
+
+def bevel(ob, width, segs, angle, clamp):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.shade_smooth()
+    mod = ob.modifiers.new("bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segs
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle)
+    mod.profile = PROFILE
+    mod.harden_normals = True
+    mod.use_clamp_overlap = clamp
+    mod.miter_outer = "MITER_ARC"
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+def weld(ob, dist):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+def harden_flat(ob, dirs, tol=1e-5):
+    me = ob.data
+    cn = [c.vector.copy() for c in me.corner_normals]
+    for p in me.polygons:
+        if any(p.normal.dot(d) > 1.0 - tol for d in dirs):
+            for li in p.loop_indices:
+                cn[li] = p.normal.copy()
+    me.normals_split_custom_set([tuple(v) for v in cn])
 
 B = SPEC["body"]
 W, H, D = u(B["w"]), u(B["h"]), u(B["d"])
@@ -113,6 +181,8 @@ OV = u(1.0)
 boolean(body, add_box("cut_base", (W * 2, u(BR["depth"]) + OV, u(BR["height"]) + OV),
                       (0, D / 2 - u(BR["depth"]) / 2 + OV / 2, bottom_z + u(BR["height"]) / 2 - OV / 2)))
 
+bevel(body, u(EDGE["outer"]), EDGE["outerSegs"], EDGE["outerAngle"], True)
+
 BZ = SPEC["bezel"]
 bezel_w, bezel_h = W - 2 * u(BZ["inset"]), H - 2 * u(BZ["inset"])
 boolean(body, add_rounded_rect_prism("cut_bezel", bezel_w, bezel_h, u(BZ["r"]), u(BZ["depth"]) * 2,
@@ -124,38 +194,39 @@ screen_cz = SPEC["screenCenterLocal"][1]
 boolean(body, add_rounded_rect_prism("cut_screen", u(G["w"]), u(G["h"]), u(G["r"]), u(G["recess"]) * 2,
                                      (0, bezel_y, screen_cz)))
 glass_y = bezel_y + u(G["recess"])
-glass = add_rounded_rect_prism("screen", u(G["w"]) - u(0.02), u(G["h"]) - u(0.02), u(G["r"]),
+glass = add_rounded_rect_prism("screen", u(G["w"]) - u(0.02), u(G["h"]) - u(0.02), u(G["r"]) - u(0.01),
                                u(0.12), (0, glass_y + u(0.06) - u(0.01), screen_cz), mat=MAT_SCREEN)
 
 F = SPEC["floppy"]
 slot_c = (u(F["x"]), bezel_y, bottom_z + u(F["y"]))
-boolean(body, add_box("cut_floppy", (u(F["w"]), u(F["depth"]) * 2, u(F["h"])), slot_c))
-add_box("slotInner", (u(F["w"]) - u(0.02), u(F["depth"]) - u(0.08), u(F["h"]) - u(0.02)),
-        (slot_c[0], bezel_y + u(0.08) + (u(F["depth"]) - u(0.08)) / 2, slot_c[2]), MAT_DARK)
+boolean(body, add_rounded_rect_prism("cut_floppy", u(F["w"]), u(F["h"]), u(F["r"]), u(F["depth"]) * 2, slot_c, segs=F["segs"]))
+add_rounded_rect_prism("slotInner", u(F["w"]) - u(0.02), u(F["h"]) - u(0.02), u(F["r"]) - u(0.01), u(F["depth"]) - u(0.08),
+                       (slot_c[0], bezel_y + u(0.08) + (u(F["depth"]) - u(0.08)) / 2, slot_c[2]), mat=MAT_DARK, segs=F["segs"])
 
+weld(body, u(EDGE["weld"]))
 bpy.context.view_layer.objects.active = body
 body.data.materials.append(MAT_BEZEL)
 bpy.ops.object.mode_set(mode="EDIT")
 bm = bmesh.from_edit_mesh(body.data)
 for f in bm.faces:
     c = f.calc_center_median()
-    if c.y < front_y + u(BZ["depth"]) + u(G["recess"]) + 0.001 and f.normal.y < -0.5:
+    if c.y < front_y + u(BZ["depth"]) + u(G["recess"]) + 0.001 and f.normal.y < -math.sqrt(0.5):
         f.material_index = 1
 bmesh.update_edit_mesh(body.data)
 bpy.ops.object.mode_set(mode="OBJECT")
 
-bev = body.modifiers.new("bevel", "BEVEL")
-bev.width = u(SPEC["bevel"])
-bev.segments = 3
-bev.limit_method = "ANGLE"
-bev.angle_limit = math.radians(40)
-bpy.ops.object.modifier_apply(modifier="bevel")
+bevel(body, u(EDGE["rim"]), EDGE["rimSegs"], EDGE["rimAngle"], False)
 
 for ob in (body, glass):
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(30), keep_sharp_edges=True)
+
+FLAT = [Vector(v) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+FLAT.append(Vector((0.0, -math.sin(ang), math.cos(ang))))
+for ob in (body, glass):
+    harden_flat(ob, FLAT)
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(

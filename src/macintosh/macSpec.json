@@ -4,11 +4,11 @@
   "body": { "w": 9.6, "h": 12.6, "d": 10.4 },
   "screenCenterFromBottom": 8.6,
   "screenCenterLocal": [0, 1.0],
-  "glass": { "w": 8.0, "h": 6.0, "r": 0.45, "recess": 0.32 },
+  "glass": { "w": 8.0, "h": 6.0, "r": 0.83, "recess": 0.32 },
   "picture": { "w": 7.5, "h": 5.3 },
-  "bezel": { "inset": 0.35, "depth": 0.14, "r": 0.4 },
+  "bezel": { "inset": 0.35, "depth": 0.14, "r": 1.28 },
   "topChamfer": { "fromFront": 6.6, "drop": 2.4 },
   "baseRecess": { "depth": 4.6, "height": 0.9 },
-  "floppy": { "w": 3.7, "h": 0.28, "x": 2.15, "y": 3.0, "depth": 0.6 },
-  "bevel": 0.16
+  "floppy": { "w": 3.7, "h": 0.28, "x": 2.15, "y": 3.0, "depth": 0.6, "r": 0.12, "segs": 8 },
+  "edges": { "exponent": 4, "cornerSegs": 12, "outer": 0.24, "outerSegs": 12, "outerAngle": 30, "rim": 0.035, "rimSegs": 6, "rimAngle": 40, "weld": 0.005 }
 }

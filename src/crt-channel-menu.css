@@ -7,6 +7,8 @@
   cursor: pointer;
   background: #ffffff;
   color: var(--ink);
+  border-radius: var(--radius-md);
+  overflow: clip;
   outline: 2px solid transparent;
   outline-offset: 3px;
   transition: background var(--t-press) var(--ease-out),
@@ -252,6 +254,7 @@
   height: 44px;
   background: #ffffff;
   border: 1px solid rgba(13, 14, 16, 0.16);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;

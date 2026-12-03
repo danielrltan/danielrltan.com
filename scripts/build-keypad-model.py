@@ -46,6 +46,36 @@ MAT_ICON = {
     for n in ("github", "linkedin", "x", "pinterest", "cat")
 }
 
+EXP = float(SPEC.get("cornerExponent", 2.0))
+G2_PROFILE = 2.0 ** (-2.0 / EXP)
+
+def se_point(a, n):
+    c, s = math.cos(a), math.sin(a)
+    u = math.copysign(abs(c) ** (1.0 / (n - 1.0)), c)
+    v = math.copysign(abs(s) ** (1.0 / (n - 1.0)), s)
+    k = (abs(u) ** n + abs(v) ** n) ** (1.0 / n)
+    return u / k, v / k
+
+_SE_ANGLES = {}
+
+def se_angles(n, segs, dense=20000):
+    key = (n, segs)
+    if key not in _SE_ANGLES:
+        pts = [se_point(i / dense * math.pi / 2, n) for i in range(dense + 1)]
+        m = [0.0]
+        for i in range(dense):
+            m.append(m[-1] + math.dist(pts[i], pts[i + 1]) + (math.pi / 2) / dense)
+        out = []
+        j = 0
+        for k in range(segs + 1):
+            target = m[-1] * k / segs
+            while j < dense - 1 and m[j + 1] < target:
+                j += 1
+            f = min(1.0, max(0.0, (target - m[j]) / (m[j + 1] - m[j])))
+            out.append((j + f) / dense * math.pi / 2)
+        _SE_ANGLES[key] = out
+    return _SE_ANGLES[key]
+
 def rrect_loop(w, d, r, segs):
     """Rounded-rect outline in the glTF XZ plane, centred at 0 (list of (x, z))."""
     r = min(r, w / 2 - 1e-4, d / 2 - 1e-4)
@@ -54,9 +84,9 @@ def rrect_loop(w, d, r, segs):
     corners = [(hw - r, -hd + r, -math.pi / 2), (hw - r, hd - r, 0.0),
                (-hw + r, hd - r, math.pi / 2), (-hw + r, -hd + r, math.pi)]
     for (cx, cz, a0) in corners:
-        for i in range(segs + 1):
-            a = a0 + (i / segs) * (math.pi / 2)
-            pts.append((cx + r * math.cos(a), cz + r * math.sin(a)))
+        for al in se_angles(EXP, segs):
+            u, v = se_point(a0 + al, EXP)
+            pts.append((cx + r * u, cz + r * v))
     return pts
 
 def prism(name, w, d, r, y0, y1, cx=0.0, cz=0.0, segs=12, top_scale=1.0, mat=None):
@@ -100,11 +130,15 @@ def boolean(target, cutter, op="DIFFERENCE"):
     mod.operation = op
     mod.object = cutter
     mod.solver = "EXACT"
+    keep = len(target.data.materials)
     activate(target)
     bpy.ops.object.modifier_apply(modifier="bool")
+    mats = target.data.materials
+    while len(mats) > keep and mats[len(mats) - 1] is None:
+        mats.pop(index=len(mats) - 1)
     bpy.data.objects.remove(cutter, do_unlink=True)
 
-def bevel(ob, width, segs, angle=40, harden=True):
+def bevel(ob, width, segs, angle=40, harden=EXP <= 2.0):
     """Round every edge sharper than `angle`, with enough segments that the
     curve reads smooth, then shade it smooth by angle so flat faces stay flat
     and only the rounds blend. Harden normals keeps flat faces truly flat next
@@ -115,7 +149,7 @@ def bevel(ob, width, segs, angle=40, harden=True):
     mod.limit_method = "ANGLE"
     mod.angle_limit = math.radians(angle)
     mod.harden_normals = harden
-    mod.profile = 0.5
+    mod.profile = G2_PROFILE
     activate(ob)
     bpy.ops.object.shade_smooth()
     bpy.ops.object.modifier_apply(modifier="bevel")
@@ -175,26 +209,29 @@ key = (well_w - 2 * WL["pad"] - KY["gap"]) / 2
 key_d = (well_d - 2 * WL["pad"] - KY["gap"]) / 2
 row_cz = (z_top + z_row_end) / 2
 
-body = prism("frame", W, D, BD["corner"], Y0, Y1, segs=16, mat=MAT_BODY)
-boolean(body, prism("cut_well", well_w, well_d, WL["corner"], well_floor, Y1 + 0.5, 0.0, well_cz, segs=12))
+body = prism("frame", W, D, BD["corner"], Y0, Y1, segs=BD["cornerSegs"], mat=MAT_BODY)
+bevel(body, BD["edgeBevel"], BD["bevelSegs"])
+boolean(body, prism("cut_well", well_w, well_d, WL["corner"], well_floor, Y1 + 0.5, 0.0, well_cz, segs=WL["cornerSegs"]))
 disp_x0 = -W / 2 + M
 disp_cx = disp_x0 + DS["w"] / 2
-boolean(body, prism("cut_disp", DS["w"], TR["h"], DS["corner"], Y1 - DS["recess"], Y1 + 0.5, disp_cx, row_cz, segs=10))
-bevel(body, BD["edgeBevel"], BD["bevelSegs"])
+boolean(body, prism("cut_disp", DS["w"], TR["h"], DS["corner"], Y1 - DS["recess"], Y1 + 0.5, disp_cx, row_cz,
+                    segs=DS["cornerSegs"]))
+bevel(body, BD["rimBevel"], BD["rimSegs"])
 
 floor = prism("well_floor", well_w - 0.02, well_d - 0.02, WL["corner"] - 0.01, well_floor, well_floor + 0.004,
-              0.0, well_cz, segs=12, mat=MAT_DARK)
+              0.0, well_cz, segs=WL["cornerSegs"], mat=MAT_DARK)
 
 disp_y = Y1 - DS["recess"] + 0.004
 disp_w = DS["w"] - 2 * DS["inset"]
 disp_d = TR["h"] - 2 * DS["inset"]
-display = prism("display", disp_w, disp_d, DS["corner"] * 0.6, disp_y - 0.004, disp_y, disp_cx, row_cz, segs=8, mat=MAT_DISPLAY)
+display = prism("display", disp_w, disp_d, DS["panelCorner"], disp_y - 0.004, disp_y, disp_cx, row_cz,
+                segs=DS["panelSegs"], mat=MAT_DISPLAY)
 map_top(display, MAT_DISPLAY, disp_y, disp_cx, row_cz, disp_w, disp_d)
 activate(display)
 bpy.ops.object.shade_flat()
 
 def keycap(name, cx, cz, w, d, y0, y1, mat):
-    segs = 10
+    segs = KY["cornerSegs"]
     taper = KY["taper"]
     rings = []
     for t in (0.0, 0.18, 0.45, 0.75, 1.0):
@@ -208,11 +245,12 @@ def keycap(name, cx, cz, w, d, y0, y1, mat):
         loops.append([bm.verts.new(B(cx + x, y, cz + z)) for (x, z) in pts])
     sc_top, r_top, _ = rings[-1]
     top_pts = rrect_loop(w * sc_top, d * sc_top, r_top, segs)
-    n_dish = 6
+    n_dish = KY["dishRings"]
     dish = [loops[-1]]
     for k in range(1, n_dish):
         f = 1.0 - k / n_dish
-        drop = KY["dish"] * (1.0 - f * f)
+        s = 1.0 - f
+        drop = KY["dish"] * (4.0 * s - s ** 4) / 3.0
         dish.append([bm.verts.new(B(cx + x * f, y1 - drop, cz + z * f)) for (x, z) in top_pts])
     centre = bm.verts.new(B(cx, y1 - KY["dish"], cz))
     allrings = loops + dish[1:]
@@ -272,7 +310,7 @@ knob_cx = W / 2 - CS["edgeInset"] - case_out
 knob_cz = row_cz
 casing = cylinder("knob_casing", case_out, Y1 - 0.01, Y1 + CS["h"], knob_cx, knob_cz, mat=MAT_BODY)
 boolean(casing, cylinder("cut_casing", case_in, Y1 - 0.5, Y1 + CS["h"] + 0.5, knob_cx, knob_cz))
-bevel(casing, CS["bevel"], 4, angle=40)
+bevel(casing, CS["bevel"], CS["bevelSegs"], angle=40)
 collar = cylinder("knob_collar", case_in, Y1 - 0.01, Y1 + KN["collarH"], knob_cx, knob_cz, mat=MAT_DARK)
 kb0 = Y1 + KN["collarH"]
 kb1 = kb0 + KN["h"]
@@ -280,8 +318,8 @@ knob = cylinder("knob", KN["r"], kb0, kb1, knob_cx, knob_cz, segs=72, mat=MAT_BO
 bm = bmesh.new()
 bm.from_mesh(knob.data)
 top_edges = [e for e in bm.edges if all(abs(v.co.z - (kb1 - (kb0 + kb1) / 2)) < 1e-4 for v in e.verts)]
-bmesh.ops.bevel(bm, geom=top_edges, offset=KN["topBevel"], offset_type="OFFSET", segments=8,
-                profile=0.5, affect="EDGES", clamp_overlap=False)
+bmesh.ops.bevel(bm, geom=top_edges, offset=KN["topBevel"], offset_type="OFFSET", segments=KN["bevelSegs"],
+                profile=G2_PROFILE, affect="EDGES", clamp_overlap=False)
 bm.to_mesh(knob.data)
 bm.free()
 for i in range(KN["ridges"]):
@@ -306,11 +344,11 @@ for i, bz in enumerate(SB["z"]):
         btn = bpy.context.active_object
         btn.name = "side_btn_%d" % i
         btn.data.materials.append(MAT_ORANGE)
-        bevel(btn, RB["bevel"], 5, angle=30)
+        bevel(btn, RB["bevel"], SB["bevelSegs"], angle=30)
     else:
         btn = prism("side_btn_%d" % i, SB["thick"] * 2, SB["len"], SB["corner"], SB["y"] - SB["tall"] / 2,
-                    SB["y"] + SB["tall"] / 2, SB["x"], bz, segs=8, mat=MAT_ORANGE)
-        bevel(btn, SB["corner"] * 0.9, 5, angle=30)
+                    SB["y"] + SB["tall"] / 2, SB["x"], bz, segs=SB["cornerSegs"], mat=MAT_ORANGE)
+        bevel(btn, SB["edgeBevel"], SB["bevelSegs"], angle=30)
 
 activate(body)
 for ob in list(bpy.data.objects):

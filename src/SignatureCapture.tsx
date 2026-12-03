@@ -299,7 +299,7 @@ function btnStyle(
     color: fg,
     border: 0,
     padding: "10px 18px",
-    borderRadius: 999,
+    borderRadius: "var(--radius-full)",
     fontFamily: "var(--font-mono)",
     fontSize: 11,
     letterSpacing: 1.6,

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { g2RoundRectPath } from "../g2";
+import keypadSpec from "./keypadSpec.json";
 
 export const COPIED = {
   email: "hello@danielrltan.com",
@@ -12,6 +14,9 @@ const REF_W = 179;
 const REF_H = 110;
 const TEX_W = 1000;
 const TEX_H = 616;
+const INSET = 5;
+const PANEL_W = keypadSpec.display.w - 2 * keypadSpec.display.inset;
+const CLIP_R = keypadSpec.display.panelCorner * (REF_W / PANEL_W) - INSET;
 const FLICKER_IN = 0.14;
 const FLICKER_OUT = 0.16;
 
@@ -51,7 +56,7 @@ function drawCopied(ctx: CanvasRenderingContext2D) {
   ctx.save();
   ctx.scale(TEX_W / REF_W, TEX_H / REF_H);
   ctx.beginPath();
-  ctx.roundRect(5, 5, REF_W - 10, REF_H - 10, 6);
+  g2RoundRectPath(ctx, INSET, INSET, REF_W - 2 * INSET, REF_H - 2 * INSET, CLIP_R);
   ctx.clip();
 
   const f = COPIED.size;

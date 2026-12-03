@@ -5,9 +5,12 @@
     "d": 3.96,
     "y0": 0.05,
     "y1": 0.95,
-    "corner": 0.46,
-    "edgeBevel": 0.09,
-    "bevelSegs": 6
+    "corner": 0.8,
+    "edgeBevel": 0.14,
+    "bevelSegs": 16,
+    "cornerSegs": 16,
+    "rimBevel": 0.02,
+    "rimSegs": 8
   },
   "margin": 0.22,
   "topRow": {
@@ -17,30 +20,37 @@
   "display": {
     "w": 1.4,
     "recess": 0.045,
-    "corner": 0.1,
-    "inset": 0.05
+    "corner": 0.3,
+    "inset": 0.05,
+    "cornerSegs": 12,
+    "panelCorner": 0.25,
+    "panelSegs": 12
   },
   "knob": {
     "r": 0.46,
     "h": 0.4,
     "collarH": 0.06,
     "topBevel": 0.08,
-    "ridges": 28
+    "ridges": 28,
+    "bevelSegs": 10
   },
   "well": {
     "pad": 0.069,
     "depth": 0.24,
-    "corner": 0.2
+    "corner": 0.58,
+    "cornerSegs": 16
   },
   "keys": {
     "gap": 0.012,
     "height": 0.62,
     "taper": 0.84,
     "topBevel": 0.06,
-    "bevelSegs": 5,
-    "cornerBase": 0.1,
-    "cornerTop": 0.17,
-    "dish": 0.08
+    "bevelSegs": 8,
+    "cornerBase": 0.36,
+    "cornerTop": 0.32,
+    "dish": 0.08,
+    "cornerSegs": 12,
+    "dishRings": 8
   },
   "sideButtons": {
     "x": -1.45,
@@ -52,11 +62,14 @@
       0.15
     ],
     "y": 0.5,
-    "corner": 0.065,
+    "corner": 0.12,
     "round": {
       "r": 0.17,
-      "bevel": 0.045
-    }
+      "bevel": 0.05
+    },
+    "cornerSegs": 10,
+    "edgeBevel": 0.042,
+    "bevelSegs": 8
   },
   "materials": {
     "BrushedMetal": {
@@ -93,7 +106,9 @@
     "clear": 0.035,
     "wall": 0.075,
     "h": 0.2,
-    "bevel": 0.03,
-    "edgeInset": 0.06
-  }
+    "bevel": 0.035,
+    "edgeInset": 0.06,
+    "bevelSegs": 8
+  },
+  "cornerExponent": 4
 }

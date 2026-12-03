@@ -2,7 +2,9 @@
 
 **This file mirrors the design rules encoded in `src/index.css :root`.**
 Future Claude sessions: read both. `src/index.css :root` is the source of
-truth; this `.md` is an indexable copy for grep / search.
+truth; this `.md` is an indexable copy for grep / search. Corner radii are the
+one exception: their tokens live in `src/styles/corners.css` (see **Corners
+(G2)** below).
 
 ---
 
@@ -146,7 +148,7 @@ whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 ## Spacing / radii / motion
 
 - **Spacing:** `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-4h` 20, `--space-5` 24, `--space-6` 32, `--space-7` 48, `--space-8` 64.
-- **Radii:** none. Every surface is sharp-cornered (`border-radius: 0`).
+- **Radii:** the `--radius-*` scale in `src/styles/corners.css`, drawn as G2 squircle corners. Full rules in **Corners (G2)** below.
 - **Easings:** `--ease-out` `cubic-bezier(0.22, 1, 0.36, 1)`, `--ease-soft` `cubic-bezier(0.2, 0.7, 0.2, 1)`.
 - **Durations:** `--t-fast` 180ms, `--t-base` 280ms, `--t-slow` 540ms (full motion scale in **Motion** below).
 
@@ -156,27 +158,269 @@ whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 
 ### Chip
 
-Used by: the section dial, brand tile, JumpToTop, project tags.
-
-```css
-background: var(--bg-surface);            /* or var(--bg-page) */
-border: 1px solid var(--ink-hairline);
-border-radius: 0;
-```
-
-The blur-glass pill was retired with the pixel pass.
-
-### Card
+Used by: the section dial, brand tile, JumpToTop, project tags. The background
+can also be `var(--bg-page)`.
 
 ```css
 background: var(--bg-surface);
 border: 1px solid var(--ink-hairline);
-box-shadow:
-  0 1px 0 rgba(13, 14, 16, 0.04),
-  0 24px 48px -32px rgba(194, 61, 0, 0.10);  /* warm orange-cast shadow OK */
+border-radius: var(--radius-md);
 ```
 
-All cards keep sharp corners (TE/industrial).
+The 54px HUD chips (dial, brand tile) take `--radius-md`; small tags and
+chips take `--radius-xs`; 32 to 48px buttons take `--radius-sm`. The
+blur-glass pill was retired with the pixel pass.
+
+### Card
+
+The warm orange-cast shadow is allowed.
+
+```css
+background: var(--bg-surface);
+border: 1px solid var(--ink-hairline);
+border-radius: var(--radius-lg);
+box-shadow:
+  0 1px 0 rgba(13, 14, 16, 0.04),
+  0 24px 48px -32px rgba(194, 61, 0, 0.10);
+```
+
+Large cards (About bento, honours tiles) take `--radius-lg`; small cards,
+panels and the Mac accordion take `--radius-md`.
+
+---
+
+## Corners (G2)
+
+Owner direction (2026-12-03): every rounded corner on the site, the admin
+page and the 3D models is G2, meaning curvature-continuous. A circular fillet
+is only G1: its curvature jumps from 0 on the straight edge to 1/r at the
+tangent point, and that jump reads as a visible kink in highlights. The
+owner replaced the earlier "every surface is sharp-cornered" rule with this
+system; do not reintroduce `border-radius: 0` on surfaces outside the
+keep-square list below.
+
+### One corner shape everywhere
+
+The corner is a superellipse with exponent 4, `|x|^4 + |y|^4 = 1` inside an r
+by r corner box. Its curvature is zero where it meets the straight edge and
+peaks at about 2.5/r at 45 degrees. The same curve is used in every medium:
+
+| Medium | How it is drawn |
+|---|---|
+| CSS | `border-radius` plus `corner-shape: squircle` (computed value `superellipse(2)`; superellipse(K) has exponent 2^K) |
+| Canvas 2D | `g2RoundRectPath(ctx, x, y, w, h, r)` from `src/g2` |
+| GLSL | `G2_GLSL`, `float g2RoundRect(vec2 p, vec2 halfSize, float r)` from `src/g2` |
+| three.js geometry | `g2RoundedBox`, `g2PlaneGeometry`, `g2Extrude` from `src/g2` |
+| Blender | plan outlines from `se_point` / `se_angles` with `n = 4`; bevel profile shape `2^(-2/n)` = 0.7071 |
+
+Do not use `superellipse(3)` or above (exponent 8 and up looks almost square),
+and never round a corner with `clip-path: inset(... round r)`: clip-path
+ignores `corner-shape` and draws a circular corner.
+
+A squircle with the same declared radius looks tighter than a circle (its 45
+degree inset is 0.159r against 0.293r). To match an old circular radius by
+eye, multiply it by about 1.84 (`G2_FROM_CIRCLE` in `src/g2/tokens.ts`; the
+CSS tokens use 1.85).
+
+### Tokens (`src/styles/corners.css`)
+
+`src/main.tsx` and `src/stats/main.tsx` import `corners.css` before any other
+stylesheet, so the public site, the phone site and the admin page share one
+scale. Use the tokens; do not write raw px radii.
+
+| Token | Fallback (round) | Squircle | Use |
+|---|---|---|---|
+| `--radius-2xs` | 2px | 4px | inline link focus rings, spine dots, chart bar caps, the relay pixel |
+| `--radius-xs` | 4px | 7px | tags, chips, badges, footer links, small media inside padded cards |
+| `--radius-sm` | 8px | 15px | buttons and icon buttons 32 to 48px tall, inputs, admin rows |
+| `--radius-md` | 12px | 22px | 54px HUD chips, the dial, small cards and panels, the phone dock, admin cards |
+| `--radius-lg` | 16px | 30px | large cards, the theater frame, the lightbox mat, the admin dialog and preview |
+| `--radius-xl` | 24px | 44px | reserved |
+| `--radius-full` | 9999px | 9999px | capsules (they render as squircle capsules, flatter than a classic pill) |
+
+How it works:
+
+- The base values are the visual radius drawn as an ordinary circular corner.
+- Inside `@supports (corner-shape: squircle)` the tokens are raised by 1.85x
+  and a zero-specificity rule, `:where(*), ::before, ::after { corner-shape:
+  squircle }`, gives every element the squircle shape. It also reaches inline
+  React radii. Elements with radius 0 are unaffected.
+- Browsers without `corner-shape` (Safari, so every iPhone, and Firefox at
+  the time of writing) ignore the `@supports` block and draw circular G1
+  corners at the base values. Both modes look the same size. That fallback is
+  accepted; do not polyfill it with clip-path or SVG masks.
+- True circles keep `border-radius: 50%` and add `corner-shape: round` (a
+  circle has constant curvature, so it is already continuous, and a rotating
+  squircle spinner wobbles). Admin examples: `.spinner`, `.adm-spin`, the map
+  and live dots.
+- The admin Poddle notification replica (`.adm-nt` and its descendants) is
+  pinned to `corner-shape: round` so it keeps matching the Poddle app.
+
+### Nesting rule
+
+A rounded box inside a rounded box shares the corner centre: inner radius =
+outer radius minus the gap between the two edges (padding plus border).
+Always write it with the tokens inside `calc()` so it holds in both squircle
+and fallback modes, and floor it at a small token:
+
+```css
+border-radius: max(var(--radius-xs), calc(var(--radius-lg) - var(--card-pad) - 1px));
+```
+
+Outward rings (focus rings on a larger tap box, the theater corner ticks) use
+outer = inner + gap. Current examples: `.about-portrait` (card radius minus
+`--card-pad` minus the border), the lightbox photo (`--frame-pad`), the Mac
+accordion button and video, the keypad contact chips, `.ph-dock-cur`
+(`--dock-pad`), the admin `.seg` buttons (`--radius-sm` minus 4px), the
+theater ticks (`--radius-lg` plus `--tick-off`) and `.hud-btn--compact`
+(`--radius-sm` plus 5px so its focus ring is concentric with the 34px face).
+
+### Clipping
+
+- Children that sit flush against a rounded edge need the parent to clip
+  them. Use `overflow: clip`, never `hidden` (see sticky containment in
+  **Seams**). An element's own outline and box-shadow are not clipped by its
+  own overflow.
+- An ancestor's clip also cuts its children's focus rings. Where rows inside
+  a rounded card take focus, round the first and last rows instead of
+  clipping the card (`.keypad-contact-chip`), or give the row an inset ring
+  with a matching radius (`.mac-project-btn`).
+- Replaced elements (`img`, `video`) clip their own content to their radius;
+  no wrapper is needed. `.theater-video` takes `border-radius: inherit`
+  because a clip on `.theater-frame` would cut off the ticks outside it.
+- Keep squircle clips off containers of full-bleed per-frame canvases.
+
+### What stays square
+
+- Full-bleed bands and sections: section roots, `.section-transition`,
+  `.hud-top-backing`, the footer band, the hero, the boot loader,
+  `.scroll-cover`, the theater and lightbox backdrops, the jump-menu scrim,
+  and on the phone `.ph-sec`, `.ph-sheet` and `.ph-win`. The theater frame
+  also goes square at 899px and below, where it runs edge to edge.
+- Full-bleed canvases and 3D stages, and their inset focus rings.
+- Hairline rules and dividers.
+- Pixel art and the pixel voice: Offbit glyphs, the phone zipper, dithers,
+  the hero pixel iris, the Recents cell iris, chevrons, the cursors, the
+  dial's pixel grid icon.
+- The Mac CRT terminal UI drawn on the screen canvas (the `.rec` frame, its
+  corner ticks, BACK, WATCH and the CTA) and the DOM hotspots that sit on
+  top of it (`.mac-crt-*`). If the drawn buttons are ever rounded, the
+  hotspots need a matching `borderRadius` scaled by on-screen width over
+  texture width.
+- Text-only elements (`.navx-spill-label`, `.hobbies-label`).
+
+---
+
+## G2 geometry (`src/g2`)
+
+One module draws the same n = 4 corner for canvas, shaders and three.js.
+Import from `src/g2` (the index re-exports everything).
+
+| File | Exports |
+|---|---|
+| `corner.ts` | `G2_N` (4), `G2_CSS_K` (2), `blenderProfile(n)`, `sePoint`, `cornerTable`, `turnCorner` (a G2 corner for any wedge angle; at 90 degrees it is the exact superellipse) |
+| `outline.ts` | `g2Outline(points, radius or radii[], { n, segs, hole })`, `g2RoundRect`, `g2Superellipse`, `reverseContour`, `minConvexRadius`, `signedArea` |
+| `extrude.ts` | `g2Extrude(solids, { depth, edge, n, segs })`: an indexed solid whose plan outline and edge profile are both n = 4, with exact normals; the edge is clamped to 0.85 of the smallest convex radius of curvature and the value used is in `userData.edge` |
+| `box.ts` | `g2RoundedBox(w, h, d, r, { segs })`: flat faces, superellipse edges, superellipsoid corners; lighter than `RoundedBoxGeometry`, which is only G1 |
+| `plane.ts` | `g2PlaneGeometry(w, h, r)` with `PlaneGeometry` UVs |
+| `canvas.ts` | `g2RoundRectPath(ctx or Path2D, x, y, w, h, r)` |
+| `glsl.ts` | `G2_GLSL` |
+| `tokens.ts` | `G2_FROM_CIRCLE` (1.8409), `G2_ICON` (r 0.14, rDetail 0.09, rInner 0.06, edge 0.03, depth 0.42, 6 corner and 4 profile segments), `G2_PODIUM_R` 0.165, `G2_BLOCK_R` 0.11, `G2_VOXEL_R` 0.14, `G2_LOGO_CARD_R` 0.04 |
+
+Where it is used:
+
+- `src/menuGeometries.ts`: the eight jump-menu icons. Each icon is one merged
+  outline plus real holes, extruded with `g2Extrude`, then normalised to a
+  bounding sphere of radius 1 as before. `warmMenuGeometries(deadline)`
+  builds them across idle callbacks.
+- `src/portfolio/honours/podiumScene.ts`: podiums, tower blocks and the cup
+  voxels use `g2RoundedBox`.
+- `src/phone/objects.ts`: the phone podium voxels.
+- `src/hero/sig/props.ts`: the car floor pan and tunnel.
+- `src/macintosh/MacintoshScene.tsx`: the orbiting tech logo cards
+  (`g2PlaneGeometry` plus a `g2RoundRectPath` frame and a concentric L tick).
+- `src/keypad/copiedScreen.ts`: the "copied!" screen clip, nested inside the
+  keypad display panel (`panelCorner` scaled to texture units, minus the 5
+  unit inset).
+
+Rules for new geometry:
+
+- A convex plan radius must be at least about 2.97x the edge width (the n = 4
+  corner's tightest radius of curvature is 0.396r), and every feature must be
+  wider than 2x the edge. Concave corners can take any radius.
+- Very sharp tips need larger radii: `turnCorner` stays G2 at any angle, but
+  at 30 degrees its tightest curvature is about twice the circular arc's.
+- Keep transparent label and shadow planes as plain `PlaneGeometry`; their
+  textures are already cut out.
+
+---
+
+## Keypad and Macintosh models
+
+Both GLBs are generated by Blender Python scripts from a JSON spec. Every
+rounded plan outline goes through `se_point(a, n)` (the point on the n
+superellipse whose outward normal points at angle a) and `se_angles(n, segs)`
+(corner vertices spaced by arc length plus turning, cached). With n = 2 the
+same code reproduces the old circular corners. Every bevel uses profile
+`2^(-2/n)`, which is 0.7071 for n = 4.
+
+### Keypad (`scripts/build-keypad-model.py`, `src/keypad/keypadSpec.json`, writes `src/keypad/keypad.glb`)
+
+- `cornerExponent`: 4.
+- `body`: `corner` 0.8, `cornerSegs`; `edgeBevel` 0.14 with `bevelSegs`,
+  applied right after the frame prism and before the well and display cuts;
+  then `rimBevel` 0.02 with `rimSegs` for the well and display rims.
+- `well.corner` 0.58 (the frame corner minus the 0.22 margin, so the two
+  share a centre); `display.corner` 0.3 for the recess and
+  `display.panelCorner` 0.25 for the panel (recess minus the 0.05 inset).
+- `keys`: `cornerBase` 0.36 and `cornerTop` 0.32, `cornerSegs`, `bevelSegs`,
+  `dishRings`. The key dish drops by `dish * (4s - s^4) / 3`, so it starts
+  with zero curvature at the rim and is flat at the centre.
+- `knob.bevelSegs`, `casing.bevelSegs`, `sideButtons.corner` 0.12,
+  `sideButtons.edgeBevel` 0.042, `sideButtons.round.bevel` 0.05.
+- Hardened normals are off for n above 2; they skewed the squircle bevel
+  normals.
+
+### Macintosh (`scripts/build-mac-model.py`, `src/macintosh/macSpec.json`, writes `public/mac.glb`)
+
+- `edges`: `exponent` 4, `cornerSegs` for every plan outline, `outer` 0.24in
+  with `outerSegs` and `outerAngle` (the housing bevel, applied after the base
+  recess cut and before the front cuts, arc outer miter), `rim` 0.035in with
+  `rimSegs` and `rimAngle` (bezel step, screen pocket and floppy slot, with
+  clamp overlap off), `weld`.
+- `bezel.r` 1.28in, `glass.r` 0.83in (the glass mesh is inset to 0.82in),
+  `floppy.r` 0.12in with `floppy.segs`.
+- The MacBezel / MacBody split is at `normal.y < -sqrt(0.5)`, the 45 degree
+  point of the rounded front edge. `harden_flat` sets exact normals on flat
+  faces at the end.
+- `MacintoshScene.tsx` reads only the scale, body, bezel depth, glass size and
+  recess, picture size and screen centre. Keep `glass.w` and `glass.h`
+  unchanged or its dev-only screen-fit check warns.
+
+### Regenerating
+
+- macOS: `npm run model:keypad` and `npm run model:mac` (Blender 4.1 or
+  later; the scripts use `corner_normals` and `normals_split_custom_set`).
+- Blender 5.2 also runs both scripts, including as the `bpy` Python module:
+  `<python with bpy> scripts/build-keypad-model.py`. In 5.2 an EXACT boolean
+  whose cutter has no material adds an empty material slot; `boolean()` now
+  removes trailing empty slots it added, which crashed the keypad build and
+  silently dropped the Mac bezel material before. In 4.x and 5.0 no slot is
+  added and the fix does nothing.
+- The scripts write straight into the repo paths above. To experiment, run a
+  copy with `OUT` pointed elsewhere.
+- Constraints when tuning: a bevel or inset on a squircle outline must stay
+  below 0.396 of its radius, or the offset curve folds and normals flip.
+  Blender's clamp overlap shrinks every bevel on an object to its smallest
+  feature, so keep the keypad `rimBevel` at or below half the display recess
+  depth (0.0225) and the Mac `edges.rim` at or below half the bezel depth
+  (0.07in) and half the floppy slot height.
+- Check the exported meshes by node and material name: the keypad needs
+  `github`, `linkedin`, `x`, `pinterest`, `knob` and a single-material
+  `display`, plus the `BrushedMetal` and `keycap` materials; the Mac needs the
+  `screen` mesh and the `MacBody` and `MacBezel` materials.
+- Size: `keypad.glb` is about 0.96 MB (535 KB gzip) and `mac.glb` about 154 KB
+  (83 KB gzip). Fewer segments are the first lever if they need to shrink.
 
 ---
 
