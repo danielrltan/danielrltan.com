@@ -27,7 +27,7 @@ import {
   macLandedC,
   type MacCine,
 } from "./macBeats";
-import { G2_GLSL, G2_LOGO_CARD_R, g2CornerTicks, g2PillPath, g2PlaneGeometry, g2RoundRectPath } from "../g2";
+import { G2_GLSL, G2_LOGO_CARD_R, g2CornerTicks, g2PillPath, g2PlaneGeometry, g2RoundRect, g2RoundRectPath } from "../g2";
 
 const TUNE_MODE = isTuneMode("mac");
 
@@ -74,6 +74,10 @@ const inch = (v: number) => v * macSpec.scale;
 const MAC_FRONT_Z = inch(macSpec.body.d) / 2;
 const MAC_GLASS_Z =
   MAC_FRONT_Z - inch(macSpec.bezel.depth) - inch(macSpec.glass.recess);
+const MAC_GLASS_R = inch(macSpec.glass.sphereR);
+const glassSag = (x: number, y: number) =>
+  MAC_GLASS_R - Math.sqrt(Math.max(0, MAC_GLASS_R * MAC_GLASS_R - x * x - y * y));
+const MASK_TUCK = inch(0.06);
 const MAC_SEAT = {
   cx: macSpec.screenCenterLocal[0]!,
   cy: macSpec.screenCenterLocal[1]!,
@@ -133,12 +137,76 @@ const _scrNormal = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _normalMat = new THREE.Matrix3();
 const _corner = new THREE.Vector3();
-const _planeCorners: [number, number][] = [
-  [-0.5, -0.5],
-  [0.5, -0.5],
-  [0.5, 0.5],
-  [-0.5, 0.5],
-];
+
+function domedPlaneGeometry(w: number, h: number, sx = 48, sy = 34): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(w, h, sx, sy);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setZ(i, -glassSag(p.getX(i), p.getY(i)));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+function domedGlassGeometry(w: number, h: number, r: number): THREE.BufferGeometry {
+  const c = g2RoundRect(-w / 2, -h / 2, w, h, r, { n: macSpec.glass.n, segs: 16 });
+  const op: number[] = [];
+  for (let i = 0; i < c.count; i++) {
+    const j = (i + 1) % c.count;
+    const x0 = c.p[2 * i]!;
+    const y0 = c.p[2 * i + 1]!;
+    const x1 = c.p[2 * j]!;
+    const y1 = c.p[2 * j + 1]!;
+    const k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.02));
+    for (let t = 0; t < k; t++) op.push(x0 + ((x1 - x0) * t) / k, y0 + ((y1 - y0) * t) / k);
+  }
+  const rings = [1, 0.93, 0.83, 0.7, 0.54, 0.36, 0.18];
+  const m = op.length / 2;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (const s of rings) {
+    for (let i = 0; i < m; i++) {
+      const x = op[2 * i]! * s;
+      const y = op[2 * i + 1]! * s;
+      pos.push(x, y, -glassSag(x, y));
+      uv.push(x / MAC_SEAT.w + 0.5, y / MAC_SEAT.h + 0.5);
+    }
+  }
+  pos.push(0, 0, 0);
+  uv.push(0.5, 0.5);
+  const idx: number[] = [];
+  for (let k = 0; k < rings.length - 1; k++) {
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m;
+      const a = k * m + i;
+      const b = k * m + j;
+      idx.push(a, b, b + m, a, b + m, a + m);
+    }
+  }
+  const centre = rings.length * m;
+  const last = (rings.length - 1) * m;
+  for (let i = 0; i < m; i++) idx.push(last + i, last + ((i + 1) % m), centre);
+  let area = 0;
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m;
+    area += op[2 * i]! * op[2 * j + 1]! - op[2 * j]! * op[2 * i + 1]!;
+  }
+  if (area < 0) {
+    for (let t = 0; t < idx.length; t += 3) {
+      const b = idx[t + 1]!;
+      idx[t + 1] = idx[t + 2]!;
+      idx[t + 2] = b;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+const RECT_FIT_STEPS = 4;
 
 interface OrbitCard {
   mesh: THREE.Mesh | null;
@@ -397,6 +465,18 @@ function drawTracked(
 }
 
 const CRT_GLASS_GLSL = `
+  varying vec3 vGlassN;
+  varying vec3 vGlassV;
+  vec3 crtSheen() {
+    vec3 n = normalize(vGlassN);
+    vec3 v = normalize(vGlassV);
+    float ndv = clamp(dot(n, v), 0.0, 1.0);
+    float fres = pow(1.0 - ndv, 3.0);
+    vec3 r = reflect(-v, n);
+    vec2 d = (r.xy - vec2(-0.24, 0.30)) * vec2(4.0, 5.5);
+    float lobe = exp(-dot(d, d));
+    return vec3(0.86, 0.90, 1.0) * (0.03 * fres + 0.010 * lobe);
+  }
   vec3 crtGlass(vec2 g) {
     vec2 c = g - 0.5;
     vec3 floorCol = vec3(0.0032, 0.0029, 0.0025);
@@ -433,9 +513,14 @@ function makeCrtScreenMaterial(map: THREE.Texture): THREE.ShaderMaterial {
     },
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 vGlassN;
+      varying vec3 vGlassV;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vGlassN = normalMatrix * normal;
+        vGlassV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: `
@@ -529,7 +614,7 @@ function makeCrtScreenMaterial(map: THREE.Texture): THREE.ShaderMaterial {
         lit *= bezel * poWin * uDot;
 
         vec2 g = 0.5 + (vUv - 0.5) * uPicInGlass;
-        gl_FragColor = vec4(lit + crtGlass(g), uOpacity);
+        gl_FragColor = vec4(lit + crtGlass(g) + crtSheen(), uOpacity);
         #include <colorspace_fragment>
       }
     `,
@@ -544,16 +629,21 @@ function makeCrtGlassMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 vGlassN;
+      varying vec3 vGlassV;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vGlassN = normalMatrix * normal;
+        vGlassV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: `
       varying vec2 vUv;
       ${CRT_GLASS_GLSL}
       void main() {
-        gl_FragColor = vec4(crtGlass(vUv), 1.0);
+        gl_FragColor = vec4(crtGlass(vUv) + crtSheen(), 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -613,10 +703,7 @@ function MacBody({
       }
     });
 
-    const overlayGeo = new THREE.PlaneGeometry(
-      MAC_SCREEN_RECT.w,
-      MAC_SCREEN_RECT.h,
-    );
+    const overlayGeo = domedPlaneGeometry(MAC_SCREEN_RECT.w, MAC_SCREEN_RECT.h);
     const overlayMat = makeCrtScreenMaterial(screenTexture);
     const overlay = new THREE.Mesh(overlayGeo, overlayMat);
     overlay.position.set(MAC_SCREEN_RECT.cx, MAC_SCREEN_RECT.cy, MAC_SCREEN_RECT.cz);
@@ -626,7 +713,11 @@ function MacBody({
     overlayMatRef.current = overlayMat;
 
     const maskMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(MAC_SEAT.w, MAC_SEAT.h),
+      domedGlassGeometry(
+        MAC_SEAT.w + 2 * MASK_TUCK,
+        MAC_SEAT.h + 2 * MASK_TUCK,
+        inch(macSpec.glass.r) + MASK_TUCK,
+      ),
       makeCrtGlassMaterial(),
     );
     maskMesh.position.set(MAC_SEAT.cx, MAC_SEAT.cy, MAC_SEAT.cz);
@@ -1749,9 +1840,16 @@ function ScreenInteractionPlane({
     return crtListRowAt(L, n, tu * CRT_TEX_W, tv * CRT_TEX_H);
   };
 
+  const hitGeometry = useMemo(
+    () => domedPlaneGeometry(MAC_SCREEN_RECT.w, MAC_SCREEN_RECT.h, 32, 24),
+    [],
+  );
+  useEffect(() => () => hitGeometry.dispose(), [hitGeometry]);
+
   return (
     <mesh
       position={SCREEN_LOCAL_PIC_CENTER}
+      geometry={hitGeometry}
       onPointerMove={(e) => {
         if (!clickEnabled) return;
         const i = hitTile(e.uv);
@@ -1768,7 +1866,6 @@ function ScreenInteractionPlane({
         if (i != null) onSelect(projects[i]!);
       }}
     >
-      <planeGeometry args={[MAC_SCREEN_RECT.w, MAC_SCREEN_RECT.h]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </mesh>
   );
@@ -2036,9 +2133,9 @@ function Scene({
       _corner.set(0, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
       const cx = (_corner.x * 0.5 + 0.5) * size.width;
       const cy = (-_corner.y * 0.5 + 0.5) * size.height;
-      _corner.set(hW, 0, 0).applyMatrix4(ov.matrixWorld).project(camera);
+      _corner.set(hW, 0, -glassSag(hW, 0)).applyMatrix4(ov.matrixWorld).project(camera);
       const fw = 2 * Math.abs((_corner.x * 0.5 + 0.5) * size.width - cx);
-      _corner.set(0, hH, 0).applyMatrix4(ov.matrixWorld).project(camera);
+      _corner.set(0, hH, -glassSag(0, hH)).applyMatrix4(ov.matrixWorld).project(camera);
       const fh = 2 * Math.abs((-_corner.y * 0.5 + 0.5) * size.height - cy);
       const prev = seamBus.crtLocal;
       if (
@@ -2065,27 +2162,36 @@ function Scene({
         ov.updateWorldMatrix(true, false);
         const hW = (info.faceH * info.aspect) / 2;
         const hH = info.faceH / 2;
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (const [cx, cy] of _planeCorners) {
-          _corner
-            .set(cx * 2 * hW, cy * 2 * hH, 0)
-            .applyMatrix4(ov.matrixWorld)
-            .project(camera);
-          const px = (_corner.x * 0.5 + 0.5) * size.width;
-          const py = (-_corner.y * 0.5 + 0.5) * size.height;
-          if (px < minX) minX = px;
-          if (py < minY) minY = py;
-          if (px > maxX) maxX = px;
-          if (py > maxY) maxY = py;
+        let sumX = 0;
+        let sumY = 0;
+        let sumXU = 0;
+        let sumYV = 0;
+        let sumUU = 0;
+        let count = 0;
+        for (let i = 0; i <= RECT_FIT_STEPS; i++) {
+          for (let j = 0; j <= RECT_FIT_STEPS; j++) {
+            const u = i / RECT_FIT_STEPS - 0.5;
+            const v = j / RECT_FIT_STEPS - 0.5;
+            const lx = u * 2 * hW;
+            const ly = -v * 2 * hH;
+            _corner.set(lx, ly, -glassSag(lx, ly)).applyMatrix4(ov.matrixWorld).project(camera);
+            const px = (_corner.x * 0.5 + 0.5) * size.width;
+            const py = (-_corner.y * 0.5 + 0.5) * size.height;
+            sumX += px;
+            sumY += py;
+            sumXU += px * u;
+            sumYV += py * v;
+            sumUU += u * u;
+            count++;
+          }
         }
+        const fitW = sumXU / sumUU;
+        const fitH = sumYV / sumUU;
         onScreenRect({
-          x: minX,
-          y: minY,
-          w: maxX - minX,
-          h: maxY - minY,
+          x: sumX / count - fitW / 2,
+          y: sumY / count - fitH / 2,
+          w: fitW,
+          h: fitH,
           vis: ease.inOutCubic(clamp01(dz)),
           linkWFrac: DETAIL_CTA_WFRAC,
           videoFrac: selected.video ? DETAIL_VIDEO_FRAC : null,
