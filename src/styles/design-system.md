@@ -92,12 +92,12 @@ large totals and stat tiles at 700, which the browser synthesises (owner,
 retired the earlier display sans (2026-12-01); no stack names it, not even as
 a fallback.
 
-Offbit and Offbit Dot are served vertically compressed to 80% about half the
-cap height (`blend-src/fonts/offbit/squash.py`, owner, 2026-12-01), so their
-proportions sit closer to the body face. Each line keeps its visual centre and
-its width; glyph bottoms sit 0.07em above the baseline and cap tops 0.07em
-lower. Centre Offbit in boxes as before; when bottom-aligning it to a rule or
-to other text, offset it by `.07em` of its own size (see `.ph-ctr` in
+Offbit and Offbit Dot are served as a wide cut redrawn on a square pixel grid
+(`blend-src/fonts/offbit/wide.py`), so dots stay round and pixels square while
+the proportions sit close to the body face. Glyph bottoms sit 0.07em above the
+baseline and cap tops at 0.63em, the same place as the earlier 80% squash.
+Centre Offbit in boxes as before; when bottom-aligning it to a rule or to other
+text, offset it by `.07em` of its own size (see `.ph-ctr` in
 `src/phone/phone.css`).
 
 Canvas text follows the same faces. The 3D honours plaques use `plaqueFont(px)`
