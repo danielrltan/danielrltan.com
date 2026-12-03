@@ -148,7 +148,7 @@ whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 ## Spacing / radii / motion
 
 - **Spacing:** `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-4h` 20, `--space-5` 24, `--space-6` 32, `--space-7` 48, `--space-8` 64.
-- **Radii:** the `--radius-*` scale in `src/styles/corners.css`, drawn as G2 squircle corners, plus `--radius-pill` for buttons. Full rules in **Corners (G2)** and **Buttons are pills** below.
+- **Radii:** the `--radius-*` scale in `src/styles/corners.css`, drawn as G2 squircle corners, plus `--radius-pill` and `--corner-pill` for buttons. Full rules in **Corners (G2)** and **Buttons are pills** below.
 - **Easings:** `--ease-out` `cubic-bezier(0.22, 1, 0.36, 1)`, `--ease-soft` `cubic-bezier(0.2, 0.7, 0.2, 1)`.
 - **Durations:** `--t-fast` 180ms, `--t-base` 280ms, `--t-slow` 540ms (full motion scale in **Motion** below).
 
@@ -167,7 +167,7 @@ sidebar items, and the buttons drawn on the Mac CRT.
 background: var(--bg-surface);
 border: 1px solid var(--ink-hairline);
 border-radius: var(--radius-pill);
-corner-shape: round;
+corner-shape: var(--corner-pill);
 ```
 
 A button is a pill (radius half its height, fully round ends). A square
@@ -177,12 +177,19 @@ See **Buttons are pills** below.
 ### Tag
 
 Static labels that are not clickable (project tags, the About status and
-explore tags, the phone chips, the "current" badge on Work) keep a small
+explore tags, the phone chips, the "current" badge on Work, the admin
+`.chip.static` status tags and the `.sup-pad i` capability tags) keep a small
 rounded rectangle:
 
 ```css
 border-radius: var(--radius-xs);
 ```
+
+The admin `.chip.static` and `.sup-pad i` rules also set `corner-shape:
+squircle` explicitly, because they share selectors with pill rules that set
+`--corner-pill`. A tag that wraps an inline link (the About "@ Ivey Business
+School" chip) stays a tag; its link takes `outline-offset: 0` so the focus
+ring stays inside the chip.
 
 ### Card
 
@@ -249,7 +256,10 @@ scale. Use the tokens; do not write raw px radii.
 | `--radius-md` | 12px | 22px | 54px HUD chips, the dial, small cards and panels, the phone dock, admin cards |
 | `--radius-lg` | 16px | 30px | large cards, the theater frame, the lightbox mat, the admin dialog and preview |
 | `--radius-xl` | 24px | 44px | reserved |
-| `--radius-pill` | 9999px | 9999px | buttons and every other capsule; always paired with `corner-shape: round` |
+| `--radius-pill` | 9999px | 9999px | buttons and every other capsule; always paired with `corner-shape: var(--corner-pill)` |
+
+`--corner-pill` is `superellipse(1.3)`, the corner shape for every pill (see
+**Buttons are pills**).
 
 How it works:
 
@@ -266,8 +276,10 @@ How it works:
   circle has constant curvature, so it is already continuous, and a rotating
   squircle spinner wobbles). Examples: the circular icon buttons, `.spinner`,
   `.adm-spin`, the map and live dots, the toggle knob.
-- `.pill` in `corners.css` is the same pair as a utility class for markup
-  that has no stylesheet rule of its own.
+- `.btn-pill` in `corners.css` is the same pair as a utility class for
+  markup that has no stylesheet rule of its own. It is not called `.pill`
+  because About already uses `.pill` for the static "@ Ivey Business School"
+  tag.
 - The admin Poddle notification replica (`.adm-nt` and its descendants) is
   pinned to `corner-shape: round` so it keeps matching the Poddle app.
 
@@ -285,11 +297,22 @@ border-radius: max(var(--radius-xs), calc(var(--radius-lg) - var(--card-pad) - 1
 Outward rings (focus rings on a larger tap box, the theater corner ticks) use
 outer = inner + gap. Current examples: `.about-portrait` (card radius minus
 `--card-pad` minus the border), the lightbox photo (`--frame-pad`), the Mac
-accordion button and video, the keypad contact chips and the theater ticks
+accordion button and video, the keypad contact chips, the admin `.seat`
+inside `.court` (`--radius-md` minus 13px) and the theater ticks
 (`--radius-lg` plus `--tick-off`). Pills nest by themselves: a pill inside a
 pill (the admin `.seg` buttons, the phone dock cursor) is again half its own
 height, and a circle inside a circle (`.hud-btn--compact` and its 34px face)
-is concentric by construction.
+is concentric by construction. The phone dock pads its cursor equally above
+and below (`--dock-pad-y`), so the cursor sits concentric with the dock's
+round ends.
+
+On desktop `.about-portrait` is vertically centred in its card, so only its
+right edge sits at the card padding (its top gap is about 6px larger). Its
+radius follows the right gap; a radius taken from the larger top gap would be
+about 5px, which reads as a square photo.
+
+Rows shorter than about 34px take `--radius-xs`, not `--radius-sm`: at 15px a
+30px row turns into a flat-ended capsule (the admin `.loads-row`).
 
 ### Clipping
 
@@ -323,6 +346,24 @@ is concentric by construction.
 - Text-only elements (`.hobbies-label`). The jump-menu labels are text too,
   but they are buttons, so they carry a pill radius for their focus ring.
 
+### Focus rings
+
+Inline links inside a section get a 2px accent outline from
+`.portfolio-section a:focus-visible`. Its `--radius-2xs` corner sits in a
+separate zero-specificity rule, `:where(.portfolio-section a:focus-visible)`,
+so any link with its own radius (the pill links, the About reach rows) keeps
+its shape when focused. Do not put a `border-radius` on a broad
+`:focus-visible` selector.
+
+The Mac's screen-reader-only controls (the project nav and the
+`.mac-detail-a11y` region with "Watch demo" and the project link) pop up as
+fixed pills when they get keyboard focus. They sit at
+`top: var(--top-strip-clear)`, below the HUD, because `main` is its own
+stacking context under the HUD and a popup at the top edge hides behind the
+brand tile. Their clipped container drops its `clip` while it holds focus
+(`:focus-within`); its `overflow: hidden` still hides the rest of its content,
+and the fixed popup is not clipped by it.
+
 ### Canvas-drawn UI
 
 Canvas UI uses the same corner through `g2RoundRectPath`, and draws buttons
@@ -342,15 +383,28 @@ with `g2PillPath`, so it matches the DOM around it.
   pixel is about 1.14 CSS px at the landed close-up, so the values are the CSS
   tokens divided by 1.14: the `.rec` frame 26 (`--radius-lg`), the video
   panel and project image 19 (`--radius-md`), the list hover row 13
-  (`--radius-sm`), list thumbnails 7 (`--radius-xs`). BACK, the CTA, WATCH
+  (`--radius-sm`), list thumbnails 13 (`--radius-sm`, the same token as the
+  Recents photos). BACK, the CTA, WATCH
   and OPEN are pills (`g2PillPath`). Corner ticks are drawn with
   `g2CornerTicks`, which strokes the rounded outline inside each corner box,
   so they bend with the corner like the theater ticks.
 - The CRT picture itself is masked with `g2RoundRect` in the screen shader
   (radius `CRT_PIC_R`, 0.1 of the picture height, nested inside the 0.83in
   glass corner), and the overlay is `CRT_OVERSCAN` (1.04) larger than
-  `macSpec.picture` so the UI fills more of the glass. The detail dolly still
-  frames the unscaled picture height.
+  `macSpec.picture` so the UI fills more of the glass. The mask is taken in
+  quad space before the barrel term, with half size `CRT_PIC_HALF` (the quad
+  position that the barrel maps onto the texture edge), so its edge midpoints
+  match the texture edge and its corners stay concentric with the glass
+  instead of being pulled in by the barrel. Outside the texture the sampler
+  clamps to the edge pixels, which are background.
+- Both desktop cameras fit the screen to the viewport's height and width.
+  The landed list camera moves back from `DOLLY_Z_CLOSE` when the overscanned
+  picture would fill more than `LANDED_FILL_W` (0.86) of the width; the detail
+  dolly frames `DETAIL_FILL` (0.9) of the unscaled picture height or
+  `DETAIL_FILL_W` (0.92) of the overscanned width, whichever needs the longer
+  distance. Landscape viewports wider than about 1.4:1 are unchanged; portrait
+  desktop viewports (920 x 1000, 1024 x 1366) no longer clip the index column,
+  the dates, BACK or the CTA.
 - The shader bends the picture with a barrel term (`CRT_BARREL`, 0.12).
   `crtQuadToTex` and `crtTexToQuad` in `macBeats.ts` apply and invert it:
   the list hover test maps the pointer through it, and the DOM hotspots over
@@ -386,20 +440,29 @@ containers around them. In line with Apple's design language:
   such as the Work accordion heads and the admin tables) keep the G2 rounded
   rectangle from the token scale. Static tags and badges that are not
   clickable keep `--radius-xs`.
-- Pills use `corner-shape: round`, not the squircle. A superellipse pill
-  (any `superellipse(K)` with K above 1) has zero curvature at the tip, so its
-  ends read flat and it looks like another rounded rectangle; a round end is
-  what makes a button recognisable. In CSS that end is a semicircle, so the
-  join with the straight edge is G1; that is the one accepted exception to
-  the G2 rule. On canvas, `g2PillPath` draws a G2 capsule instead: the
-  curvature ramps from zero along the straight edge into a circular arc
-  around the tip (the cap is `capTable()` in `src/g2/corner.ts`), so it is
-  continuous and still reads fully round.
+- Pills use `corner-shape: var(--corner-pill)`, which is
+  `superellipse(1.3)`: each quarter of the end is |x|^2.46 + |y|^2.46 = 1, so
+  the curvature is zero where the end meets the straight edge and the pill is
+  G2. It still reads as a round end: it lies at most 6.7% of the radius
+  outside a semicircle (at 45 degrees, about 1.5px on a 44px pill). The
+  container squircle, `superellipse(2)`, is too flat for a pill: its ends
+  read as another rounded rectangle, and a round end is what makes a button
+  recognisable. From about `superellipse(1.5)` the ends start to look flat.
+- True circles (square icon-only buttons, dots, spinners, and the phone dock
+  cursor, which is about 43 x 44px) keep `corner-shape: round`: a circle has
+  no straight edge, so it is already curvature continuous.
+- On canvas, `g2PillPath` draws the matching G2 capsule: the curvature ramps
+  from zero along the straight edge into a circular arc around the tip (the
+  cap is `capTable()` in `src/g2/corner.ts`).
+- Count badges that sit inside a pill button (the admin sidebar `.side-n`
+  and the sponsors segment `.spn-n`) are part of that button and stay pills,
+  so they nest concentrically with its round end.
 - Hit areas stay at least 44 x 44 px. Where a pill is drawn smaller than that
   (the CRT hotspots), a transparent `::before` extends the hit area without
   changing the focus ring.
 - Focus rings follow the pill: an `outline` with `outline-offset` takes the
-  same rounded shape.
+  same rounded shape. See **Focus rings** above for the inline link rule that
+  must not override it.
 - Text stays optically centred: pills get equal side padding of about 40% of
   their height (the brand tile is `0 22px` at 54px), and the brand tile's
   `.brand-mark-text` keeps its `top: 0.125em` offset. The section dial's
@@ -432,8 +495,27 @@ Where it is used:
   glyph: `g2CurvaturePath` draws its centreline (a ramp into a circular hook,
   a ramp out into a short diagonal, a counter-turn into the vertical stem;
   the constants are in `Q`), `g2StrokeOutline` gives it G2 round ends, and
-  the dot is a circle. It uses the same depth, edge and normalisation as the
-  other icons.
+  the dot is a circle. It uses the same depth and edge as the other icons.
+  It is a tall, narrow glyph, so after the bounding-sphere normalisation it
+  is scaled in x and y (not depth) to a height of `Q.height` (1.44, inside
+  the 1.1 to 1.5 range of the other icons) and then raised by `Q.lift`
+  (0.08, about 9px at 1440 x 900), so the ABOUT label sits a little below
+  the glyph's centre; otherwise it spans about 1.9 and its dot crowds the
+  Projects icon below it. The About and Projects slots bob out of phase
+  (`floatY`, `floatX` and `breath` in `NavSpillMenu.tsx`), which moves the
+  dot up to about 13px toward Projects and back. With these values the
+  smallest dot to Projects gap over a full idle cycle is 19px at 1440 x 900
+  and 16px at 1280 x 720, about twice the 9 to 11px gap between the stem and
+  its own dot. Check any change to `Q` against the whole bob cycle, not one
+  frame. On hover the About icon grows 1.54x and still overlaps Projects, as
+  every hovered icon overlaps its neighbour. Its bounding sphere stays at
+  radius 1, so its hover hit radius matches the other icons.
+- Small icon corners (the house roof, the trophy ears, the camera body) get 3
+  or 4 segments per corner and the edge profile 4, and the cup and phone
+  podium voxels use `g2RoundedBox` with 2 segments. These are G2 by
+  construction but sampled below the resolution where the curvature ramp
+  could show; at menu and voxel size the ASCII shader and the bead shading
+  hide the difference. Raise the segment counts only if a close-up needs it.
 - `src/portfolio/honours/podiumScene.ts`: podiums, tower blocks and the cup
   voxels use `g2RoundedBox`.
 - `src/phone/objects.ts`: the phone podium voxels.
@@ -443,6 +525,14 @@ Where it is used:
 - `src/keypad/copiedScreen.ts`: the "copied!" screen clip, nested inside the
   keypad display panel (`panelCorner` scaled to texture units, minus the 5
   unit inset).
+
+- `src/loading/hairline/kernel.js` (the boot loader's line drawing of the
+  Mac and the keypad): `rrect()` draws its corners from `cornerTable` with n =
+  4 and scales the given radius by `G2_FROM_CIRCLE`, so the drawing keeps its
+  old corner size; a radius equal to half of both sides still draws a circle
+  (the knob). `rings()` nests the inner ring at the outer radius minus the
+  bevel. `boot.js` asks for 8 segments per corner (6 on the small ones).
+  `fillet()` is still a quadratic Bezier, but nothing calls it.
 
 Rules for new geometry:
 
@@ -482,7 +572,7 @@ same code reproduces the old circular corners. Every bevel uses profile
 - Hardened normals are off for n above 2; they skewed the squircle bevel
   normals.
 
-### Macintosh (`scripts/build-mac-model.py`, `src/macintosh/macSpec.json`, writes `public/mac.glb`)
+### Macintosh (`scripts/build-mac-model.py`, `src/macintosh/macSpec.json`, writes `src/macintosh/mac.glb`)
 
 - `edges`: `exponent` 4, `cornerSegs` for every plan outline, `outer` 0.24in
   with `outerSegs` and `outerAngle` (the housing bevel, applied after the base
@@ -497,6 +587,18 @@ same code reproduces the old circular corners. Every bevel uses profile
 - `MacintoshScene.tsx` reads only the scale, body, bezel depth, glass size and
   recess, picture size and screen centre. Keep `glass.w` and `glass.h`
   unchanged or its dev-only screen-fit check warns.
+- `MacintoshScene.tsx` and `src/phone/objects.ts` import the model as
+  `./mac.glb?url`, like `keypad.glb`, so every build serves it from a
+  content-hashed `/assets/mac-*.glb` URL that changes with the model. It used
+  to sit in `public/` at a fixed URL cached for 24 hours, so a returning
+  visitor could get new CRT code (the picture mask nested in the 0.83in glass
+  corner) drawn on the old model.
+- Known, underside only: where the housing bevel meets the base recess (the
+  notch at the back of the base), Blender's arc miter leaves a small patch
+  with a curvature jump, and the two bottom edges of the recess are strips of
+  slightly twisted quads (up to about 0.004in off the n = 4 profile). No site
+  view shows the underside. Fixing it means building the recess with its own
+  G2 edge before the boolean instead of bevelling it afterwards.
 
 ### Regenerating
 
@@ -520,8 +622,19 @@ same code reproduces the old circular corners. Every bevel uses profile
   `github`, `linkedin`, `x`, `pinterest`, `knob` and a single-material
   `display`, plus the `BrushedMetal` and `keycap` materials; the Mac needs the
   `screen` mesh and the `MacBody` and `MacBezel` materials.
-- Size: `keypad.glb` is about 0.96 MB (535 KB gzip) and `mac.glb` about 154 KB
-  (83 KB gzip). Fewer segments are the first lever if they need to shrink.
+- The keypad script removes the UV layers from the joined `frame` mesh before
+  export: none of its materials (BrushedMetal, dark, orange) has a texture.
+  That saved 100 KB and made the script byte-reproducible (the frame UVs
+  differed by up to 6e-8 between runs). Keep UVs only on meshes with a
+  textured material (the display, the keycaps, the knob).
+- Both scripts set `Material.use_nodes` only before Blender 5.0; from 5.0 on
+  a new material always has a node tree, and 6.0 removes the property. The
+  keypad script skips empty material slots when it looks up slots by name.
+- Size: `keypad.glb` is about 0.86 MB (540 KB gzip) and `mac.glb` about 154 KB
+  (83 KB gzip). Size levers, in order: drop UVs a mesh does not use, then
+  fewer segments, then 16-bit position quantization (`KHR_mesh_quantization`,
+  which GLTFLoader reads without a loader change; re-check the key dips and
+  the knob pivot after it).
 
 ---
 

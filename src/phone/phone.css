@@ -148,7 +148,7 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-dock-keys a { position: relative; z-index: 1; display: grid; place-items: center; font: 700 16px/1 var(--font-pixel); color: rgba(255,255,255,.5); transition: color .2s steps(2, end); -webkit-tap-highlight-color: transparent; }
 .ph-dock-keys a.ph-on { color: var(--ink); transition: color 0s linear .32s; }
 .ph-dock-keys a:active { translate: 0 2px; }
-.ph-dock-cur { position: absolute; top: var(--dock-pad-y); bottom: var(--dock-pad-y); left: calc(var(--dock-pad) + 1.5px); width: calc((100% - 2 * var(--dock-pad)) / 8 - 3px); border-radius: var(--radius-pill); corner-shape: var(--corner-pill); background: var(--accent); translate: calc(var(--i, 0) * (100% + 3px)) 0; transition: translate .32s steps(4, end); }
+.ph-dock-cur { position: absolute; top: var(--dock-pad-y); bottom: var(--dock-pad-y); left: calc(var(--dock-pad) + 1.5px); width: calc((100% - 2 * var(--dock-pad)) / 8 - 3px); border-radius: var(--radius-pill); corner-shape: round; background: var(--accent); translate: calc(var(--i, 0) * (100% + 3px)) 0; transition: translate .32s steps(4, end); }
 .ph-dock-prog { position: absolute; left: calc(var(--dock-h) / 2 - var(--dock-pad)); right: calc(var(--dock-h) / 2 - var(--dock-pad)); top: 1px; height: calc(var(--dock-pad) - 1px); pointer-events: none; background: var(--ink); border-radius: var(--radius-pill); corner-shape: var(--corner-pill); overflow: clip; }
 .ph-dock-prog i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--accent); }
 

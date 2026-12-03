@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import keypadUrl from "../keypad/keypad.glb?url";
+import macGlbUrl from "../macintosh/mac.glb?url";
 import { MAC_PROJECTS } from "../macintosh/projects";
 import { HOBBIES } from "../other/hobbies";
 import { SOCIALS } from "../socials";
@@ -168,7 +169,7 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
   };
 
   builders.mac = async () => {
-    const [gltf, texs] = await Promise.all([loadGLB("/mac.glb"), Promise.all(MAC_PROJECTS.map((p) => loadTex(p.image!)))]);
+    const [gltf, texs] = await Promise.all([loadGLB(macGlbUrl), Promise.all(MAC_PROJECTS.map((p) => loadTex(p.image!)))]);
     texs.forEach((t) => {
       t.colorSpace = THREE.NoColorSpace;
       t.generateMipmaps = false;

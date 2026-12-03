@@ -5,7 +5,7 @@ from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = json.load(open(os.path.join(ROOT, "src/macintosh/macSpec.json")))
-OUT = os.path.join(ROOT, "public/mac.glb")
+OUT = os.path.join(ROOT, "src/macintosh/mac.glb")
 S = SPEC["scale"]
 EDGE = SPEC["edges"]
 N = EDGE["exponent"]

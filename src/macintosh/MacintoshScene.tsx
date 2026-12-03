@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SKILL_LOGOS, liveLinkLabel, type MacProject, type SkillLogo } from "./projects";
 import macSpec from "./macSpec.json";
+import macGlbUrl from "./mac.glb?url";
 import { clamp01 } from "../math";
 import { isTuneMode } from "../tuneMode";
 import { DECAY, MQ, SEAM, damp, ease, isCoarsePointer, reducedMotion } from "../motion";
@@ -125,7 +126,7 @@ interface ScreenInfo {
   faceH: number;
 }
 
-useLoader.preload(GLTFLoader, "/mac.glb");
+useLoader.preload(GLTFLoader, macGlbUrl);
 
 const _scrCenter = new THREE.Vector3();
 const _scrNormal = new THREE.Vector3();
@@ -569,7 +570,7 @@ function MacBody({
   overlayMatRef: React.MutableRefObject<THREE.ShaderMaterial | null>;
   screenInfoRef: React.MutableRefObject<ScreenInfo | null>;
 }) {
-  const { scene } = useLoader(GLTFLoader, "/mac.glb") as unknown as { scene: THREE.Group };
+  const { scene } = useLoader(GLTFLoader, macGlbUrl) as unknown as { scene: THREE.Group };
   const screenOverlayRef = useRef<THREE.Mesh | null>(null);
   const screenMaskRef = useRef<THREE.Mesh | null>(null);
 

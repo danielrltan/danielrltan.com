@@ -27,7 +27,8 @@ const Q = {
   stroke: 0.74,
   dot: 0.43,
   gap: 0.3,
-  height: 1.6,
+  height: 1.44,
+  lift: 0.08,
 };
 
 function questionMark(): G2Solid[] {
@@ -124,6 +125,7 @@ function icon(i: number): THREE.BufferGeometry {
     const b = g.boundingBox!;
     const f = Q.height / (b.max.y - b.min.y);
     g.scale(f, f, 1);
+    g.translate(0, Q.lift, 0);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
   }
   if (i === PLANE) g.rotateZ(Math.PI / 4);

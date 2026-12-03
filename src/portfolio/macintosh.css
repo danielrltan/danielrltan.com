@@ -8,10 +8,15 @@
   background: var(--bg-page);
 }
 
+.portfolio-mac .sr-only:focus-within,
+.mac-detail-a11y:focus-within {
+  clip: auto;
+}
+
 .portfolio-mac .sr-only a:focus-visible,
 .portfolio-mac .sr-only button:focus-visible {
   position: fixed;
-  top: 16px;
+  top: var(--top-strip-clear, 86px);
   left: 16px;
   z-index: 70;
   width: auto;
@@ -159,7 +164,7 @@
 .mac-detail-a11y a:focus-visible,
 .mac-detail-a11y button:focus-visible {
   position: fixed;
-  top: 16px;
+  top: var(--top-strip-clear, 86px);
   left: 16px;
   z-index: 70;
   width: auto;
