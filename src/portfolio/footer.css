@@ -106,7 +106,8 @@
   margin-left: -6px;
   background: transparent;
   border: 0;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--fs-body-lg);

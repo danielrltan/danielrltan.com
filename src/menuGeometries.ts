@@ -1,9 +1,56 @@
 import * as THREE from "three";
-import { G2_ICON, g2Extrude, g2Outline, g2RoundRect, g2Superellipse, type G2Solid } from "./g2";
+import {
+  G2_ICON,
+  capTable,
+  g2CurvaturePath,
+  g2Extrude,
+  g2Outline,
+  g2RoundRect,
+  g2StrokeOutline,
+  g2Superellipse,
+  type G2Solid,
+} from "./g2";
 
 const { r: R, rDetail: RS, rInner: RI, segs: SEGS } = G2_ICON;
 const O = { segs: SEGS };
 const H = { segs: SEGS, hole: true };
+
+const Q = {
+  scale: 0.247,
+  heading: 2.0,
+  rampIn: 0.3,
+  rampOut: 0.45,
+  diagonal: 0.3405,
+  back: 1.5,
+  backRamp: 0.5,
+  stem: 0.22,
+  stroke: 0.74,
+  dot: 0.43,
+  gap: 0.3,
+};
+
+function questionMark(): G2Solid[] {
+  const s = Q.scale;
+  const k = 1 / s;
+  const arc = Q.heading + Math.PI / 2 + Q.back * Q.backRamp - Q.rampIn / 2 - Q.rampOut / 2;
+  const path = g2CurvaturePath(0, 0, Q.heading, [
+    { L: Q.rampIn * s, k0: 0, k1: -k },
+    { L: arc * s, k0: -k, k1: -k },
+    { L: Q.rampOut * s, k0: -k, k1: 0 },
+    { L: Q.diagonal * s, k0: 0, k1: 0 },
+    { L: Q.backRamp * s, k0: 0, k1: Q.back * k },
+    { L: Q.backRamp * s, k0: Q.back * k, k1: 0 },
+    { L: Q.stem * s, k0: 0, k1: 0 },
+  ]);
+  const end = path.x.length - 1;
+  const half = (Q.stroke * s) / 2;
+  const dotR = Q.dot * s;
+  const dotY = path.y[end]! - capTable().ext * 2 * half - Q.gap * s - dotR;
+  return [
+    { outer: g2StrokeOutline(path, half) },
+    { outer: g2Superellipse(path.x[end]!, dotY, dotR, dotR, { n: 2, segs: 10 }) },
+  ];
+}
 
 const ICON_SOLIDS: ReadonlyArray<() => G2Solid[]> = [
   () => [
@@ -15,16 +62,7 @@ const ICON_SOLIDS: ReadonlyArray<() => G2Solid[]> = [
       ),
     },
   ],
-  () => [
-    {
-      outer: g2Outline(
-        [[0, -0.1], [0.4, -0.1], [0.4, 0.7], [-0.4, 0.7], [-0.4, 0.3], [-0.17, 0.3], [-0.17, 0.47], [0.17, 0.47], [0.17, 0.13], [0, 0.13]],
-        [RS, 0.31, 0.4, 0.31, RS, RS, 0.08, 0.17, 0.08, RS],
-        O,
-      ),
-    },
-    { outer: g2RoundRect(-0.13, -0.52, 0.26, 0.26, 0.13, O) },
-  ],
+  questionMark,
   () => [
     {
       outer: g2Outline(

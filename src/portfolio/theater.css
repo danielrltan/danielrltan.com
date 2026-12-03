@@ -79,7 +79,8 @@
   color: #f2efe9;
   background: transparent;
   border: 1px solid rgba(242, 239, 233, 0.28);
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
+  corner-shape: round;
   cursor: pointer;
   transition: background-color var(--t-fast, 180ms) ease, border-color var(--t-fast, 180ms) ease;
 }
@@ -170,7 +171,8 @@
   text-decoration: none;
   background: var(--accent, #ff4f00);
   border: 1px solid var(--accent, #ff4f00);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   transition: background-color var(--t-fast, 180ms) ease, color var(--t-fast, 180ms) ease;
 }
 .theater-link-o {

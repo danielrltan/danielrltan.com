@@ -148,7 +148,7 @@ whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 ## Spacing / radii / motion
 
 - **Spacing:** `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-4h` 20, `--space-5` 24, `--space-6` 32, `--space-7` 48, `--space-8` 64.
-- **Radii:** the `--radius-*` scale in `src/styles/corners.css`, drawn as G2 squircle corners. Full rules in **Corners (G2)** below.
+- **Radii:** the `--radius-*` scale in `src/styles/corners.css`, drawn as G2 squircle corners, plus `--radius-pill` for buttons. Full rules in **Corners (G2)** and **Buttons are pills** below.
 - **Easings:** `--ease-out` `cubic-bezier(0.22, 1, 0.36, 1)`, `--ease-soft` `cubic-bezier(0.2, 0.7, 0.2, 1)`.
 - **Durations:** `--t-fast` 180ms, `--t-base` 280ms, `--t-slow` 540ms (full motion scale in **Motion** below).
 
@@ -156,20 +156,33 @@ whole gets a word joiner (U+2060) after its hyphen, as `NO_BREAK` does for
 
 ## Component norms
 
-### Chip
+### Button
 
-Used by: the section dial, brand tile, JumpToTop, project tags. The background
-can also be `var(--bg-page)`.
+Used by: the section dial, the brand tile, JumpToTop, the jump-menu close,
+the Work résumé link, the theater and lightbox controls, the Mac CTA links,
+the phone buttons and dock, the admin buttons, segmented controls, chips and
+sidebar items, and the buttons drawn on the Mac CRT.
 
 ```css
 background: var(--bg-surface);
 border: 1px solid var(--ink-hairline);
-border-radius: var(--radius-md);
+border-radius: var(--radius-pill);
+corner-shape: round;
 ```
 
-The 54px HUD chips (dial, brand tile) take `--radius-md`; small tags and
-chips take `--radius-xs`; 32 to 48px buttons take `--radius-sm`. The
-blur-glass pill was retired with the pixel pass.
+A button is a pill (radius half its height, fully round ends). A square
+icon-only button is a circle (`border-radius: 50%; corner-shape: round`).
+See **Buttons are pills** below.
+
+### Tag
+
+Static labels that are not clickable (project tags, the About status and
+explore tags, the phone chips, the "current" badge on Work) keep a small
+rounded rectangle:
+
+```css
+border-radius: var(--radius-xs);
+```
 
 ### Card
 
@@ -236,7 +249,7 @@ scale. Use the tokens; do not write raw px radii.
 | `--radius-md` | 12px | 22px | 54px HUD chips, the dial, small cards and panels, the phone dock, admin cards |
 | `--radius-lg` | 16px | 30px | large cards, the theater frame, the lightbox mat, the admin dialog and preview |
 | `--radius-xl` | 24px | 44px | reserved |
-| `--radius-full` | 9999px | 9999px | capsules (they render as squircle capsules, flatter than a classic pill) |
+| `--radius-pill` | 9999px | 9999px | buttons and every other capsule; always paired with `corner-shape: round` |
 
 How it works:
 
@@ -251,8 +264,10 @@ How it works:
   accepted; do not polyfill it with clip-path or SVG masks.
 - True circles keep `border-radius: 50%` and add `corner-shape: round` (a
   circle has constant curvature, so it is already continuous, and a rotating
-  squircle spinner wobbles). Admin examples: `.spinner`, `.adm-spin`, the map
-  and live dots.
+  squircle spinner wobbles). Examples: the circular icon buttons, `.spinner`,
+  `.adm-spin`, the map and live dots, the toggle knob.
+- `.pill` in `corners.css` is the same pair as a utility class for markup
+  that has no stylesheet rule of its own.
 - The admin Poddle notification replica (`.adm-nt` and its descendants) is
   pinned to `corner-shape: round` so it keeps matching the Poddle app.
 
@@ -270,10 +285,11 @@ border-radius: max(var(--radius-xs), calc(var(--radius-lg) - var(--card-pad) - 1
 Outward rings (focus rings on a larger tap box, the theater corner ticks) use
 outer = inner + gap. Current examples: `.about-portrait` (card radius minus
 `--card-pad` minus the border), the lightbox photo (`--frame-pad`), the Mac
-accordion button and video, the keypad contact chips, `.ph-dock-cur`
-(`--dock-pad`), the admin `.seg` buttons (`--radius-sm` minus 4px), the
-theater ticks (`--radius-lg` plus `--tick-off`) and `.hud-btn--compact`
-(`--radius-sm` plus 5px so its focus ring is concentric with the 34px face).
+accordion button and video, the keypad contact chips and the theater ticks
+(`--radius-lg` plus `--tick-off`). Pills nest by themselves: a pill inside a
+pill (the admin `.seg` buttons, the phone dock cursor) is again half its own
+height, and a circle inside a circle (`.hud-btn--compact` and its 34px face)
+is concentric by construction.
 
 ### Clipping
 
@@ -304,30 +320,90 @@ theater ticks (`--radius-lg` plus `--tick-off`) and `.hud-btn--compact`
   dial's pixel grid icon.
 - On the Mac CRT: the title bar, the title underline, the blurb rule, the
   block cursor, the status strip and the bracket tags (they are text).
-- Text-only elements (`.navx-spill-label`, `.hobbies-label`).
+- Text-only elements (`.hobbies-label`). The jump-menu labels are text too,
+  but they are buttons, so they carry a pill radius for their focus ring.
 
 ### Canvas-drawn UI
 
-Canvas UI uses the same corner through `g2RoundRectPath`, so it matches the
-DOM around it.
+Canvas UI uses the same corner through `g2RoundRectPath`, and draws buttons
+with `g2PillPath`, so it matches the DOM around it.
 
 - Recents (`RecentsCanvas.tsx`): photo cards take `--radius-sm`
   (`--radius-xs` below 600px wide), scaled with each card's drawn size; the
-  hover ring is concentric (card radius plus 1px) and the label chip takes
-  `--radius-xs`. `cssG2Radius(cs, token, fallback)` reads a token and returns
-  the canvas radius, multiplying by `G2_FROM_CIRCLE` where the browser has no
-  `corner-shape` so the canvas matches the circular CSS fallback in size.
+  hover ring is concentric (card radius plus 1px) and drawn with the card's
+  rotation; the label chip takes `--radius-xs`. The hit test (`insideHit`)
+  uses the same rotated squircle, so the empty corners outside a card do not
+  hover or open it. `cssG2Radius(cs, token, fallback)` reads a token and
+  returns the canvas radius, multiplying by `G2_FROM_CIRCLE` where the
+  browser has no `corner-shape` so the canvas matches the circular CSS
+  fallback in size. The lightbox mat and photo are DOM (`photos.css`).
 - Mac CRT (`MacintoshScene.tsx`): radii are canvas pixels on the 908 x 640
-  screen texture, in `CRT_RADII` (`src/macintosh/macBeats.ts`): `.rec` frame
-  30, video panel and project image 16, BACK and the CTA 11, list hover row
-  8, WATCH and OPEN chips 6, list thumbnails 6. Corner ticks are drawn with
+  screen texture, in `CRT_RADII` (`src/macintosh/macBeats.ts`). One texture
+  pixel is about 1.14 CSS px at the landed close-up, so the values are the CSS
+  tokens divided by 1.14: the `.rec` frame 26 (`--radius-lg`), the video
+  panel and project image 19 (`--radius-md`), the list hover row 13
+  (`--radius-sm`), list thumbnails 7 (`--radius-xs`). BACK, the CTA, WATCH
+  and OPEN are pills (`g2PillPath`). Corner ticks are drawn with
   `g2CornerTicks`, which strokes the rounded outline inside each corner box,
-  so they bend with the corner like the theater ticks. The DOM hotspots over
-  the drawn buttons (`.mac-crt-close`, `.mac-crt-link`, `.mac-crt-video`) set
-  `borderRadius` to the same radius times on-screen width over
-  `CRT_TEX_W`, so their focus rings follow the drawn shape.
+  so they bend with the corner like the theater ticks.
+- The CRT picture itself is masked with `g2RoundRect` in the screen shader
+  (radius `CRT_PIC_R`, 0.1 of the picture height, nested inside the 0.83in
+  glass corner), and the overlay is `CRT_OVERSCAN` (1.04) larger than
+  `macSpec.picture` so the UI fills more of the glass. The detail dolly still
+  frames the unscaled picture height.
+- The shader bends the picture with a barrel term (`CRT_BARREL`, 0.12).
+  `crtQuadToTex` and `crtTexToQuad` in `macBeats.ts` apply and invert it:
+  the list hover test maps the pointer through it, and the DOM hotspots over
+  the drawn buttons (`.mac-crt-close`, `.mac-crt-link`, `.mac-crt-video`)
+  are placed with `crtTexRectToQuad`, so hover, click and focus rings land
+  on the drawn shapes. The close and link hotspots are pills with a
+  `::before` that keeps the tap area at least 44 x 44 px.
+- The projects.dir list layout lives in `crtListLayout` and is shared by the
+  drawing and the hit test: the frame sits 2.4% / 3.5% in from the texture
+  edge, rows start right under the prompt line, and row text, thumbnails,
+  dates and the OPEN pill scale with the row height.
+- The phone site's Mac screen fades its picture with the same G2 distance
+  (glass radius over glass height), so the image follows the squircle glass.
 - The keypad "copied!" screen and the Mac logo cards: see **G2 geometry**
   below.
+
+---
+
+## Buttons are pills
+
+Owner direction (2026-12-03): buttons must not look like the rounded
+containers around them. In line with Apple's design language:
+
+- Anything clickable that triggers an action or navigates (buttons, links
+  styled as buttons, chips that act as buttons, nav and menu items, the
+  section dial, segmented control items, the phone dock, the buttons drawn on
+  the Mac CRT) is a pill: `border-radius: var(--radius-pill); corner-shape:
+  round;`. The radius resolves to half the height, so the ends are fully
+  round.
+- A square icon-only button is a circle: `border-radius: 50%; corner-shape:
+  round;`.
+- Containers (cards, panels, tiles, photos, inputs, modals, menus, list rows
+  such as the Work accordion heads and the admin tables) keep the G2 rounded
+  rectangle from the token scale. Static tags and badges that are not
+  clickable keep `--radius-xs`.
+- Pills use `corner-shape: round`, not the squircle. A superellipse pill
+  (any `superellipse(K)` with K above 1) has zero curvature at the tip, so its
+  ends read flat and it looks like another rounded rectangle; a round end is
+  what makes a button recognisable. In CSS that end is a semicircle, so the
+  join with the straight edge is G1; that is the one accepted exception to
+  the G2 rule. On canvas, `g2PillPath` draws a G2 capsule instead: the
+  curvature ramps from zero along the straight edge into a circular arc
+  around the tip (the cap is `capTable()` in `src/g2/corner.ts`), so it is
+  continuous and still reads fully round.
+- Hit areas stay at least 44 x 44 px. Where a pill is drawn smaller than that
+  (the CRT hotspots), a transparent `::before` extends the hit area without
+  changing the focus ring.
+- Focus rings follow the pill: an `outline` with `outline-offset` takes the
+  same rounded shape.
+- Text stays optically centred: pills get equal side padding of about 40% of
+  their height (the brand tile is `0 22px` at 54px), and the brand tile's
+  `.brand-mark-text` keeps its `top: 0.125em` offset. The section dial's
+  number block and trigger take extra padding on the round ends.
 
 ---
 
@@ -338,12 +414,12 @@ Import from `src/g2` (the index re-exports everything).
 
 | File | Exports |
 |---|---|
-| `corner.ts` | `G2_N` (4), `G2_CSS_K` (2), `blenderProfile(n)`, `sePoint`, `cornerTable`, `turnCorner` (a G2 corner for any wedge angle; at 90 degrees it is the exact superellipse) |
-| `outline.ts` | `g2Outline(points, radius or radii[], { n, segs, hole })`, `g2RoundRect`, `g2Superellipse`, `reverseContour`, `minConvexRadius`, `signedArea` |
+| `corner.ts` | `G2_N` (4), `G2_CSS_K` (2), `blenderProfile(n)`, `sePoint`, `cornerTable`, `turnCorner` (a G2 corner for any wedge angle; at 90 degrees it is the exact superellipse), `capTable()` (the G2 round end shared by canvas pills and stroked glyphs: curvature ramps linearly over `G2_CAP_TURN` radians, then a circular arc) |
+| `outline.ts` | `g2Outline(points, radius or radii[], { n, segs, hole })`, `g2RoundRect`, `g2Superellipse`, `g2CurvaturePath(x, y, heading, segments)` (integrates a path from piecewise linear curvature, so it is G2 by construction), `g2StrokeOutline(path, halfWidth)` (offsets a path to both sides and closes it with `capTable` ends; exact normals), `reverseContour`, `minConvexRadius`, `signedArea` |
 | `extrude.ts` | `g2Extrude(solids, { depth, edge, n, segs })`: an indexed solid whose plan outline and edge profile are both n = 4, with exact normals; the edge is clamped to 0.85 of the smallest convex radius of curvature and the value used is in `userData.edge` |
 | `box.ts` | `g2RoundedBox(w, h, d, r, { segs })`: flat faces, superellipse edges, superellipsoid corners; lighter than `RoundedBoxGeometry`, which is only G1 |
 | `plane.ts` | `g2PlaneGeometry(w, h, r)` with `PlaneGeometry` UVs |
-| `canvas.ts` | `g2RoundRectPath(ctx or Path2D, x, y, w, h, r)` (allocation free, safe per frame; r 0 gives a plain rect), `g2CornerTicks(ctx, x, y, w, h, arm, thickness, r)`, `cssG2Radius(cs, token, fallback)` |
+| `canvas.ts` | `g2RoundRectPath(ctx or Path2D, x, y, w, h, r)` (allocation free, safe per frame; r 0 gives a plain rect), `g2PillPath(ctx, x, y, w, h)` (the G2 capsule; each round end starts 0.69h in from the tip, against 0.5h for a semicircle), `g2CornerTicks(ctx, x, y, w, h, arm, thickness, r)`, `cssG2Radius(cs, token, fallback)` |
 | `glsl.ts` | `G2_GLSL` |
 | `tokens.ts` | `G2_FROM_CIRCLE` (1.8409), `G2_ICON` (r 0.14, rDetail 0.09, rInner 0.06, edge 0.03, depth 0.42, 6 corner and 4 profile segments), `G2_PODIUM_R` 0.165, `G2_BLOCK_R` 0.11, `G2_VOXEL_R` 0.14, `G2_LOGO_CARD_R` 0.04 |
 
@@ -352,7 +428,12 @@ Where it is used:
 - `src/menuGeometries.ts`: the eight jump-menu icons. Each icon is one merged
   outline plus real holes, extruded with `g2Extrude`, then normalised to a
   bounding sphere of radius 1 as before. `warmMenuGeometries(deadline)`
-  builds them across idle callbacks.
+  builds them across idle callbacks. The About question mark is a stroked
+  glyph: `g2CurvaturePath` draws its centreline (a ramp into a circular hook,
+  a ramp out into a short diagonal, a counter-turn into the vertical stem;
+  the constants are in `Q`), `g2StrokeOutline` gives it G2 round ends, and
+  the dot is a circle. It uses the same depth, edge and normalisation as the
+  other icons.
 - `src/portfolio/honours/podiumScene.ts`: podiums, tower blocks and the cup
   voxels use `g2RoundedBox`.
 - `src/phone/objects.ts`: the phone podium voxels.

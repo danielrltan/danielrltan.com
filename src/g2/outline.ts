@@ -1,4 +1,4 @@
-import { G2_N, cornerTable, turnCorner } from "./corner";
+import { G2_N, capTable, cornerTable, turnCorner } from "./corner";
 
 export type P2 = readonly [number, number];
 
@@ -194,4 +194,101 @@ export function minConvexRadius(c: G2Contour): number {
     if (rho < best) best = rho;
   }
   return best;
+}
+
+export interface CurvatureSegment {
+  readonly L: number;
+  readonly k0: number;
+  readonly k1: number;
+}
+
+export interface G2Path {
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  readonly phi: Float64Array;
+}
+
+export function g2CurvaturePath(
+  x0: number,
+  y0: number,
+  heading: number,
+  segments: ReadonlyArray<CurvatureSegment>,
+  steps = 2048,
+): G2Path {
+  const total = segments.reduce((a, g) => a + g.L, 0);
+  const ds = total / steps;
+  const kAt = (s: number) => {
+    let a = 0;
+    for (const g of segments) {
+      if (s <= a + g.L) return g.L > 0 ? g.k0 + ((g.k1 - g.k0) * (s - a)) / g.L : g.k1;
+      a += g.L;
+    }
+    return segments.length ? segments[segments.length - 1]!.k1 : 0;
+  };
+  const x = new Float64Array(steps + 1);
+  const y = new Float64Array(steps + 1);
+  const phi = new Float64Array(steps + 1);
+  x[0] = x0;
+  y[0] = y0;
+  phi[0] = heading;
+  for (let i = 1; i <= steps; i++) {
+    const s0 = (i - 1) * ds;
+    const mid = phi[i - 1]! + 0.25 * ds * (kAt(s0) + kAt(s0 + 0.5 * ds));
+    x[i] = x[i - 1]! + ds * Math.cos(mid);
+    y[i] = y[i - 1]! + ds * Math.sin(mid);
+    phi[i] = phi[i - 1]! + 0.5 * ds * (kAt(s0) + kAt(s0 + ds));
+  }
+  return { x, y, phi };
+}
+
+export function g2StrokeOutline(
+  path: G2Path,
+  halfWidth: number,
+  opts: { maxTurn?: number; maxLen?: number; capSamples?: number } = {},
+): G2Contour {
+  const maxTurn = opts.maxTurn ?? 0.07;
+  const maxLen = opts.maxLen ?? 4 * halfWidth;
+  const last = path.x.length - 1;
+  const keep: number[] = [0];
+  let turn = 0;
+  let len = 0;
+  for (let i = 1; i < last; i++) {
+    turn += Math.abs(path.phi[i]! - path.phi[i - 1]!);
+    len += Math.hypot(path.x[i]! - path.x[i - 1]!, path.y[i]! - path.y[i - 1]!);
+    if (turn >= maxTurn || len >= maxLen) {
+      keep.push(i);
+      turn = 0;
+      len = 0;
+    }
+  }
+  keep.push(last);
+  const w = 2 * halfWidth;
+  const cap = capTable(opts.capSamples ?? 24);
+  const S = cap.x.length - 1;
+  const b = new Builder();
+  const side = (i: number, sgn: number) => {
+    const c = Math.cos(path.phi[i]!);
+    const sn = Math.sin(path.phi[i]!);
+    b.push(path.x[i]! - sgn * halfWidth * sn, path.y[i]! + sgn * halfWidth * c, -sgn * sn, sgn * c);
+  };
+  const capAt = (i: number, dir: number) => {
+    const fx = dir * Math.cos(path.phi[i]!);
+    const fy = dir * Math.sin(path.phi[i]!);
+    const lx = -fy;
+    const ly = fx;
+    for (let k = 1; k < S; k++) {
+      const u = cap.x[k]! * w;
+      const v = -halfWidth + cap.y[k]! * w;
+      const ca = Math.cos(cap.a[k]!);
+      const sa = Math.sin(cap.a[k]!);
+      const tx = fx * ca + lx * sa;
+      const ty = fy * ca + ly * sa;
+      b.push(path.x[i]! + fx * u + lx * v, path.y[i]! + fy * u + ly * v, ty, -tx);
+    }
+  };
+  for (const i of keep) side(i, -1);
+  capAt(last, 1);
+  for (let j = keep.length - 1; j >= 0; j--) side(keep[j]!, 1);
+  capAt(0, -1);
+  return b.done(false);
 }

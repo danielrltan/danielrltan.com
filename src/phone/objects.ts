@@ -7,7 +7,8 @@ import { MAC_PROJECTS } from "../macintosh/projects";
 import { HOBBIES } from "../other/hobbies";
 import { SOCIALS } from "../socials";
 import { track } from "../analytics";
-import { G2_VOXEL_R, g2RoundedBox } from "../g2";
+import { G2_GLSL, G2_VOXEL_R, g2RoundedBox } from "../g2";
+import macSpec from "../macintosh/macSpec.json";
 import type { StageCtx, StageState, StationImpl, StationKey } from "./stage";
 
 type Mount = (key: StationKey, impl: StationImpl) => void;
@@ -210,6 +211,7 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         void main(){ vUv = (position.xy - uMin) / uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform sampler2D uA; uniform float uAspA;
         uniform float uTime; uniform float uGlitch; uniform vec2 uSize; varying vec2 vUv;
+        ${G2_GLSL}
         float h(float n){ return fract(sin(n * 91.345) * 43758.5453); }
         vec3 img(sampler2D t, float a, vec2 uv){
           vec2 u = uv - 0.5; float s = (uSize.x / uSize.y) / a;
@@ -218,7 +220,8 @@ export function installObjects(ctx: StageCtx, mount: Mount): () => void {
         }
         void main(){
           vec2 c = vUv * 2.0 - 1.0; c *= 1.0 + 0.07 * dot(c, c); vec2 uv = c * 0.5 + 0.5;
-          float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+          vec2 asp = vec2(uSize.x / uSize.y, 1.0);
+          float edge = -g2RoundRect((uv - 0.5) * asp, 0.5 * asp, ${(macSpec.glass.r / macSpec.glass.h).toFixed(4)});
           float rows = 120.0;
           float r = floor(uv.y * rows);
           float band = uGlitch * step(0.86, h(r + floor(uTime * 24.0)));

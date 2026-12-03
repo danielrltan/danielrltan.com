@@ -171,3 +171,57 @@ export function turnCorner(turn: number, n = G2_N, segs = 8): Float64Array {
   turnTables.set(key, out);
   return out;
 }
+
+export const G2_CAP_TURN = 0.42;
+
+export interface CapTable {
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  readonly a: Float64Array;
+  readonly ext: number;
+}
+
+const caps = new Map<number, CapTable>();
+
+export function capTable(samples = 40): CapTable {
+  const hit = caps.get(samples);
+  if (hit) return hit;
+  const steps = 2048;
+  const ramp = 2 * G2_CAP_TURN;
+  const arc = Math.PI - 2 * G2_CAP_TURN;
+  const len = 2 * ramp + arc;
+  const ds = len / steps;
+  const kappa = (s: number) => (s < ramp ? s / ramp : s > ramp + arc ? (len - s) / ramp : 1);
+  const X = new Float64Array(steps + 1);
+  const Y = new Float64Array(steps + 1);
+  const A = new Float64Array(steps + 1);
+  for (let i = 1; i <= steps; i++) {
+    const s0 = (i - 1) * ds;
+    const mid = A[i - 1]! + 0.25 * ds * (kappa(s0) + kappa(s0 + 0.5 * ds));
+    X[i] = X[i - 1]! + ds * Math.cos(mid);
+    Y[i] = Y[i - 1]! + ds * Math.sin(mid);
+    A[i] = A[i - 1]! + 0.5 * ds * (kappa(s0) + kappa(s0 + ds));
+  }
+  const H = Y[steps]!;
+  let ext = 0;
+  for (let i = 0; i <= steps; i++) ext = Math.max(ext, X[i]! / H);
+  const x = new Float64Array(samples + 1);
+  const y = new Float64Array(samples + 1);
+  const a = new Float64Array(samples + 1);
+  for (let k = 0; k <= samples; k++) {
+    const u = 0.5 - 0.5 * Math.cos((Math.PI * k) / samples);
+    const i = Math.round(u * steps);
+    x[k] = X[i]! / H;
+    y[k] = Y[i]! / H;
+    a[k] = A[i]!;
+  }
+  x[0] = 0;
+  y[0] = 0;
+  a[0] = 0;
+  x[samples] = 0;
+  y[samples] = 1;
+  a[samples] = Math.PI;
+  const t: CapTable = { x, y, a, ext };
+  caps.set(samples, t);
+  return t;
+}

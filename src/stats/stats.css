@@ -64,7 +64,8 @@ h1 {
   display: flex;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   background: var(--card);
 }
 .seg button {
@@ -72,7 +73,8 @@ h1 {
   background: none;
   color: var(--muted);
   padding: 4px 12px;
-  border-radius: calc(var(--radius-sm) - 4px);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   font-family: var(--mono);
   font-size: 13px;
   cursor: pointer;
@@ -94,7 +96,8 @@ h1 {
   border: 1px solid var(--border-2);
   background: var(--card);
   color: var(--text);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   cursor: pointer;
   transition:
     color 0.15s,
@@ -104,6 +107,7 @@ h1 {
 .icon-btn {
   width: 34px;
   height: 34px;
+  border-radius: 50%;
 }
 .btn {
   height: 32px;
@@ -513,7 +517,8 @@ h1 {
   border: 1px solid var(--border-2);
   background: none;
   color: var(--muted);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   padding: 3px 10px;
   font-family: var(--mono);
   font-size: 12px;
@@ -1660,7 +1665,8 @@ textarea.adm-in {
   position: relative;
   width: 30px;
   height: 18px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   background: var(--border-2);
   transition: background 0.15s;
 }
@@ -1671,7 +1677,8 @@ textarea.adm-in {
   left: 2px;
   width: 14px;
   height: 14px;
-  border-radius: var(--radius-full);
+  border-radius: 50%;
+  corner-shape: round;
   background: var(--text);
   transition: transform 0.15s;
 }
@@ -1943,7 +1950,8 @@ textarea.adm-in {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
+  corner-shape: round;
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -2109,7 +2117,7 @@ textarea.adm-in {
   }
 }
 .adm-multi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
-.adm-multi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--border-2); border-radius: var(--radius-full); font-size: 13px; }
+.adm-multi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--border-2); border-radius: var(--radius-pill); corner-shape: round; font-size: 13px; }
 .adm-multi-chip .adm-x { padding: 2px; }
 .adm-multi-clear { background: none; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 6px; }
 .adm-multi-clear:hover { color: var(--text, #fff); }
@@ -2450,7 +2458,8 @@ textarea.adm-in {
 .spn-n {
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   background: var(--blue-dim);
   color: var(--blue);
   font-family: var(--mono);
@@ -2622,7 +2631,8 @@ textarea.adm-in {
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--border-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   background: var(--hover);
   font-size: 13px;
 }
@@ -2732,7 +2742,8 @@ textarea.adm-in {
   gap: 10px;
   height: 36px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   color: var(--muted);
   text-decoration: none;
   font-weight: 500;
@@ -2754,7 +2765,8 @@ textarea.adm-in {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   background: var(--blue);
   color: #000;
   font: 400 12px/20px var(--mono);
@@ -3062,7 +3074,8 @@ textarea.adm-in {
   font-style: normal;
   font-size: 12px;
   padding: 1px 8px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   border: 1px solid var(--border);
   color: var(--faint);
   text-decoration: line-through;

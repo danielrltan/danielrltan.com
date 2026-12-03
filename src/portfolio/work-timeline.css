@@ -92,7 +92,8 @@
   font-weight: 600;
   white-space: nowrap;
   border: 1.5px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   transition: color var(--hover-dur) var(--hover-ease),
     background var(--hover-dur) var(--hover-ease),
     border-color var(--hover-dur) var(--hover-ease),

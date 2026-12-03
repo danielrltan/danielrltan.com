@@ -35,13 +35,48 @@ export const CRT_TEX_H = 640;
 export const CRT_TEX_W = Math.round((CRT_TEX_H * 780) / 550);
 
 export const CRT_RADII = {
-  frame: 30,
-  panel: 16,
-  btn: 11,
-  row: 8,
-  chip: 6,
-  thumb: 6,
+  frame: 26,
+  panel: 19,
+  row: 13,
+  thumb: 7,
 } as const;
+
+export const CRT_PIC_R = 0.1;
+
+export const CRT_OVERSCAN = 1.04;
+
+export const CRT_BARREL = 0.12;
+
+export function crtQuadToTex(u: number, v: number): [number, number] {
+  const cx = u - 0.5;
+  const cy = v - 0.5;
+  const k = 1 + CRT_BARREL * (cx * cx + cy * cy);
+  return [0.5 + cx * k, 0.5 + cy * k];
+}
+
+export function crtTexToQuad(u: number, v: number): [number, number] {
+  const tx = u - 0.5;
+  const ty = v - 0.5;
+  let cx = tx;
+  let cy = ty;
+  for (let i = 0; i < 6; i++) {
+    const k = 1 + CRT_BARREL * (cx * cx + cy * cy);
+    cx = tx / k;
+    cy = ty / k;
+  }
+  return [0.5 + cx, 0.5 + cy];
+}
+
+export function crtTexRectToQuad(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): { x: number; y: number; w: number; h: number } {
+  const [x0, y0] = crtTexToQuad(x, y);
+  const [x1, y1] = crtTexToQuad(x + w, y + h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 
 export const macLandedC = (end: number) =>
   (MAC_BEATS.bootEnd + (end - MAC_BEATS.powerOffLead)) / 2;

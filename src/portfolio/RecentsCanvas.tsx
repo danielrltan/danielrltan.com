@@ -46,6 +46,31 @@ interface Hit {
   h: number;
   i: number;
   key: string;
+  rot?: number;
+  r?: number;
+}
+
+function insideHit(r: Hit, x: number, y: number): boolean {
+  let lx = x - (r.x + r.w / 2);
+  let ly = y - (r.y + r.h / 2);
+  if (r.rot) {
+    const c = Math.cos(r.rot);
+    const s = Math.sin(r.rot);
+    const ux = c * lx + s * ly;
+    ly = -s * lx + c * ly;
+    lx = ux;
+  }
+  const hx = r.w / 2;
+  const hy = r.h / 2;
+  if (Math.abs(lx) > hx || Math.abs(ly) > hy) return false;
+  const rr = Math.min(r.r ?? 0, hx, hy);
+  if (rr <= 0) return true;
+  const qx = Math.abs(lx) - (hx - rr);
+  const qy = Math.abs(ly) - (hy - rr);
+  if (qx <= 0 || qy <= 0) return true;
+  const ax = qx / rr;
+  const ay = qy / rr;
+  return ax * ax * ax * ax + ay * ay * ay * ay <= 1;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -328,12 +353,13 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       }
       draws.sort((p, q) => q.r2 - p.r2);
       for (const d of draws) {
-        rects.push({ x: d.x, y: d.y, w: d.w, h: d.h, i: d.i, key: d.key });
+        const dr = photoR * (d.w / colW);
+        rects.push({ x: d.x, y: d.y, w: d.w, h: d.h, i: d.i, key: d.key, rot: d.rot, r: dr });
         ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx!.translate(d.mx, d.my);
         if (d.rot) ctx!.rotate(d.rot);
         ctx!.beginPath();
-        g2RoundRectPath(ctx!, -d.w / 2, -d.h / 2, d.w, d.h, photoR * (d.w / colW));
+        g2RoundRectPath(ctx!, -d.w / 2, -d.h / 2, d.w, d.h, dr);
         if (ready[d.i]) {
           ctx!.save();
           ctx!.clip();
@@ -349,12 +375,16 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       rectsRef.current = rects;
       const hr = hoverKey && !dragging ? rects.find((r) => r.key === hoverKey) : undefined;
       if (hr) {
-        const hrR = photoR * (hr.w / colW);
+        const hrR = hr.r ?? 0;
         ctx!.strokeStyle = accent;
         ctx!.lineWidth = 2;
+        ctx!.save();
+        ctx!.translate(hr.x + hr.w / 2, hr.y + hr.h / 2);
+        if (hr.rot) ctx!.rotate(hr.rot);
         ctx!.beginPath();
-        g2RoundRectPath(ctx!, hr.x - 1, hr.y - 1, hr.w + 2, hr.h + 2, hrR + 1);
+        g2RoundRectPath(ctx!, -hr.w / 2 - 1, -hr.h / 2 - 1, hr.w + 2, hr.h + 2, hrR + 1);
         ctx!.stroke();
+        ctx!.restore();
         const tag = photos[hr.i].tag;
         const label = `${pad2(hr.i + 1)}${tag ? ` · ${tag}` : ""}`;
         ctx!.font = chipFont;
@@ -516,7 +546,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       const rects = rectsRef.current;
       for (let k = rects.length - 1; k >= 0; k--) {
         const r = rects[k];
-        if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+        if (insideHit(r, x, y)) return r;
       }
       return null;
     }

@@ -23,7 +23,8 @@
   background: var(--bg-surface);
   color: var(--ink);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   font-family: var(--font-mono, sans-serif);
   font-size: 12px;
   outline: 2px solid var(--accent);
@@ -169,7 +170,8 @@
   background: var(--bg-surface);
   color: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  corner-shape: round;
   font-family: var(--font-mono, sans-serif);
   font-size: 12px;
   outline: 2px solid var(--accent);
@@ -198,6 +200,21 @@
   transition:
     box-shadow var(--hover-dur) var(--hover-ease),
     background-color var(--hover-dur) var(--hover-ease);
+}
+.mac-crt-controls .mac-crt-close,
+.mac-crt-controls .mac-crt-link {
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+}
+.mac-crt-close::before,
+.mac-crt-link::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
 }
 .mac-crt-close:focus-visible,
 .mac-crt-video:focus-visible,
@@ -435,7 +452,8 @@
     place-items: center;
     width: 52px;
     height: 52px;
-    border-radius: var(--radius-sm);
+    border-radius: 50%;
+    corner-shape: round;
     color: #fff;
     background: var(--accent, #ff4f00);
     transform: translate(-50%, -50%);
@@ -470,7 +488,8 @@
     background: var(--accent, #ff4f00);
     color: var(--bg-surface, #fff);
     border: none;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
+    corner-shape: round;
     font-family: var(--font-body);
     font-size: var(--fs-sub);
     font-weight: 600;

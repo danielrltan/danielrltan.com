@@ -1,4 +1,4 @@
-import { G2_N, cornerTable } from "./corner";
+import { G2_N, capTable, cornerTable } from "./corner";
 import { G2_FROM_CIRCLE } from "./tokens";
 
 type PathLike = Pick<CanvasRenderingContext2D, "moveTo" | "lineTo" | "closePath">;
@@ -47,6 +47,30 @@ export function g2RoundRectPath(
   for (let k = 0; k <= s; k++) ctx.lineTo(r0 + rr * tx[k]!, b0 + rr * ty[k]!);
   for (let k = s; k >= 0; k--) ctx.lineTo(l0 - rr * tx[k]!, b0 + rr * ty[k]!);
   for (let k = 0; k <= s; k++) ctx.lineTo(l0 - rr * tx[k]!, t0 - rr * ty[k]!);
+  ctx.closePath();
+}
+
+export function g2PillPath(ctx: PathLike, x: number, y: number, w: number, h: number): void {
+  if (w < 0) {
+    x += w;
+    w = -w;
+  }
+  if (h < 0) {
+    y += h;
+    h = -h;
+  }
+  const cap = capTable();
+  const e = cap.ext * h;
+  const S = cap.x.length - 1;
+  if (w < 2 * e) {
+    g2RoundRectPath(ctx, x, y, w, h, Math.min(w, h) / 2, { n: 2 });
+    return;
+  }
+  const r0 = x + w - e;
+  const l0 = x + e;
+  ctx.moveTo(l0, y);
+  for (let k = 0; k <= S; k++) ctx.lineTo(r0 + cap.x[k]! * h, y + cap.y[k]! * h);
+  for (let k = 0; k <= S; k++) ctx.lineTo(l0 - cap.x[k]! * h, y + h - cap.y[k]! * h);
   ctx.closePath();
 }
 
