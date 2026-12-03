@@ -368,7 +368,6 @@ NT = len(layout)
 secs = [section(c, d) for (c, d, _) in layout]
 K = len(secs[0][0])
 bezel_rows = []
-bezel_tans = []
 for k in range(K):
     bezel_rows.append([to_bl(*secs[t][3](secs[t][0][k][0]), secs[t][0][k][1]) for t in range(NT)])
 bezel_norms = []

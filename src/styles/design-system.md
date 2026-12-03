@@ -416,26 +416,31 @@ with `g2PillPath`, so it matches the DOM around it.
   `crtQuadToTex` and `crtTexToQuad` in `macBeats.ts` apply and invert it:
   the list hover test maps the pointer through it, and the DOM hotspots over
   the drawn buttons (`.mac-crt-close`, `.mac-crt-link`, `.mac-crt-video`)
-  are placed with `crtTexRectToQuad`, so hover, click and focus rings land
-  on the drawn shapes. The close and link hotspots are pills with a
-  `::before` that keeps the tap area at least 44 x 44 px.
-- On the domed glass, the screen rect that places those hotspots is a
-  least-squares fit over a 5 x 5 grid of projected dome points
-  (`RECT_FIT_STEPS`). A rect taken from the four projected corners is too
-  small, because the corners sag most and sit furthest from the camera. With
-  the fit, the hotspot edges sit within about 0 to 6 px of the drawn shapes at
-  detail zoom. The straight DOM boxes cannot follow the slight bow that the
-  dome gives the drawn shapes.
+  are placed through it, so hover, click and focus rings land on the drawn
+  shapes. The close and link hotspots are pills with a `::before` that keeps
+  the tap area at least 44 x 44 px.
+- At detail zoom, `Scene` places each hotspot from that control's own
+  texture rect (`projectTexRect`): the midpoint of each edge goes through
+  `crtTexToQuad`, onto the dome (`glassSag`) and through the camera, and
+  `ScreenRect` carries one pixel rect per control. Each box edge therefore
+  meets the drawn edge at its midpoint at every viewport size; the CTA's
+  right cap was measured within 1 px from 1024 x 700 to 2560 x 1440. A
+  straight DOM box cannot follow the slant that the barrel and the dome give
+  a control away from the centre, so along the straight part of the BACK and
+  CTA pills the drawn strokes run up to about 4 px either side of the box
+  edge at 1440 x 900 and up to about 6 px at 2560 x 1440.
 - The projects.dir list layout lives in `crtListLayout` and is shared by the
   drawing and the hit test: the frame sits 2.4% / 3.5% in from the texture
   edge, rows start right under the prompt line, and row text, thumbnails,
   dates and the OPEN pill scale with the row height.
 - The phone site's Mac screen fades its picture with the same G2 distance
   (glass radius over glass height), so the image follows the squircle glass.
-  The fade is n 4 and the glass outline is n 4.5; at the 45 degree point the
-  fade sits about 0.02in inside the glass edge, which is not visible at phone
-  size. Its planar UV comes from the `screen` mesh bounding box, which is
-  exactly the opening, so the lip crops nothing.
+  The fade outline is n 4 and the glass outline is n 4.5, about 0.03in apart
+  on the 45 degree diagonal. The phone shader's own 0.07 barrel already
+  places the fade 0.18in (top and bottom midpoints) to 0.46in (corner
+  diagonal) inside the glass edge, so the mismatch is not visible. Its planar
+  UV comes from the `screen` mesh bounding box, which is exactly the opening,
+  so the lip crops nothing.
 - The keypad "copied!" screen and the Mac logo cards: see **G2 geometry**
   below.
 
@@ -592,13 +597,16 @@ same code reproduces the old circular corners. Every bevel uses profile
 
 ### Macintosh (`scripts/build-mac-model.py`, `src/macintosh/macSpec.json`, writes `src/macintosh/mac.glb`)
 
-- `edges`: `exponent` 4, `cornerSegs` for every plan outline, `outer` 0.24in
-  with `outerSegs` and `outerAngle` (the housing bevel, applied after the base
-  recess cut and before the front cuts, arc outer miter), `rim` 0.035in with
-  `rimSegs` and `rimAngle` (floppy slot, with clamp overlap off), `weld`.
-- The front is flat to the edge bevel (`bezel.inset` and `bezel.depth` are
-  0), with no perimeter step. The floppy slot is cut in the flat front at
-  its earlier position, and the body size is unchanged.
+- `edges`: `exponent` 4 (the bevel profile and the floppy slot outline),
+  `cornerSegs` (the default count in `add_rounded_rect_prism`; the floppy
+  slot passes `floppy.segs`, and the CRT outlines use the `glass` counts and
+  `n`), `outer` 0.24in with `outerSegs` and `outerAngle` (the housing bevel,
+  applied after the base recess cut and before the front cuts, arc outer
+  miter), `rim` 0.035in with `rimSegs` and `rimAngle` (floppy slot, with
+  clamp overlap off), `weld`.
+- The front is flat to the edge bevel (`bezel.depth` is 0, the only `bezel`
+  key either script reads), with no perimeter step. The floppy slot is cut in
+  the flat front at its earlier position, and the body size is unchanged.
 - CRT, after the classic 128K tube. `glass`: the visible opening is 7.9 x 6.0
   with `r` 1.25in at `n` 4.5 (about a 0.61in circular corner). The `screen`
   mesh is exactly that opening: a spherical cap of radius `sphereR` 20in whose
@@ -649,7 +657,8 @@ same code reproduces the old circular corners. Every bevel uses profile
 ### Regenerating
 
 - macOS: `npm run model:keypad` and `npm run model:mac` (Blender 4.1 or
-  later; the scripts use `corner_normals` and `normals_split_custom_set`).
+  later; the scripts use `corner_normals`, `normals_split_custom_set` and
+  `normals_split_custom_set_from_vertices`).
 - Blender 5.2 also runs both scripts, including as the `bpy` Python module:
   `<python with bpy> scripts/build-keypad-model.py`. In 5.2 an EXACT boolean
   whose cutter has no material adds an empty material slot; `boolean()` now

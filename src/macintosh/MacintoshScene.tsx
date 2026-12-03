@@ -24,6 +24,7 @@ import {
   CRT_TEX_W,
   MAC_BEATS,
   crtQuadToTex,
+  crtTexToQuad,
   macLandedC,
   type MacCine,
 } from "./macBeats";
@@ -40,14 +41,18 @@ interface Props {
   hoveredControl?: "back" | "link" | "video" | null;
 }
 
-export interface ScreenRect {
+export interface PxRect {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+export interface ScreenRect {
   vis: number;
-  linkWFrac?: number;
-  videoFrac?: { x: number; y: number; w: number; h: number } | null;
+  back: PxRect;
+  link: PxRect;
+  video: (PxRect & { r: number }) | null;
 }
 
 function orbitAngleFor(p: number): number {
@@ -206,7 +211,30 @@ function domedGlassGeometry(w: number, h: number, r: number): THREE.BufferGeomet
   return g;
 }
 
-const RECT_FIT_STEPS = 4;
+function projectTexRect(
+  ov: THREE.Object3D,
+  camera: THREE.Camera,
+  size: { width: number; height: number },
+  hW: number,
+  hH: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): PxRect {
+  const at = (tu: number, tv: number) => {
+    const [qu, qv] = crtTexToQuad(tu, tv);
+    const lx = (qu - 0.5) * 2 * hW;
+    const ly = (0.5 - qv) * 2 * hH;
+    _corner.set(lx, ly, -glassSag(lx, ly)).applyMatrix4(ov.matrixWorld).project(camera);
+    return [(_corner.x * 0.5 + 0.5) * size.width, (-_corner.y * 0.5 + 0.5) * size.height] as const;
+  };
+  const left = at(x, y + h / 2)[0];
+  const right = at(x + w, y + h / 2)[0];
+  const top = at(x + w / 2, y)[1];
+  const bottom = at(x + w / 2, y + h)[1];
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
 
 interface OrbitCard {
   mesh: THREE.Mesh | null;
@@ -2162,39 +2190,32 @@ function Scene({
         ov.updateWorldMatrix(true, false);
         const hW = (info.faceH * info.aspect) / 2;
         const hH = info.faceH / 2;
-        let sumX = 0;
-        let sumY = 0;
-        let sumXU = 0;
-        let sumYV = 0;
-        let sumUU = 0;
-        let count = 0;
-        for (let i = 0; i <= RECT_FIT_STEPS; i++) {
-          for (let j = 0; j <= RECT_FIT_STEPS; j++) {
-            const u = i / RECT_FIT_STEPS - 0.5;
-            const v = j / RECT_FIT_STEPS - 0.5;
-            const lx = u * 2 * hW;
-            const ly = -v * 2 * hH;
-            _corner.set(lx, ly, -glassSag(lx, ly)).applyMatrix4(ov.matrixWorld).project(camera);
-            const px = (_corner.x * 0.5 + 0.5) * size.width;
-            const py = (-_corner.y * 0.5 + 0.5) * size.height;
-            sumX += px;
-            sumY += py;
-            sumXU += px * u;
-            sumYV += py * v;
-            sumUU += u * u;
-            count++;
-          }
-        }
-        const fitW = sumXU / sumUU;
-        const fitH = sumYV / sumUU;
+        const TW = CRT_TEX_W;
+        const TH = CRT_TEX_H;
+        const pad = Math.round(TW * CRT_LAYOUT.padFrac);
+        const bar = Math.round(TH * CRT_LAYOUT.titleBarFrac);
+        const backH = Math.round(bar * CRT_LAYOUT.backHFrac);
+        const btnH = Math.round(TH * CRT_LAYOUT.btnHFrac);
+        const rectOf = (x: number, y: number, w: number, h: number) =>
+          projectTexRect(ov, camera, size, hW, hH, x, y, w, h);
+        const vf = selected.video ? DETAIL_VIDEO_FRAC : null;
+        const video = vf ? rectOf(vf.x, vf.y, vf.w, vf.h) : null;
         onScreenRect({
-          x: sumX / count - fitW / 2,
-          y: sumY / count - fitH / 2,
-          w: fitW,
-          h: fitH,
           vis: ease.inOutCubic(clamp01(dz)),
-          linkWFrac: DETAIL_CTA_WFRAC,
-          videoFrac: selected.video ? DETAIL_VIDEO_FRAC : null,
+          back: rectOf(
+            pad / TW,
+            Math.round((bar - backH) / 2) / TH,
+            Math.round(TW * CRT_LAYOUT.backWFrac) / TW,
+            backH / TH,
+          ),
+          link: rectOf(
+            pad / TW,
+            (TH - pad - btnH) / TH,
+            DETAIL_CTA_WFRAC > 0 ? DETAIL_CTA_WFRAC : 0.26,
+            btnH / TH,
+          ),
+          video:
+            video && vf ? { ...video, r: (CRT_RADII.panel * video.w) / (vf.w * TW) } : null,
         });
       } else {
         onScreenRect(null);

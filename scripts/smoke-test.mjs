@@ -115,6 +115,10 @@ async function runScenario(browser, name, { viewport, query }) {
   page.on("response", (r) => {
     if (r.status() >= 400) failedRequests.push(`${r.status()} ${r.url()}`);
   });
+  let staleMacGlb = 0;
+  page.on("request", (r) => {
+    if (new globalThis.URL(r.url()).pathname.endsWith("/mac.glb")) staleMacGlb++;
+  });
   await page.addInitScript(() => {
     window.__events = window.rumEvents = [];
   });
@@ -528,6 +532,7 @@ async function runScenario(browser, name, { viewport, query }) {
     if (!r.ok() || html) photoFails++;
   }
   check(photoFails === 0, `all ${manifest.length} manifest photos resolve`);
+  check(staleMacGlb === 0, `no request for the old unhashed /mac.glb (${staleMacGlb})`);
 
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
   for (const ev of ["section_view", "nav_open", "nav_jump", "work_expand", "jump_to_top"]) {
@@ -554,9 +559,11 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("response", (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`));
   let macGlbPath = "";
+  let staleMacGlb = 0;
   page.on("request", (r) => {
     const p = new globalThis.URL(r.url()).pathname;
     if (/\/assets\/mac-[\w-]+\.glb$/.test(p)) macGlbPath = p.slice(1);
+    if (p.endsWith("/mac.glb")) staleMacGlb++;
   });
   await page.addInitScript(() => {
     window.__events = window.rumEvents = [];
@@ -707,6 +714,7 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   const broken = imgs.filter((i) => !i.ok);
   check(broken.length === 0, `all ${imgs.length} loaded <img> intact${broken.length ? ": " + broken.map((i) => i.src).join(", ") : ""}`);
   check(macGlbPath !== "", `mac.glb requested from a content-hashed /assets URL (${macGlbPath || "none"})`);
+  check(staleMacGlb === 0, `no request for the old unhashed /mac.glb (${staleMacGlb})`);
   for (const path of ["resume/Daniel_Tan_Resume.pdf", ...(macGlbPath ? [macGlbPath] : []), "render.webp", "hobbies/glove.glb"]) {
     const r = await page.request.get(new globalThis.URL(path, URL).toString());
     const html = (r.headers()["content-type"] || "").includes("text/html");
@@ -733,7 +741,7 @@ async function runAdminScenario(browser) {
   const old = await page.request.get(new globalThis.URL("/stats?x=1", base).toString(), { maxRedirects: 0 });
   check([301, 308].includes(old.status()) && old.headers().location === "/admin?x=1", `/stats redirects to /admin (${old.status()} ${old.headers().location})`);
   await page.goto(new globalThis.URL("/admin", base).toString(), { waitUntil: "load" });
-  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 6);
+  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 7);
   check(ok, "/admin mounts the panel with its section menu");
   await page.evaluate(() => { location.hash = "#sponsors"; });
   const sp = await waitFor(page, () => !!document.querySelector("#sponsors") && location.hash === "#sponsors" && !document.querySelector("#sponsors")?.closest(".pane")?.hidden);

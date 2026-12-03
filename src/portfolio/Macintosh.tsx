@@ -8,7 +8,7 @@ import { isTuneMode } from "../tuneMode";
 import "./sections.css";
 import "./macintosh.css";
 import { ScrambleText } from "./ScrambleText";
-import type { ScreenRect } from "../macintosh/MacintoshScene";
+import type { PxRect, ScreenRect } from "../macintosh/MacintoshScene";
 const MacintoshScene = lazy(() =>
   import("../macintosh/MacintoshScene").then((m) => ({
     default: m.MacintoshScene,
@@ -24,11 +24,6 @@ import { useReveal } from "./useReveal";
 import { scrollToY } from "../scroll";
 import { MQ, reducedMotion as reducedMotionPref } from "../motion";
 import {
-  CRT_LAYOUT,
-  CRT_RADII,
-  CRT_TEX_H,
-  CRT_TEX_W,
-  crtTexRectToQuad,
   MAC_BEATS,
   MAC_CINE_END_DEFAULT,
   macJumpProgress,
@@ -42,6 +37,15 @@ const STATIC_LANDED_C = macLandedC(MAC_CINE_END_DEFAULT);
 const CTA_MAX_DURATION_S = 1.2;
 
 const TUNE_MODE = isTuneMode("mac");
+
+const nearRect = (a: PxRect | null, b: PxRect | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    Math.abs(a.x - b.x) < 0.5 &&
+    Math.abs(a.y - b.y) < 0.5 &&
+    Math.abs(a.w - b.w) < 0.5 &&
+    Math.abs(a.h - b.h) < 0.5);
 
 const PIN_FREEZE: number | null = (() => {
   if (typeof window === "undefined") return null;
@@ -84,13 +88,10 @@ export function Macintosh() {
       if (next === null) return prev === null ? prev : null;
       if (
         prev &&
-        Math.abs(prev.x - next.x) < 0.5 &&
-        Math.abs(prev.y - next.y) < 0.5 &&
-        Math.abs(prev.w - next.w) < 0.5 &&
-        Math.abs(prev.h - next.h) < 0.5 &&
         Math.abs(prev.vis - next.vis) < 0.01 &&
-        prev.linkWFrac === next.linkWFrac &&
-        !!prev.videoFrac === !!next.videoFrac
+        nearRect(prev.back, next.back) &&
+        nearRect(prev.link, next.link) &&
+        nearRect(prev.video, next.video)
       ) {
         return prev;
       }
@@ -134,9 +135,6 @@ export function Macintosh() {
 
   useEffect(() => {
     if (!selected) return;
-    const id = requestAnimationFrame(() => {
-      backBtnRef.current?.focus({ preventScroll: true });
-    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -145,11 +143,22 @@ export function Macintosh() {
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      cancelAnimationFrame(id);
       window.removeEventListener("keydown", onKey);
     };
   }, [selected]);
   const narrow = useMedia(MQ.narrow);
+  const controlsShown = !!selected && !narrow && !!screenRect && screenRect.vis > 0.4;
+  const backFocusedFor = useRef<MacProject | null>(null);
+  useEffect(() => {
+    if (!selected) {
+      backFocusedFor.current = null;
+      return;
+    }
+    if (!controlsShown || backFocusedFor.current === selected) return;
+    backFocusedFor.current = selected;
+    const from = openerFocusRef.current;
+    if (from && from !== document.body) backBtnRef.current?.focus({ preventScroll: true });
+  }, [selected, controlsShown]);
   const reducedMotion = useSyncExternalStore(reducedMotionPref.subscribe, () => reducedMotionPref.value, () => false);
   const staticLanded = narrow || reducedMotion;
   useReveal(sectionRef, { enabled: narrow && !reducedMotion });
@@ -324,35 +333,14 @@ export function Macintosh() {
         </div>
 
         {selected && !narrow && screenRect && screenRect.vis > 0.4 && (() => {
-          const { x, y, w, h } = screenRect;
-          const TW = CRT_TEX_W;
-          const TH = CRT_TEX_H;
-          const padPx = Math.round(TW * CRT_LAYOUT.padFrac);
-          const barPx = Math.round(TH * CRT_LAYOUT.titleBarFrac);
-          const backWPx = Math.round(TW * CRT_LAYOUT.backWFrac);
-          const backHPx = Math.round(barPx * CRT_LAYOUT.backHFrac);
-          const btnHPx = Math.round(TH * CRT_LAYOUT.btnHFrac);
-          const linkWPx =
-            screenRect.linkWFrac && screenRect.linkWFrac > 0
-              ? screenRect.linkWFrac * TW
-              : 0.26 * TW;
-          const toScreen = (q: { x: number; y: number; w: number; h: number }): React.CSSProperties => ({
-            left: x + q.x * w,
-            top: y + q.y * h,
-            width: q.w * w,
-            height: q.h * h,
+          const toScreen = (r: PxRect): React.CSSProperties => ({
+            left: r.x,
+            top: r.y,
+            width: r.w,
+            height: r.h,
           });
-          const closeStyle = toScreen(
-            crtTexRectToQuad(
-              padPx / TW,
-              Math.round((barPx - backHPx) / 2) / TH,
-              backWPx / TW,
-              backHPx / TH,
-            ),
-          );
-          const linkStyle = toScreen(
-            crtTexRectToQuad(padPx / TW, (TH - padPx - btnHPx) / TH, linkWPx / TW, btnHPx / TH),
-          );
+          const closeStyle = toScreen(screenRect.back);
+          const linkStyle = toScreen(screenRect.link);
           return (
             <div className="mac-crt-controls">
               <button
@@ -365,14 +353,13 @@ export function Macintosh() {
                 onPointerLeave={() => setHoveredControl(null)}
                 aria-label="Close project"
               />
-              {selected.video && screenRect.videoFrac && (() => {
-                const f = screenRect.videoFrac;
-                const q = crtTexRectToQuad(f.x, f.y, f.w, f.h);
+              {selected.video && screenRect.video && (() => {
+                const v = screenRect.video;
                 return (
                   <button
                     type="button"
                     className="mac-crt-video"
-                    style={{ ...toScreen(q), borderRadius: CRT_RADII.panel * (q.w * w) / (f.w * TW) }}
+                    style={{ ...toScreen(v), borderRadius: v.r }}
                     onClick={() => setTheaterProject(selected)}
                     onPointerEnter={() => setHoveredControl("video")}
                     onPointerLeave={() => setHoveredControl(null)}
