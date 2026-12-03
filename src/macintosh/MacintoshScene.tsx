@@ -17,6 +17,7 @@ import {
   CRT_LAYOUT,
   CRT_OVERSCAN,
   CRT_PIC_R,
+  CRT_PIC_HALF,
   CRT_RADII,
   CRT_TEX_H,
   CRT_TEX_W,
@@ -110,6 +111,10 @@ const ORBIT_RING_Y = DOLLY_Y_WIDE - 0.13;
 
 const DETAIL_RATE = 7.7;
 const DETAIL_FILL = 0.9;
+const DETAIL_FILL_W = 0.92;
+const LANDED_FILL_W = 0.86;
+const MAC_LANDED_SCREEN_Z = MAC_SCREEN_RECT.cz * MAC_GROUP_SCALE;
+const MAC_LANDED_FACE_W = MAC_SCREEN_RECT.w * MAC_GROUP_SCALE;
 
 interface ScreenInfo {
   mesh: THREE.Object3D;
@@ -455,7 +460,7 @@ function makeCrtScreenMaterial(map: THREE.Texture): THREE.ShaderMaterial {
         float r2 = dot(cb, cb);
         vec2 uv = 0.5 + cb * (1.0 + ${CRT_BARREL.toFixed(4)} * r2);
         vec2 asp = vec2(uPicAspect, 1.0);
-        float outside = g2RoundRect((uv - 0.5) * asp, 0.5 * asp, ${CRT_PIC_R.toFixed(4)});
+        float outside = g2RoundRect(cb * asp, ${CRT_PIC_HALF.toFixed(4)} * asp, ${CRT_PIC_R.toFixed(4)});
         float bezel = 1.0 - smoothstep(-0.012, 0.004, outside);
 
         if (uGlitch > 0.001) {
@@ -2105,7 +2110,16 @@ function Scene({
       const dolly = ease.inOutSine(dollyT);
       const entry = ease.outCubic(clamp01(p / MAC_BEATS.entryEnd));
       const wideZ = DOLLY_Z_ENTRY + (DOLLY_Z_WIDE - DOLLY_Z_ENTRY) * entry;
-      const landedZ = wideZ + (DOLLY_Z_CLOSE - wideZ) * dolly;
+      const viewAspect = size.width / Math.max(size.height, 1);
+      const viewHalfTan = Math.tan(
+        THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2,
+      );
+      const closeZ = Math.max(
+        DOLLY_Z_CLOSE,
+        MAC_LANDED_SCREEN_Z +
+          MAC_LANDED_FACE_W / (LANDED_FILL_W * 2 * viewHalfTan * viewAspect),
+      );
+      const landedZ = wideZ + (closeZ - wideZ) * dolly;
       const landedY = DOLLY_Y_WIDE + (MAC_LANDED_SCREEN_Y - DOLLY_Y_WIDE) * dolly;
 
       let detPosX = 0;
@@ -2124,11 +2138,11 @@ function Scene({
         if (_scrNormal.z < 0) _scrNormal.negate();
         const worldScale = mesh.getWorldScale(_camTarget).y;
         const faceWorldH = MAC_PICTURE_H * worldScale;
-        const fov = THREE.MathUtils.degToRad(
-          (camera as THREE.PerspectiveCamera).fov,
+        const faceWorldW = info.faceH * info.aspect * worldScale;
+        const dist = Math.max(
+          faceWorldH / (DETAIL_FILL * 2 * viewHalfTan),
+          faceWorldW / (DETAIL_FILL_W * 2 * viewHalfTan * viewAspect),
         );
-        const halfTan = Math.tan(fov / 2);
-        const dist = faceWorldH / (DETAIL_FILL * 2 * halfTan);
         _camTarget.copy(_scrNormal).multiplyScalar(dist).add(_scrCenter);
         detPosX = _camTarget.x;
         detPosY = _camTarget.y;

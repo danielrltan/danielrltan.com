@@ -1,3 +1,5 @@
+import { G2_N, cornerTable } from "../../g2/corner";
+import { G2_FROM_CIRCLE } from "../../g2/tokens";
 var HL = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -101,13 +103,23 @@ var HL = (() => {
     C.oy = cy - (c + d) / 2;
   }
   function rrect(u0, v0, u1, v1, r, n = 4) {
-    r = Math.max(0, Math.min(r, (u1 - u0) / 2, (v1 - v0) / 2));
+    const hu = (u1 - u0) / 2, hv = (v1 - v0) / 2;
+    const circle = r >= hu && r >= hv;
+    r = Math.max(0, Math.min(circle ? r : r * G2_FROM_CIRCLE, hu, hv));
+    const T = circle ? null : cornerTable(G2_N, n);
     const out = [];
-    for (const [cu, cv, a0] of [[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 90], [u0 + r, v0 + r, 180], [u1 - r, v0 + r, 270]])
+    for (const [cu, cv, a0] of [[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 90], [u0 + r, v0 + r, 180], [u1 - r, v0 + r, 270]]) {
+      const c0 = Math.cos(rad(a0)), s0 = Math.sin(rad(a0));
       for (let k = 0; k <= n; k++) {
-        const a = rad(a0 + 90 * k / n), ca = Math.cos(a), sa = Math.sin(a);
-        out.push({ u: cu + r * ca, v: cv + r * sa, nu: ca, nv: sa });
+        if (T) {
+          const x = T.x[k], y = T.y[k], nx = T.nx[k], ny = T.ny[k];
+          out.push({ u: cu + r * (x * c0 - y * s0), v: cv + r * (x * s0 + y * c0), nu: nx * c0 - ny * s0, nv: nx * s0 + ny * c0 });
+        } else {
+          const a = rad(a0 + 90 * k / n), ca = Math.cos(a), sa = Math.sin(a);
+          out.push({ u: cu + r * ca, v: cv + r * sa, nu: ca, nv: sa });
+        }
       }
+    }
     return out;
   }
   function circ(R, n = 96) {
@@ -158,9 +170,9 @@ var HL = (() => {
       crease: inner ? open(ringAt(P, run(inner, front), z1)) : ""
     };
   }
-  var rings = (x0, y0, x1, y1, r, b) => [
-    rrect(x0, y0, x1, y1, r),
-    rrect(x0 + b, y0 + b, x1 - b, y1 - b, Math.max(0.3, r - b))
+  var rings = (x0, y0, x1, y1, r, b, n = 8) => [
+    rrect(x0, y0, x1, y1, r, n),
+    rrect(x0 + b, y0 + b, x1 - b, y1 - b, Math.max(0.3, r - b / G2_FROM_CIRCLE), n)
   ];
   function extremes(P, ring) {
     const pr = ring.map((q) => P(q.u, q.v, 0));

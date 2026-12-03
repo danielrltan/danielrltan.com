@@ -27,6 +27,7 @@ const Q = {
   stroke: 0.74,
   dot: 0.43,
   gap: 0.3,
+  height: 1.6,
 };
 
 function questionMark(): G2Solid[] {
@@ -109,6 +110,7 @@ const ICON_SOLIDS: ReadonlyArray<() => G2Solid[]> = [
   () => [{ outer: g2Outline([[0.58, 0], [-0.52, 0.46], [-0.18, 0], [-0.52, -0.46]], [0.2, 0.26, 0.08, 0.26], O) }],
 ];
 
+const QUESTION = 1;
 const PLANE = 7;
 
 function icon(i: number): THREE.BufferGeometry {
@@ -117,6 +119,13 @@ function icon(i: number): THREE.BufferGeometry {
   g.computeBoundingSphere();
   const r = g.boundingSphere?.radius || 1;
   g.scale(1 / r, 1 / r, 1 / r);
+  if (i === QUESTION) {
+    g.computeBoundingBox();
+    const b = g.boundingBox!;
+    const f = Q.height / (b.max.y - b.min.y);
+    g.scale(f, f, 1);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+  }
   if (i === PLANE) g.rotateZ(Math.PI / 4);
   return g;
 }

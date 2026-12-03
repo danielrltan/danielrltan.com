@@ -93,7 +93,7 @@
   white-space: nowrap;
   border: 1.5px solid var(--accent);
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   transition: color var(--hover-dur) var(--hover-ease),
     background var(--hover-dur) var(--hover-ease),
     border-color var(--hover-dur) var(--hover-ease),

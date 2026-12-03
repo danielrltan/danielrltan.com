@@ -19,7 +19,8 @@ def srgb_to_linear(c):
 
 def material(name, hex_=None, rough=0.5, metal=0.0, image=None):
     m = bpy.data.materials.new(name)
-    m.use_nodes = True
+    if bpy.app.version < (5, 0, 0):
+        m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     if hex_:
@@ -164,9 +165,9 @@ def set_origin(ob, g_point):
 def map_top(ob, mat, top_y, cx, cz, size_x, size_z, tol=1e-3, min_up=0.999):
     """Faces that are flat and facing up at top_y get `mat` and a planar UV
     covering size_x x size_z centred on (cx, cz). Other faces keep slot 0."""
-    if mat.name not in [m.name for m in ob.data.materials]:
+    if mat.name not in [m.name for m in ob.data.materials if m]:
         ob.data.materials.append(mat)
-    slot = [m.name for m in ob.data.materials].index(mat.name)
+    slot = [m.name if m else None for m in ob.data.materials].index(mat.name)
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -271,9 +272,9 @@ def keycap(name, cx, cz, w, d, y0, y1, mat):
     bpy.context.collection.objects.link(ob)
     ob.data.materials.append(mat)
     bevel(ob, KY["topBevel"], KY["bevelSegs"], angle=28)
-    if MAT_ICON[name].name not in [m.name for m in ob.data.materials]:
+    if MAT_ICON[name].name not in [m.name for m in ob.data.materials if m]:
         ob.data.materials.append(MAT_ICON[name])
-    slot = [m.name for m in ob.data.materials].index(MAT_ICON[name].name)
+    slot = [m.name if m else None for m in ob.data.materials].index(MAT_ICON[name].name)
     size_x = w * taper * 1.35
     size_z = d * taper * 1.35
     bm = bmesh.new()
@@ -357,6 +358,8 @@ for ob in list(bpy.data.objects):
 bpy.ops.object.join()
 body.name = "frame"
 body.data.name = "frame"
+while body.data.uv_layers:
+    body.data.uv_layers.remove(body.data.uv_layers[0])
 
 for ob in bpy.data.objects:
     if ob.type == "MESH":

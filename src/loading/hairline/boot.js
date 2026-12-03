@@ -71,10 +71,10 @@ function mount({ stage, svg }, value) {
   const g = mk("g", {}, svg);
   const [br, bi] = rings(0, 0, D, W, 5, 1.4);
   put(solid(g), prism(P, front, turn(br), turn(bi), 0, H));
-  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 9.2, 8.5, 25.2, 2.5, 4)), H)), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(4.2, 17.7, 30.2, 35.3, 3.2, 4), 0), class: "nf" }, g);
-  mk("path", { d: onFace(rrect(5.4, 18.9, 29, 34.1, 2.4, 4), DEEP), class: "nf lo" }, g);
-  mk("path", { d: onFace(rrect(4.5, 9, 16.33, 10.4, 0.7, 2), 0), class: "nf" }, g);
+  mk("path", { d: poly(ringAt(P, turn(rrect(3.5, 9.2, 8.5, 25.2, 2.5, 8)), H)), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(4.2, 17.7, 30.2, 35.3, 3.2, 8), 0), class: "nf" }, g);
+  mk("path", { d: onFace(rrect(5.4, 18.9, 29, 34.1, 2.4, 8), DEEP), class: "nf lo" }, g);
+  mk("path", { d: onFace(rrect(4.5, 9, 16.33, 10.4, 0.7, 6), 0), class: "nf" }, g);
   mk("path", { d: seg(Q(D, 3, 4.05), Q(D, W - 3, 4.05)), class: "nf lo" }, g);
   const cells = [], starts = [];
   const cell = (col, row, letter2) => {
@@ -102,10 +102,10 @@ function mount({ stage, svg }, value) {
   const kp = (x, y) => [KX + x, KY + y];
   const [sr, si] = rings(KX, KY, KX + KL, KY + KW, 4, 1.1);
   put(solid(g), prism(P, front, sr, si, 0, KH));
-  mk("path", { d: poly(ringAt(P, rrect(...kp(14.1, 3.4), ...kp(35.3, 24.6), 2.4, 4), KH)), class: "nf lo" }, g);
-  [[0, "nf"], [0.9, "nf lo"]].forEach(([b, cls]) => mk("path", { d: poly(ringAt(P, rrect(...kp(3.8 + b, 16 + b), ...kp(11.2 - b, 25 - b), 1.4 - b, 3), KH)), class: cls }, g));
+  mk("path", { d: poly(ringAt(P, rrect(...kp(14.1, 3.4), ...kp(35.3, 24.6), 2.4, 8), KH)), class: "nf lo" }, g);
+  [[0, "nf"], [0.9, "nf lo"]].forEach(([b, cls]) => mk("path", { d: poly(ringAt(P, rrect(...kp(3.8 + b, 16 + b), ...kp(11.2 - b, 25 - b), 1.4 - b, 6), KH)), class: cls }, g));
   const [nx, ny] = kp(7.4, 8.7);
-  mk("path", { d: poly(ringAt(P, rrect(nx - NR - 1, ny - NR - 1, nx + NR + 1, ny + NR + 1, NR + 1, 5), KH)), class: "nf lo" }, g);
+  mk("path", { d: poly(ringAt(P, rrect(nx - NR - 1, ny - NR - 1, nx + NR + 1, ny + NR + 1, NR + 1, 8), KH)), class: "nf lo" }, g);
   const items = [{ n: 0, x: nx, y: ny, top: KH + NH }];
   [[2, 0, 1], [1, 0, 0], [4, 1, 1], [3, 1, 0]].forEach(([n, row, col]) => {
     const [x, y] = kp(19.4 + row * PITCH, 19.3 - col * PITCH);
@@ -119,12 +119,12 @@ function mount({ stage, svg }, value) {
     it.drawn = NaN;
     it.up = 0;
     if (i) {
-      it.foot = rrect(it.x - h, it.y - h, it.x + h, it.y + h, 1.8, 4);
-      it.cap = rrect(it.x - t, it.y - t, it.x + t, it.y + t, 1.3, 4);
-      it.inner = rrect(it.x - t + 0.8, it.y - t + 0.8, it.x + t - 0.8, it.y + t - 0.8, 0.6, 4);
+      it.foot = rrect(it.x - h, it.y - h, it.x + h, it.y + h, 1.8, 8);
+      it.cap = rrect(it.x - t, it.y - t, it.x + t, it.y + t, 1.3, 8);
+      it.inner = rrect(it.x - t + 0.8, it.y - t + 0.8, it.x + t - 0.8, it.y + t - 0.8, 0.6, 6);
     } else {
-      it.ring = rrect(nx - NR, ny - NR, nx + NR, ny + NR, NR, 5);
-      it.inner = rrect(nx - NR + 0.9, ny - NR + 0.9, nx + NR - 0.9, ny + NR - 0.9, NR - 0.9, 5);
+      it.ring = rrect(nx - NR, ny - NR, nx + NR, ny + NR, NR, 8);
+      it.inner = rrect(nx - NR + 0.9, ny - NR + 0.9, nx + NR - 0.9, ny + NR - 0.9, NR - 0.9, 8);
       it.notch = flatDot(g, C, 0.85, "dot m");
     }
   });

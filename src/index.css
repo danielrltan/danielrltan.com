@@ -238,7 +238,7 @@ html.loading-active body {
   box-sizing: border-box;
   background: #fff;
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   outline: 2px solid transparent;
   outline-offset: 3px;
   text-decoration: none;
@@ -364,6 +364,8 @@ html:has(.navx-spill-root[data-open="true"]) .hud-top-backing {
 .portfolio-section a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+:where(.portfolio-section a:focus-visible) {
   border-radius: var(--radius-2xs);
 }
 

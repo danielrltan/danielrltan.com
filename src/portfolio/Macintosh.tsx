@@ -458,7 +458,7 @@ export function Macintosh() {
                     </svg>
                   </span>
                 </button>
-                <div id={panelId} className="mac-acc-panel" role="region">
+                <div id={panelId} className="mac-acc-panel" role="region" inert={!open}>
                   <div className="mac-acc-panel-inner">
                     {p.video && (
                       <button

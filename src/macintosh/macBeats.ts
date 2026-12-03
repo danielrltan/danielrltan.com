@@ -38,7 +38,7 @@ export const CRT_RADII = {
   frame: 26,
   panel: 19,
   row: 13,
-  thumb: 7,
+  thumb: 13,
 } as const;
 
 export const CRT_PIC_R = 0.1;
@@ -66,6 +66,8 @@ export function crtTexToQuad(u: number, v: number): [number, number] {
   }
   return [0.5 + cx, 0.5 + cy];
 }
+
+export const CRT_PIC_HALF = crtTexToQuad(1, 0.5)[0] - 0.5;
 
 export function crtTexRectToQuad(
   x: number,

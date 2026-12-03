@@ -300,7 +300,7 @@ function btnStyle(
     border: 0,
     padding: "10px 18px",
     borderRadius: "var(--radius-pill)",
-    ["cornerShape" as string]: "round",
+    ["cornerShape" as string]: "var(--corner-pill)",
     fontFamily: "var(--font-mono)",
     fontSize: 11,
     letterSpacing: 1.6,

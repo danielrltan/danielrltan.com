@@ -53,7 +53,8 @@ def material(name, srgb_hex, rough, metal=0.0, spec=0.5):
     """Base colour given as an sRGB hex (what you see); Blender/glTF store linear."""
     rgb = tuple(srgb_to_linear(int(srgb_hex[i:i + 2], 16) / 255) for i in (1, 3, 5))
     m = bpy.data.materials.new(name)
-    m.use_nodes = True
+    if bpy.app.version < (5, 0, 0):
+        m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
     bsdf.inputs["Roughness"].default_value = rough

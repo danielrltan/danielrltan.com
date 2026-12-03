@@ -102,12 +102,12 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-4);
-  padding: 3px 6px;
-  margin-left: -6px;
+  padding: 3px 11px;
+  margin-left: -11px;
   background: transparent;
   border: 0;
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--fs-body-lg);

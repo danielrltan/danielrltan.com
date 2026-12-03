@@ -459,6 +459,9 @@ html[data-about-covered] .render-frame {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
+.c-now .pill a:focus-visible {
+  outline-offset: 0;
+}
 @media (hover: hover) {
   .c-now .pill a:hover,
   .c-explore .big a:hover {

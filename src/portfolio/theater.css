@@ -172,7 +172,7 @@
   background: var(--accent, #ff4f00);
   border: 1px solid var(--accent, #ff4f00);
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   transition: background-color var(--t-fast, 180ms) ease, color var(--t-fast, 180ms) ease;
 }
 .theater-link-o {

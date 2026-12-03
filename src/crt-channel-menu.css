@@ -8,7 +8,7 @@
   background: #ffffff;
   color: var(--ink);
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   overflow: clip;
   outline: 2px solid transparent;
   outline-offset: 3px;
@@ -318,7 +318,7 @@
   position: relative;
   padding: 2px 4px;
   border-radius: var(--radius-pill);
-  corner-shape: round;
+  corner-shape: var(--corner-pill);
   background: none;
   border: none;
   box-shadow: none;
