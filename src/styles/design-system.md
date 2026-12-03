@@ -389,14 +389,19 @@ with `g2PillPath`, so it matches the DOM around it.
   `g2CornerTicks`, which strokes the rounded outline inside each corner box,
   so they bend with the corner like the theater ticks.
 - The CRT picture itself is masked with `g2RoundRect` in the screen shader
-  (radius `CRT_PIC_R`, 0.1 of the picture height, nested inside the 0.83in
-  glass corner), and the overlay is `CRT_OVERSCAN` (1.04) larger than
+  (radius `CRT_PIC_R`, 0.1 of the picture height, nested inside the 1.25in
+  n 4.5 glass corner), and the overlay is `CRT_OVERSCAN` (1.04) larger than
   `macSpec.picture` so the UI fills more of the glass. The mask is taken in
   quad space before the barrel term, with half size `CRT_PIC_HALF` (the quad
   position that the barrel maps onto the texture edge), so its edge midpoints
-  match the texture edge and its corners stay concentric with the glass
-  instead of being pulled in by the barrel. Outside the texture the sampler
-  clamps to the edge pixels, which are background.
+  match the texture edge and its corners are not pulled in by the barrel.
+  The masked picture sits inside the glass opening with a margin of 0.16in
+  at the sides, 0.32in at the top and bottom and about 0.19in on the corner
+  diagonal. Outside the texture the sampler clamps to the edge pixels, which
+  are background.
+- This picture mask is a separate layer from the glass mask mesh described
+  under **Macintosh** below: the shader mask clips the lit picture inside the
+  overlay, and the glass mask mesh fills the whole opening behind it.
 - Both desktop cameras fit the screen to the viewport's height and width.
   The landed list camera moves back from `DOLLY_Z_CLOSE` when the overscanned
   picture would fill more than `LANDED_FILL_W` (0.86) of the width; the detail
@@ -404,7 +409,9 @@ with `g2PillPath`, so it matches the DOM around it.
   `DETAIL_FILL_W` (0.92) of the overscanned width, whichever needs the longer
   distance. Landscape viewports wider than about 1.4:1 are unchanged; portrait
   desktop viewports (920 x 1000, 1024 x 1366) no longer clip the index column,
-  the dates, BACK or the CTA.
+  the dates, BACK or the CTA. Both fits measure the picture at the apex of
+  the domed glass. The picture edges sit 0.19 to 0.58in further back, so
+  they project slightly smaller and only add margin.
 - The shader bends the picture with a barrel term (`CRT_BARREL`, 0.12).
   `crtQuadToTex` and `crtTexToQuad` in `macBeats.ts` apply and invert it:
   the list hover test maps the pointer through it, and the DOM hotspots over
@@ -412,12 +419,23 @@ with `g2PillPath`, so it matches the DOM around it.
   are placed with `crtTexRectToQuad`, so hover, click and focus rings land
   on the drawn shapes. The close and link hotspots are pills with a
   `::before` that keeps the tap area at least 44 x 44 px.
+- On the domed glass, the screen rect that places those hotspots is a
+  least-squares fit over a 5 x 5 grid of projected dome points
+  (`RECT_FIT_STEPS`). A rect taken from the four projected corners is too
+  small, because the corners sag most and sit furthest from the camera. With
+  the fit, the hotspot edges sit within about 0 to 6 px of the drawn shapes at
+  detail zoom. The straight DOM boxes cannot follow the slight bow that the
+  dome gives the drawn shapes.
 - The projects.dir list layout lives in `crtListLayout` and is shared by the
   drawing and the hit test: the frame sits 2.4% / 3.5% in from the texture
   edge, rows start right under the prompt line, and row text, thumbnails,
   dates and the OPEN pill scale with the row height.
 - The phone site's Mac screen fades its picture with the same G2 distance
   (glass radius over glass height), so the image follows the squircle glass.
+  The fade is n 4 and the glass outline is n 4.5; at the 45 degree point the
+  fade sits about 0.02in inside the glass edge, which is not visible at phone
+  size. Its planar UV comes from the `screen` mesh bounding box, which is
+  exactly the opening, so the lip crops nothing.
 - The keypad "copied!" screen and the Mac logo cards: see **G2 geometry**
   below.
 
@@ -577,22 +595,50 @@ same code reproduces the old circular corners. Every bevel uses profile
 - `edges`: `exponent` 4, `cornerSegs` for every plan outline, `outer` 0.24in
   with `outerSegs` and `outerAngle` (the housing bevel, applied after the base
   recess cut and before the front cuts, arc outer miter), `rim` 0.035in with
-  `rimSegs` and `rimAngle` (bezel step, screen pocket and floppy slot, with
-  clamp overlap off), `weld`.
-- `bezel.r` 1.28in, `glass.r` 0.83in (the glass mesh is inset to 0.82in),
-  `floppy.r` 0.12in with `floppy.segs`.
+  `rimSegs` and `rimAngle` (floppy slot, with clamp overlap off), `weld`.
+- The front is flat to the edge bevel (`bezel.inset` and `bezel.depth` are
+  0), with no perimeter step. The floppy slot is cut in the flat front at
+  its earlier position, and the body size is unchanged.
+- CRT, after the classic 128K tube. `glass`: the visible opening is 7.9 x 6.0
+  with `r` 1.25in at `n` 4.5 (about a 0.61in circular corner). The `screen`
+  mesh is exactly that opening: a spherical cap of radius `sphereR` 20in whose
+  apex sits `recess` 0.2in behind the front, 0.43in deep at the top and bottom
+  midpoints, 0.59in at the side midpoints and 0.76in at the corners.
+  `crtSkirt` (MacScreen) carries the sphere on under the lip. The
+  `cornerSegs`, `edgeSegs` and `rings` counts set the glass tessellation.
+- `surround` (node `crtBezel`, MacBezel): lofted from offset rings of the
+  opening, `band` 0.4in wide face on. Section from the front: an n 4 G2 blend
+  (`blend` 0.14in), a straight slope of 54 to 67 degrees, an n 3 G2 nose
+  (`nose` 0.05in), then an underside that follows the dome `gap` 0.04in in
+  front of the glass for `underlap` 0.1in. The lip follows the dome, so the
+  gap is even all round. Normals are analytic.
+- The body hole for the surround is cut after the rim bevel and its hidden
+  walls are deleted; the front and `crtBezel` share their seam vertices.
+- `floppy.r` 0.12in with `floppy.segs`.
 - The MacBezel / MacBody split is at `normal.y < -sqrt(0.5)`, the 45 degree
   point of the rounded front edge. `harden_flat` sets exact normals on flat
   faces at the end.
-- `MacintoshScene.tsx` reads only the scale, body, bezel depth, glass size and
-  recess, picture size and screen centre. Keep `glass.w` and `glass.h`
-  unchanged or its dev-only screen-fit check warns.
+- `MacintoshScene.tsx` reads the scale, body, bezel depth, glass size,
+  recess, `r`, `n` and `sphereR`, picture size and screen centre. The CRT
+  overlay, the hit plane and the glass mask mesh are displaced onto the same
+  sphere. The glass mask is a domed n 4.5 G2 outline grown by `MASK_TUCK`
+  (0.06in), so its edge sits under the lip, between the glass and the lip
+  underside, and the lip hides it; it replaces the earlier flat rectangle.
+  The overlay and the glass mask add the same view-dependent sheen
+  (`crtSheen`), so the overlay blended over the mask does not add a second
+  sheen. `seamBus.crtLocal` measures the edge midpoints on the dome. The
+  dev-only screen-fit check compares the screen mesh with `glass.w`,
+  `glass.h` and the apex depth.
 - `MacintoshScene.tsx` and `src/phone/objects.ts` import the model as
   `./mac.glb?url`, like `keypad.glb`, so every build serves it from a
   content-hashed `/assets/mac-*.glb` URL that changes with the model. It used
   to sit in `public/` at a fixed URL cached for 24 hours, so a returning
-  visitor could get new CRT code (the picture mask nested in the 0.83in glass
-  corner) drawn on the old model.
+  visitor could get new CRT code drawn on the old model. The domed overlay
+  and glass mask line up only with the domed model, and the hashed URL keeps
+  the two in step.
+- The phone keeps the `screen` mesh name, a single primitive and the
+  MacScreen material for its picture shader, and recolours by material name,
+  so `crtBezel` (MacBezel) turns white with the rest of the case.
 - Known, underside only: where the housing bevel meets the base recess (the
   notch at the back of the base), Blender's arc miter leaves a small patch
   with a curvature jump, and the two bottom edges of the recess are strips of
@@ -616,12 +662,17 @@ same code reproduces the old circular corners. Every bevel uses profile
   below 0.396 of its radius, or the offset curve folds and normals flip.
   Blender's clamp overlap shrinks every bevel on an object to its smallest
   feature, so keep the keypad `rimBevel` at or below half the display recess
-  depth (0.0225) and the Mac `edges.rim` at or below half the bezel depth
-  (0.07in) and half the floppy slot height.
+  depth (0.0225) and the Mac `edges.rim` at or below half the floppy slot
+  height.
 - Check the exported meshes by node and material name: the keypad needs
   `github`, `linkedin`, `x`, `pinterest`, `knob` and a single-material
-  `display`, plus the `BrushedMetal` and `keycap` materials; the Mac needs the
-  `screen` mesh and the `MacBody` and `MacBezel` materials.
+  `display`, plus the `BrushedMetal` and `keycap` materials; the Mac needs a
+  single-primitive `screen` mesh, the `crtBezel` and `crtSkirt` nodes and
+  the `MacBody` and `MacBezel` materials.
+- The Mac script prints `MAC_MODEL` lines for the glass size and apex depth,
+  the lip depth and slope range, and three section probes (side midpoint,
+  top midpoint, corner). Compare those, the node list and the bounding box
+  after a change; another Blender version may not give the same bytes.
 - The keypad script removes the UV layers from the joined `frame` mesh before
   export: none of its materials (BrushedMetal, dark, orange) has a texture.
   That saved 100 KB and made the script byte-reproducible (the frame UVs
@@ -630,11 +681,13 @@ same code reproduces the old circular corners. Every bevel uses profile
 - Both scripts set `Material.use_nodes` only before Blender 5.0; from 5.0 on
   a new material always has a node tree, and 6.0 removes the property. The
   keypad script skips empty material slots when it looks up slots by name.
-- Size: `keypad.glb` is about 0.86 MB (540 KB gzip) and `mac.glb` about 154 KB
-  (83 KB gzip). Size levers, in order: drop UVs a mesh does not use, then
-  fewer segments, then 16-bit position quantization (`KHR_mesh_quantization`,
-  which GLTFLoader reads without a loader change; re-check the key dips and
-  the knob pivot after it).
+- Size: `keypad.glb` is about 0.86 MB (540 KB gzip) and `mac.glb` about 253 KB
+  (139 KB gzip). The Mac export already has no UVs; its size follows the
+  glass `cornerSegs`, `edgeSegs` and `rings` and the `surround` `blendSegs`,
+  `slopeSegs` and `noseSegs`. Size levers, in order: drop UVs a mesh does not
+  use, then fewer segments, then 16-bit position quantization
+  (`KHR_mesh_quantization`, which GLTFLoader reads without a loader change;
+  re-check the key dips and the knob pivot after it).
 
 ---
 
