@@ -126,25 +126,6 @@
   background: radial-gradient(farthest-side at 0 0, var(--bg-page) 62%, transparent);
   opacity: 0.92;
 }
-.recents-cross {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 50%;
-  width: 11px;
-  height: 11px;
-  margin: -5px 0 0 -5px;
-  pointer-events: none;
-}
-.recents-cross::before,
-.recents-cross::after {
-  content: "";
-  position: absolute;
-  background: var(--accent);
-}
-.recents-cross::before { left: 5px; top: 0; width: 1px; height: 11px; }
-.recents-cross::after { top: 5px; left: 0; width: 11px; height: 1px; }
-
 .recents-focus {
   position: fixed;
   inset: 0;

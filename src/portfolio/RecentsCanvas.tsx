@@ -117,7 +117,6 @@ declare global {
 export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef, irisRef, wakeRef }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const crossRef = useRef<HTMLDivElement>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const openRef = useRef<number | null>(null);
@@ -188,7 +187,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     let H = 0;
     let dpr = 1;
     let colW = 200;
-    let gap = 28;
+    let gap = 14;
     let cols: Col[] = [];
     let bg = "#eef0f3";
     let ghost = "#d8dade";
@@ -213,7 +212,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       cv!.height = Math.round(H * dpr);
       const phone = W < 600;
       colW = phone ? 124 : Math.round(Math.min(230, Math.max(170, W / 7.2)));
-      gap = phone ? 14 : 28;
+      gap = phone ? 7 : 14;
       const cs = getComputedStyle(wrap!);
       bg = cs.getPropertyValue("--bg-page").trim() || bg;
       ghost = cs.getPropertyValue("--bg-deep").trim() || ghost;
@@ -225,9 +224,8 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       cell = matches(MQ.compact) ? SEAM.irisCellPhone : SEAM.irisCell;
       gridCols = Math.ceil(W / cell);
       gridRows = Math.ceil(H / cell);
-      const xr = crossRef.current?.getBoundingClientRect();
-      seedX = xr && xr.width ? xr.left + xr.width / 2 - r.left : W / 2;
-      seedY = xr && xr.height ? xr.top + xr.height / 2 - r.top : H / 2;
+      seedX = W / 2;
+      seedY = H / 2;
       if (matches(MQ.compact)) {
         seedX = W / 2;
         seedY = Math.min(seedY, Math.round(window.innerHeight * 0.22));
@@ -247,7 +245,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
           const p = photos[i];
           const h = Math.round((colW * p.h) / p.w);
           items.push({ i, y, h });
-          y += h + gap + Math.round(rnd() * gap * 1.5);
+          y += h + gap;
         }
         const period = Math.max(y, 1);
         return { items, period, off: Math.round(rnd() * period), drift: 1 + (rnd() - 0.5) * 0.14 };
@@ -291,6 +289,22 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       if (irisOpen()) return false;
       setIris();
       return irisState(Math.floor(x / cell), Math.floor(y / cell)) !== 0;
+    }
+    let kbFocus = false;
+    function centreTarget(rects: Hit[]): Hit | undefined {
+      let best: Hit | undefined;
+      let bestD = Infinity;
+      for (const r of rects) {
+        const x = r.x + r.w / 2;
+        const y = r.y + r.h / 2;
+        if (coveredAt(x, y)) continue;
+        const d = Math.hypot(x - seedX, y - seedY);
+        if (d < bestD) {
+          bestD = d;
+          best = r;
+        }
+      }
+      return best;
     }
     const debug: RecentsDebug = {
       iris: 1,
@@ -373,7 +387,13 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx!.globalAlpha = 1;
       rectsRef.current = rects;
-      const hr = hoverKey && !dragging ? rects.find((r) => r.key === hoverKey) : undefined;
+      const hr = dragging
+        ? undefined
+        : hoverKey
+          ? rects.find((r) => r.key === hoverKey)
+          : kbFocus
+            ? centreTarget(rects)
+            : undefined;
       if (hr) {
         const hrR = hr.r ?? 0;
         ctx!.strokeStyle = accent;
@@ -657,6 +677,13 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       dirty = true;
       wake();
     };
+    const onFocusChange = () => {
+      const next = wrap!.matches(":focus-visible");
+      if (next === kbFocus) return;
+      kbFocus = next;
+      dirty = true;
+      wake();
+    };
     const onKey = (e: KeyboardEvent) => {
       if (openRef.current !== null) return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -669,18 +696,7 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         wake();
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        let best: Hit | null = null;
-        let bestD = Infinity;
-        for (const r of rectsRef.current) {
-          const cx = r.x + r.w / 2;
-          const cy = r.y + r.h / 2;
-          if (coveredAt(cx, cy)) continue;
-          const d = Math.hypot(cx - seedX, cy - seedY);
-          if (d < bestD) {
-            bestD = d;
-            best = r;
-          }
-        }
+        const best = centreTarget(rectsRef.current);
         if (best) {
           const box = wrap!.getBoundingClientRect();
           openFocus(best.i, { ...best, x: best.x + box.left, y: best.y + box.top });
@@ -696,6 +712,8 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
     wrap.addEventListener("pointerleave", onLeave);
     wrap.addEventListener("wheel", onWheel, { passive: false });
     wrap.addEventListener("keydown", onKey);
+    wrap.addEventListener("focus", onFocusChange);
+    wrap.addEventListener("blur", onFocusChange);
 
     return () => {
       cancelAnimationFrame(raf);
@@ -714,6 +732,8 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
       wrap.removeEventListener("pointerleave", onLeave);
       wrap.removeEventListener("wheel", onWheel);
       wrap.removeEventListener("keydown", onKey);
+      wrap.removeEventListener("focus", onFocusChange);
+      wrap.removeEventListener("blur", onFocusChange);
       if (ownsCursor) document.body.style.cursor = "";
       if (wakeRef.current === wake) wakeRef.current = null;
       wakeLoopRef.current = () => {};
@@ -781,12 +801,11 @@ export const RecentsCanvas = memo(function RecentsCanvas({ progressRef, panPxRef
         tabIndex={0}
         role="group"
         aria-roledescription="photo plane"
-        aria-label={`Recents: ${N || ""} photos on an endless plane. Drag or use the left and right arrow keys to pan; Enter opens the photo under the crosshair.`}
+        aria-label={`Recents: ${N || ""} photos on an endless plane. Drag or use the left and right arrow keys to pan; Enter opens the photo nearest the centre.`}
       >
         <canvas ref={canvasRef} aria-hidden />
       </div>
       <div className="recents-vignette" aria-hidden />
-      <div ref={crossRef} className="recents-cross" aria-hidden />
       {typeof document !== "undefined" &&
         createPortal(
           <div
