@@ -157,6 +157,20 @@ export type Insights = {
   sessionLen: KN[];
   screens: { screen: string; opens: number; ms: number }[];
   presses: { key: string; n: number }[];
+  invites?: Invites;
+};
+export type Invites = {
+  links: number;
+  copies: number;
+  posts: number;
+  opens: number;
+  openers: number;
+  joined: number;
+  blocked: number;
+  played: number;
+  coins: number;
+  allTime: { links: number; joined: number; played: number; waiting: number; coins: number };
+  daily: { day: string; opens: number; openers: number; joined: number; played: number; coins: number }[];
 };
 
 const INSIGHTS_API = `${PODDLE}/api/insights`;

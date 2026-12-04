@@ -5,7 +5,7 @@ import type { MapRow } from "./WorldMap";
 
 const WorldMap = lazy(() => import("./WorldMap"));
 
-const TABS = ["Live", "Players", "Play", "Audience", "Behaviour"] as const;
+const TABS = ["Live", "Players", "Play", "Audience", "Behaviour", "Invites"] as const;
 type Tab = (typeof TABS)[number];
 const DAYS = [7, 30, 90, 365] as const;
 type Days = (typeof DAYS)[number];
@@ -752,6 +752,67 @@ function BehaviourTab({ d }: { d: Ins }) {
   );
 }
 
+const INV_HINT = {
+  links: "Accounts whose invite link was made: Invite friends, or a phone's Friends view, opened for the first time.",
+  copies: "Presses of Copy invite, or of a phone's Invite button.",
+  posts: "Presses of the X post link.",
+  blocked: "Joins refused by the farming rules: the inviter's own browser, device or network.",
+  coins: "Gift coins given to both players, claimed or not.",
+  opened: "Different people each day who loaded an invite link. Crawlers and link previews are left out.",
+  joined: "New accounts made through an invite link, blocked ones left out.",
+  played: "Invited accounts that finished their first counted match. This is what pays both players.",
+  waiting: "Joined, first counted match not played yet.",
+};
+
+function InvitesTab({ d }: { d: Ins }) {
+  const v = d.invites;
+  if (!v)
+    return (
+      <div className="empty">
+        <p>No invite data</p>
+      </div>
+    );
+  const days = v.daily.map((x) => x.day);
+  const row = (name: string, hint: string, value: number, of?: number): BarRow => ({ key: name, label: <Hint text={of == null ? hint : `${hint} The percentage is of the row above.`}>{name}</Hint>, value, sub: of == null ? undefined : `${pct(value, of)}%` });
+  return (
+    <>
+      <Tiles
+        items={[
+          { label: "Links made", value: n0(v.links), hint: INV_HINT.links },
+          { label: "Copies", value: n0(v.copies), hint: INV_HINT.copies },
+          { label: "X posts", value: n0(v.posts), hint: INV_HINT.posts },
+          { label: "Blocked", value: n0(v.blocked), hint: INV_HINT.blocked },
+          { label: "Coins given", value: n0(v.coins), hint: INV_HINT.coins },
+          { label: "All-time coins", value: n0(v.allTime.coins), hint: INV_HINT.coins },
+        ]}
+      />
+      <div className="ins-cols two">
+        <Block title="Funnel">
+          <BarList rows={[row("Opened a link", INV_HINT.opened, v.openers), row("Joined", INV_HINT.joined, v.joined, v.openers), row("Played", INV_HINT.played, v.played, v.joined)]} />
+        </Block>
+        <Block title="All time">
+          <BarList
+            rows={[
+              row("Links made", INV_HINT.links, v.allTime.links),
+              row("Joined", INV_HINT.joined, v.allTime.joined),
+              row("Played", INV_HINT.played, v.allTime.played),
+              row("To play", INV_HINT.waiting, v.allTime.waiting),
+            ]}
+          />
+        </Block>
+      </div>
+      <div className="ins-cols two">
+        <Block title="Joined">
+          <DayChart days={days} series={[{ name: "Joined", color: "var(--blue)" }]} values={[v.daily.map((x) => x.joined)]} />
+        </Block>
+        <Block title="Played">
+          <DayChart days={days} series={[{ name: "Played", color: "var(--blue)" }]} values={[v.daily.map((x) => x.played)]} />
+        </Block>
+      </div>
+    </>
+  );
+}
+
 type Fetch<T> = { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; data: T };
 
 export function Insights({ tick, keyName, onKeys, onPlayer }: { tick: number; keyName: string; onKeys: () => void; onPlayer?: (name: string) => void }) {
@@ -909,6 +970,8 @@ function Static({ d, tab, segments, seg, onPick }: { d: Ins; tab: Tab; segments:
     <PlayTab d={d} />
   ) : tab === "Audience" ? (
     <AudienceTab d={d} segments={segments} seg={seg} onPick={onPick} />
+  ) : tab === "Invites" ? (
+    <InvitesTab d={d} />
   ) : (
     <BehaviourTab d={d} />
   );
@@ -933,5 +996,6 @@ function normalise(d: Partial<Ins>): Ins {
     sessionLen: d.sessionLen ?? [],
     screens: d.screens ?? [],
     presses: d.presses ?? [],
+    invites: d.invites,
   };
 }
