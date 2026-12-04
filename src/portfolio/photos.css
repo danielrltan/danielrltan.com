@@ -36,10 +36,10 @@
   margin: var(--hdr-num-gap) 0 0;
   font-family: var(--font-dot);
   font-weight: 700;
-  font-size: var(--hdr-title, clamp(48px, 13vw, 190px));
+  font-size: var(--hdr-title, clamp(40px, 10.5vw, 154px));
   line-height: 0.9;
   letter-spacing: 0.01em;
-  text-transform: none;
+  text-transform: uppercase;
   color: var(--hdr-ink, var(--ink));
   min-width: 0;
   overflow-wrap: break-word;
@@ -229,7 +229,7 @@
   }
   .portfolio-photos .other-gallery-title {
     margin-top: var(--hdr-num-gap-mobile);
-    font-size: var(--hdr-title-mobile, var(--hdr-title, clamp(48px, 13vw, 190px)));
+    font-size: var(--hdr-title-mobile, var(--hdr-title, clamp(40px, 10.5vw, 154px)));
   }
 }
 

@@ -4,10 +4,11 @@ import { HeroProps } from "./props";
 import { COMP_FRAG, FIELD_FRAG, QUAD_VERT, SIG_FRAG, SIG_VERT } from "./shaders";
 import { SIG_CENTER_Y, signatureBox, sigHeightFrac, type SigBox } from "./layout";
 import { eventsToStrokes, type SignatureData } from "../signatureGeometry";
+import { strokePieces, type StrokePiece } from "./path";
 
 const CELL_PX = 15;
 const TUBE_R = 0.05;
-const RADIAL = 20;
+const RADIAL = 32;
 const TIME_SCALE = 0.48;
 const DRAW_DELAY = 250;
 const SPOT_MARGIN = 0.5;
@@ -164,8 +165,8 @@ export class SignatureHero {
 
     this.camera.position.set(0, 0, 6);
     this.sigScene.add(this.group);
-    this.capGeom = new THREE.SphereGeometry(TUBE_R, RADIAL, 12);
-    this.strokes = this.raw.map((r, i) => this.buildStroke(r, i));
+    this.capGeom = new THREE.SphereGeometry(TUBE_R, RADIAL, 16);
+    this.strokes = this.raw.flatMap((r, i) => strokePieces(r, this.aspect, i).map((p) => this.buildStroke(p)));
     this.drawEnd = Math.max(0, ...this.strokes.map((s) => s.t1));
     this.setDraw(-1);
 
@@ -188,27 +189,16 @@ export class SignatureHero {
   }
   private readonly target = { u: 0, v: 0, tip: false, s: -1, f: 0 };
 
-  private buildStroke(raw: RawStroke, index: number): Stroke {
-    const A = this.aspect;
-    let pts = raw.map(([nx, ny, t]) => ({ p: new THREE.Vector3((nx - 0.5) * A, 0.5 - ny, 0), t }));
-    const kept = [pts[0]!];
-    for (const q of pts.slice(1)) if (q.p.distanceTo(kept[kept.length - 1]!.p) > 0.006) kept.push(q);
-    if (kept.length < 2) kept.push(pts[pts.length - 1]!);
-    pts = kept.map((q, i, a) => {
-      if (i === 0 || i === a.length - 1) return q;
-      const p = a[i - 1]!.p.clone().add(q.p.clone().multiplyScalar(2)).add(a[i + 1]!.p).multiplyScalar(0.25);
-      return { p, t: q.t };
-    });
-    pts.forEach((q) => (q.p.z = 0.012 * index));
-
-    const curve = new THREE.CatmullRomCurve3(pts.map((q) => q.p), false, "centripetal");
+  private buildStroke(piece: StrokePiece): Stroke {
+    const pts = piece.points;
+    const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
     const segments = Math.max(4, Math.ceil(curve.getLength() / 0.0065));
     const geom = new THREE.TubeGeometry(curve, segments, TUBE_R, RADIAL, false);
 
     const fr = [0];
-    for (let i = 1; i < pts.length; i++) fr.push(fr[i - 1]! + pts[i]!.p.distanceTo(pts[i - 1]!.p));
+    for (let i = 1; i < pts.length; i++) fr.push(fr[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!));
     const total = fr[fr.length - 1] || 1;
-    const times = pts.map((q) => q.t * TIME_SCALE);
+    const times = piece.times.map((t) => t * TIME_SCALE);
     const mesh = new THREE.Mesh(geom, this.sigMat);
     const head = new THREE.Mesh(this.capGeom, this.sigMat);
     const tail = new THREE.Mesh(this.capGeom, this.sigMat);
