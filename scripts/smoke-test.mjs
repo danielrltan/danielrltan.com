@@ -743,9 +743,15 @@ async function runAdminScenario(browser) {
   await page.goto(new globalThis.URL("/admin", base).toString(), { waitUntil: "load" });
   const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 7);
   check(ok, "/admin mounts the panel with its section menu");
-  await page.evaluate(() => { location.hash = "#sponsors"; });
-  const sp = await waitFor(page, () => !!document.querySelector("#sponsors") && location.hash === "#sponsors" && !document.querySelector("#sponsors")?.closest(".pane")?.hidden);
+  await page.evaluate(() => document.querySelector('nav.side a[href="/admin/sponsors"]').click());
+  const sp = await waitFor(page, () => !!document.querySelector("#sponsors") && location.pathname === "/admin/sponsors" && !document.querySelector("#sponsors")?.closest(".pane")?.hidden);
   check(sp, "/admin: the Sponsors section opens from the menu");
+  await page.goBack();
+  check(await waitFor(page, () => location.pathname !== "/admin/sponsors" && !!document.querySelector("#sponsors")?.closest(".pane")?.hidden), "/admin: Back leaves the Sponsors section");
+  await page.goto(new globalThis.URL("/admin/players/Dan/items", base).toString(), { waitUntil: "load" });
+  check(await waitFor(page, () => location.pathname === "/admin/players/Dan/items" && !!document.querySelector("nav.side .side-item.on")?.textContent?.includes("Players")), "/admin/players/<name>/<tab> opens the Players section and keeps its path");
+  await page.goto(new globalThis.URL("/admin#insights", base).toString(), { waitUntil: "load" });
+  check(await waitFor(page, () => location.pathname === "/admin/insights" && !location.hash), "/admin#insights (an old link) becomes /admin/insights");
   check(await page.evaluate(() => document.querySelector('meta[name="robots"]')?.getAttribute("content") === "noindex, nofollow"), "/admin is noindex");
   check(await page.evaluate(() => !document.querySelector('script[src*="rum.js"]')), "/admin loads no rum.js");
   check(errors.length === 0, `/admin: no page errors${errors.length ? ": " + errors.join(" | ") : ""}`);

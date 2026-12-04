@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, KeyRound, Mail, RotateCcw, Send, Trash2 } from "lucide-react";
 import { adminGet, adminPost, KeyError, lsGet } from "./data";
+import { nav, useHeld, useRoute } from "./route";
 
 type Pad = { view: string; orient: boolean; motion: boolean; rates: boolean; perm: string; at: number };
 type Diag = Record<string, string | number | boolean | Pad | undefined> & { pad?: Pad };
@@ -305,7 +306,9 @@ export function Support({
   const [filter, setFilter] = useState<Filter>("Open");
   const [data, setData] = useState<ListRes | null>(null);
   const [bad, setBad] = useState("");
-  const [sel, setSel] = useState<number | null>(null);
+  const r = useRoute();
+  const sel = useHeld(r[0] === "support", /^\d+$/.test(r[1] ?? "") ? Number(r[1]) : null);
+  const setSel = (id: number | null, replace = false) => nav(id == null ? ["support"] : ["support", String(id)], replace);
   const [poll, setPoll] = useState(0);
 
   const load = useCallback(async () => {
@@ -432,7 +435,7 @@ export function Support({
               keyVal={keyVal}
               onChange={patch}
               onGone={(id) => {
-                setSel(null);
+                setSel(null, true);
                 setData((d) => (d ? { ...d, items: d.items.filter((x) => x.id !== id) } : d));
                 load();
               }}

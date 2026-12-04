@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Camera, CameraOff, Eye, Headphones, Keyboard, KeyRound, Smartphone } from "lucide-react";
 import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
+import { nav, useRoute, useTab } from "./route";
 
 const WorldMap = lazy(() => import("./WorldMap"));
 
@@ -273,7 +274,7 @@ const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
 const CTL = { kb: [Keyboard, "Keyboard"], phone: [Smartphone, "Phone paddle"], airpod: [Headphones, "AirPod paddle"] } as const;
 
-function Seat({ p, side, onPlayer }: { p?: LivePlayer; side: "a" | "b"; onPlayer?: (name: string) => void }) {
+function Seat({ p, side }: { p?: LivePlayer; side: "a" | "b" }) {
   if (!p) return <div className={`seat ${side} waiting`}>Waiting</div>;
   const kind = p.ghost ? " ghost" : p.bot ? " bot" : p.name ? "" : " guest";
   const name = p.name;
@@ -281,8 +282,8 @@ function Seat({ p, side, onPlayer }: { p?: LivePlayer; side: "a" | "b"; onPlayer
   const cam = p.ctl !== "kb" && typeof p.cam === "boolean" ? p.cam : null;
   return (
     <div className={`seat ${side}${kind}`}>
-      {name && !p.bot && onPlayer ? (
-        <button className="seat-name" onClick={() => onPlayer(name)}>
+      {name && !p.bot ? (
+        <button className="seat-name" onClick={() => nav(["players", name])}>
           {name}
         </button>
       ) : (
@@ -309,7 +310,7 @@ function Seat({ p, side, onPlayer }: { p?: LivePlayer; side: "a" | "b"; onPlayer
   );
 }
 
-function LiveTab({ data, onPlayer }: { data: Live; onPlayer?: (name: string) => void }) {
+function LiveTab({ data }: { data: Live }) {
   const courts = data.courts ?? [];
   return (
     <>
@@ -331,13 +332,13 @@ function LiveTab({ data, onPlayer }: { data: Live; onPlayer?: (name: string) => 
             {courts.map((c, i) => (
               <div className="court" key={i}>
                 <span className="chip static">{mode(c.mode)}</span>
-                <Seat p={c.players[0]} side="a" onPlayer={onPlayer} />
+                <Seat p={c.players[0]} side="a" />
                 <div className="court-vs">
                   <b>{c.score?.[0] ?? 0}</b>
                   <i>vs</i>
                   <b>{c.score?.[1] ?? 0}</b>
                 </div>
-                <Seat p={c.players[1]} side="b" onPlayer={onPlayer} />
+                <Seat p={c.players[1]} side="b" />
                 <span className="court-time">{clock(c.secs)}</span>
                 <span className="court-watch" title="Watching">
                   <Eye size={13} />
@@ -815,11 +816,9 @@ function InvitesTab({ d }: { d: Ins }) {
 
 type Fetch<T> = { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; data: T };
 
-export function Insights({ tick, keyName, onKeys, onPlayer }: { tick: number; keyName: string; onKeys: () => void; onPlayer?: (name: string) => void }) {
-  const [tab, setTab] = useState<Tab>(() => {
-    const t = lsGet("stats.insTab") as Tab;
-    return TABS.includes(t) ? t : "Live";
-  });
+export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: string; onKeys: () => void }) {
+  const r = useRoute();
+  const [tab, setTab] = useTab(["insights"], r[0] === "insights" ? r[1] : undefined, TABS, "stats.insTab");
   const [days, setDays] = useState<Days>(() => {
     const v = Number(lsGet("stats.insDays"));
     return (DAYS as readonly number[]).includes(v) ? (v as Days) : 30;
@@ -906,7 +905,7 @@ export function Insights({ tick, keyName, onKeys, onPlayer }: { tick: number; ke
   } else if (state.status === "ok") {
     const sd = (segIns as { data?: Ins | "small" }).data;
     body = isLive ? (
-      <LiveTab data={(live as { data: Live }).data} onPlayer={onPlayer} />
+      <LiveTab data={(live as { data: Live }).data} />
     ) : useSeg && sd === "small" ? (
       <div className="empty">
         <p>Too few people</p>
@@ -939,10 +938,7 @@ export function Insights({ tick, keyName, onKeys, onPlayer }: { tick: number; ke
           <Seg
             value={tab}
             options={TABS}
-            onChange={(t) => {
-              setTab(t);
-              lsSet("stats.insTab", t);
-            }}
+            onChange={setTab}
           />
         </div>
         {whoTab && segKnown && <WhoSelect segments={segments} value={activeSeg} onChange={pick} />}

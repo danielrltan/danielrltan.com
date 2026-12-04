@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Check, Download, KeyRound, X } from "lucide-react";
 import { KeyError, lsGet, lsSet } from "./data";
 import { Tiles } from "./Insights";
+import { useRoute, useTab } from "./route";
 import { panelName } from "./sponsor/boards";
 import { aspectOf, drawFace } from "./sponsor/face";
 import { drawMat } from "./sponsor/mat";
@@ -821,7 +822,8 @@ type Got = { sp: SpData | null; bb: BbData | "off" | null; au: AuData | "off" | 
 
 export function Sponsors({ keyName, onKeys, tick }: { keyName: string; onKeys: () => void; tick?: number }) {
   const keyVal = lsGet(keyName);
-  const [tab, setTab] = useState<Tab>(() => ((TABS as readonly string[]).includes(lsGet("stats.spTab")) ? (lsGet("stats.spTab") as Tab) : "Bookings"));
+  const r = useRoute();
+  const [tab, setTab] = useTab(["sponsors"], r[0] === "sponsors" ? r[1] : undefined, TABS, "stats.spTab");
   const [got, setGot] = useState<Got>({ sp: null, bb: null, au: null, off: false, err: "" });
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef<Set<string> | null>(null);
@@ -936,7 +938,7 @@ export function Sponsors({ keyName, onKeys, tick }: { keyName: string; onKeys: (
         <h2>Sponsors</h2>
         {sp && (
           <div className="ins-tabs adm-subtabs">
-            <Seg value={tab} options={TABS.map((t) => [t, t] as const)} count={tabCount} onChange={(t) => (setTab(t), lsSet("stats.spTab", t))} />
+            <Seg value={tab} options={TABS.map((t) => [t, t] as const)} count={tabCount} onChange={setTab} />
           </div>
         )}
       </header>

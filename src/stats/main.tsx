@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState, type ReactNode } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity, ArrowUpRight, BarChart3, DollarSign, Gauge, Inbox, KeyRound, Megaphone, RefreshCw, Users, type LucideIcon } from "lucide-react";
 import { KeyError, loadPoddle, loadSite, lsGet, lsSet, type Day, type Row, type SiteStats } from "./data";
@@ -9,6 +9,7 @@ import { Payments } from "./Payments";
 import { Support, type SupportCounts } from "./Support";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
 import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
+import { href, nav, useRoute } from "./route";
 import "../styles/corners.css";
 import "./stats.css";
 
@@ -23,7 +24,7 @@ const PAGES: { id: string; name: string; icon: LucideIcon; range?: boolean }[] =
   { id: "traffic", name: "Traffic", icon: BarChart3, range: true },
   { id: "load", name: "Load", icon: Gauge, range: true },
 ];
-const pageOf = (h: string) => (PAGES.some((p) => p.id === h) ? h : "");
+const pageOf = (h?: string) => (PAGES.some((p) => p.id === h) ? h! : h === "codes" || h === "log" ? "players" : "");
 type Range = (typeof RANGES)[number];
 
 type SiteDef = {
@@ -258,29 +259,26 @@ function App() {
   });
   const [tick, setTick] = useState(0);
   const [keys, setKeys] = useState(() => !lsGet(KEY));
-  const [page, setPage] = useState(() => pageOf(location.hash.slice(1)) || pageOf(lsGet("stats.page")) || "support");
+  const route = useRoute();
+  const at = route.join("/");
+  const [first] = useState(() => pageOf(location.hash.slice(1)) || pageOf(lsGet("stats.page")) || "support");
+  const page = pageOf(route[0]) || first;
+  const last = useRef<Record<string, string[]>>({});
   const [seen, setSeen] = useState<Set<string>>(() => new Set([page]));
   const [counts, setCounts] = useState<SupportCounts | null>(null);
-  const [who, setWho] = useState<{ name: string } | null>(null);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const onKeys = useCallback(() => setKeys(true), []);
 
-  const go = useCallback((id: string) => {
-    setPage(id);
-    setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
-    lsSet("stats.page", id);
-    if (location.hash.slice(1) !== id) history.replaceState(null, "", `#${id}`);
+  const go = (id: string) => {
+    nav(last.current[id] ?? [id]);
     window.scrollTo({ top: 0 });
-  }, []);
+  };
   useEffect(() => {
-    if (location.hash.slice(1) !== page) history.replaceState(null, "", `#${page}`);
-    const on = () => {
-      const p = pageOf(location.hash.slice(1));
-      if (p) go(p);
-    };
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
-  }, []);
+    if (!pageOf(route[0])) return nav([page], true);
+    last.current[page] = route;
+    setSeen((s) => (s.has(page) ? s : new Set(s).add(page)));
+    lsSet("stats.page", page);
+  }, [at]);
   useEffect(() => {
     document.title = counts && counts.unread ? `(${counts.unread}) Admin` : "Admin";
   }, [counts]);
@@ -325,7 +323,7 @@ function App() {
           return (
             <a
               key={p.id}
-              href={`#${p.id}`}
+              href={href([p.id])}
               className={`side-item${page === p.id ? " on" : ""}`}
               aria-current={page === p.id ? "page" : undefined}
               onClick={(e) => {
@@ -342,19 +340,8 @@ function App() {
       </nav>
       <div className="panes">
         {view("support", <Support keyName={KEY} tick={tick} active={page === "support"} onKeys={onKeys} onCounts={setCounts} />)}
-        {view(
-          "insights",
-          <Insights
-            tick={tick}
-            keyName={KEY}
-            onKeys={onKeys}
-            onPlayer={(name) => {
-              setWho({ name });
-              go("players");
-            }}
-          />,
-        )}
-        {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} who={who} />)}
+        {view("insights", <Insights tick={tick} keyName={KEY} onKeys={onKeys} />)}
+        {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("payments", <Payments keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("sponsors", <Sponsors keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view(

@@ -10,7 +10,7 @@ const adminRoutes = (req: Req, res: Res, next: () => void) => {
     res.setHeader("Location", "/admin" + (query ? "?" + query : ""));
     return res.end();
   }
-  if (path === "/admin" || path === "/admin/") req.url = "/admin.html" + (query ? "?" + query : "");
+  if (path === "/admin" || path.startsWith("/admin/")) req.url = "/admin.html" + (query ? "?" + query : "");
   next();
 };
 

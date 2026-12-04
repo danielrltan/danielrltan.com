@@ -6,7 +6,6 @@ import {
   country,
   KeyError,
   lsGet,
-  lsSet,
   type AdminCode,
   type AdminHit,
   type AdminItem,
@@ -15,9 +14,9 @@ import {
   type AdminStats,
 } from "./data";
 import { Block, DayChart, HourOfDay, Seg, Tiles, dur } from "./Insights";
+import { nav, slug, useHeld, useRoute, useTab } from "./route";
 
 const TABS = ["Players", "Codes", "Log"] as const;
-type Tab = (typeof TABS)[number];
 
 const fmt = new Intl.NumberFormat("en");
 const n0 = (n: number | null | undefined) => fmt.format(n ?? 0);
@@ -289,7 +288,10 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<Action>("Coins");
-  const [sub, setSub] = useState<Sub>("Overview");
+  const r = useRoute();
+  const mine = r[0] === "players" && r[1] === name;
+  const sub: Sub = useHeld(mine, SUBS.find((x) => slug(x) === r[2]) ?? "Overview");
+  const setSub = (x: Sub) => nav(["players", name, ...(x === "Overview" ? [] : [slug(x)])]);
   const [actOpen, setActOpen] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
   const reload = useCallback(async () => {
@@ -694,12 +696,13 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
   );
 }
 
-function PlayersTab({ keyVal, items, who }: { keyVal: string; items: AdminItem[]; who?: { name: string } | null }) {
+function PlayersTab({ keyVal, items }: { keyVal: string; items: AdminItem[] }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<AdminHit[] | null>(null);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [sel, setSel] = useState("");
+  const r = useRoute();
+  const sel = useHeld(r[0] === "players", r[1] ?? "");
   const [err, setErr] = useState("");
   const seq = useRef(0);
   useEffect(() => {
@@ -729,13 +732,16 @@ function PlayersTab({ keyVal, items, who }: { keyVal: string; items: AdminItem[]
     return () => clearTimeout(t);
   }, [q, keyVal, open]);
 
-  const pick = (n: string) => {
+  const show = (n: string) => {
     seq.current++;
-    setSel(n);
     setQ(n);
     setOpen(false);
     setSearching(false);
   };
+  const pick = (n: string) => (show(n), nav(["players", n]));
+  useEffect(() => {
+    if (sel) show(sel);
+  }, [sel]);
   const clear = () => {
     seq.current++;
     setQ("");
@@ -744,9 +750,6 @@ function PlayersTab({ keyVal, items, who }: { keyVal: string; items: AdminItem[]
     setSearching(false);
     setErr("");
   };
-  useEffect(() => {
-    if (who) pick(who.name);
-  }, [who]);
 
   return (
     <>
@@ -787,14 +790,10 @@ function PlayersTab({ keyVal, items, who }: { keyVal: string; items: AdminItem[]
           name={sel}
           items={items}
           onGone={() => {
-            setSel("");
+            nav(["players"], true);
             clear();
           }}
-          onRenamed={(n) => {
-            setSel(n);
-            setQ(n);
-            setOpen(false);
-          }}
+          onRenamed={(n) => nav(["players", n], true)}
         />
       )}
     </>
@@ -998,15 +997,13 @@ function LogTab({ keyVal }: { keyVal: string }) {
   );
 }
 
-export function Admin({ keyName, onKeys, tick, who }: { keyName: string; onKeys: () => void; tick?: number; who?: { name: string } | null }) {
+export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () => void; tick?: number }) {
   const keyVal = lsGet(keyName);
-  const [tab, setTab] = useState<Tab>(() => (TABS as readonly string[]).includes(lsGet("stats.adminTab")) ? (lsGet("stats.adminTab") as Tab) : "Players");
+  const r = useRoute();
+  const [tab, setTab] = useTab([], r[0], TABS, "stats.adminTab");
   const [items, setItems] = useState<AdminItem[]>([]);
   const [bad, setBad] = useState("");
   const loaded = useRef("");
-  useEffect(() => {
-    if (who) setTab("Players");
-  }, [who]);
   useEffect(() => {
     if (!keyVal) return;
     let live = true;
@@ -1033,7 +1030,7 @@ export function Admin({ keyName, onKeys, tick, who }: { keyName: string; onKeys:
         </button>
       </div>
     );
-  } else if (tab === "Players") body = <PlayersTab keyVal={keyVal} items={items} who={who} />;
+  } else if (tab === "Players") body = <PlayersTab keyVal={keyVal} items={items} />;
   else if (tab === "Codes") body = <CodesTab keyVal={keyVal} items={items} />;
   else body = <LogTab keyVal={keyVal} />;
 
@@ -1045,10 +1042,7 @@ export function Admin({ keyName, onKeys, tick, who }: { keyName: string; onKeys:
           <Seg
             value={tab}
             options={TABS}
-            onChange={(t) => {
-              setTab(t);
-              lsSet("stats.adminTab", t);
-            }}
+            onChange={setTab}
           />
         </div>
       </header>
