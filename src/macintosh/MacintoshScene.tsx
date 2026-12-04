@@ -1001,7 +1001,6 @@ const CRT_HOT = "#ffd6a0";
 const CRT_ACCENT = "#ff4f00";
 const CRT_ACCENT_INK = "#0a0806";
 const CRT_PAPER = "#f4e6d0";
-const CRT_PAPER_DIM = "rgba(244, 230, 208, 0.62)";
 
 let DETAIL_CTA_WFRAC = 0;
 
@@ -1380,7 +1379,6 @@ function drawProjectDetail(
     if (by + lineH > blockBottom + 1) break;
     const remain = charsToShow - shown;
     if (remain <= 0) break;
-    ctx.fillStyle = li === blurbLines.length - 1 ? CRT_PAPER_DIM : CRT_PAPER;
     ctx.fillText(line.slice(0, Math.max(0, remain)), cX, by);
     shown += line.length + 1;
     by += lineH;

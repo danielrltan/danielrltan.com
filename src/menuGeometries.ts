@@ -54,6 +54,46 @@ function questionMark(): G2Solid[] {
   ];
 }
 
+type Vertex = [number, number, number];
+
+function arcVertices(cx: number, cy: number, rx: number, ry: number, from: number, to: number, steps: number): Vertex[] {
+  const step = ((to - from) * Math.PI) / 180 / steps;
+  const r = 0.5 * Math.min(rx, ry) * Math.abs(step);
+  return Array.from({ length: steps + 1 }, (_, i): Vertex => {
+    const a = (from * Math.PI) / 180 + step * i;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a), r];
+  });
+}
+
+const T = {
+  ear: { x: 0.5, y: 0.33, r: 0.155, hole: 0.075, holeY: 0.101, from: 132, to: -122, steps: 18, join: 0.045 },
+  bowl: { y: 0.28, rx: 0.4, ry: 0.42, from: -28, to: -78, steps: 8 },
+};
+
+function trophy(): G2Solid[] {
+  const { ear, bowl } = T;
+  const loop = arcVertices(ear.x, ear.y, ear.r, ear.r, ear.from, ear.to, ear.steps);
+  loop[0]![2] = ear.join;
+  loop[loop.length - 1]![2] = ear.join;
+  const right: Vertex[] = [
+    [0.4, 0.58, 0.12],
+    ...loop,
+    ...arcVertices(0, bowl.y, bowl.rx, bowl.ry, bowl.from, bowl.to, bowl.steps),
+    [0.07, -0.16, 0.05],
+    [0.07, -0.3, 0.05],
+    [0.22, -0.38, 0.1],
+    [0.28, -0.58, 0.13],
+  ];
+  const ring = [...right.slice().reverse(), ...right.map(([x, y, r]): Vertex => [-x, y, r])];
+  const hole = (x: number) => g2Superellipse(x, ear.y, ear.hole, ear.holeY, { n: 2, segs: 8, hole: true });
+  return [
+    {
+      outer: g2Outline(ring.map(([x, y]): [number, number] => [x, y]), ring.map(([, , r]) => r), O),
+      holes: [hole(ear.x), hole(-ear.x)],
+    },
+  ];
+}
+
 const ICON_SOLIDS: ReadonlyArray<() => G2Solid[]> = [
   () => [
     {
@@ -85,19 +125,7 @@ const ICON_SOLIDS: ReadonlyArray<() => G2Solid[]> = [
     },
   ],
   () => [{ outer: g2Outline([[-0.4, 0.5], [0.56, 0], [-0.4, -0.5]], 0.2, O) }],
-  () => [
-    {
-      outer: g2Outline(
-        [
-          [-0.26, -0.52], [0.26, -0.52], [0.26, -0.35], [0.08, -0.24], [0.08, -0.04], [0.29, -0.04], [0.36, 0.2], [0.55, 0.2], [0.55, 0.56],
-          [-0.55, 0.56], [-0.55, 0.2], [-0.36, 0.2], [-0.29, -0.04], [-0.08, -0.04], [-0.08, -0.24], [-0.26, -0.35],
-        ],
-        [RS, RS, 0.08, 0.07, 0.05, 0.16, 0.03, 0.14, 0.17, 0.17, 0.14, 0.03, 0.16, 0.05, 0.07, 0.08],
-        O,
-      ),
-      holes: [g2RoundRect(0.35, 0.28, 0.12, 0.16, [0.02, 0.06, 0.06, 0.02], H), g2RoundRect(-0.47, 0.28, 0.12, 0.16, [0.06, 0.02, 0.02, 0.06], H)],
-    },
-  ],
+  trophy,
   () => [
     {
       outer: g2Outline(
