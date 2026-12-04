@@ -130,6 +130,14 @@ fallback face.
 Section headers share `--hdr-num` (the tiny section number) and
 `--hdr-title` (the giant pixel wordmark), set in `sections.css`.
 
+Section headings are set in capitals (owner, 2026-12-04) with
+`text-transform: uppercase`, so the markup and accessible names stay in
+sentence case. Offbit Dot capitals are about 20% wider than its lowercase, so
+`--hdr-title` is `clamp(40px, 10.5vw, 154px)` and `--hdr-title-mobile`
+`clamp(34px, 10.4vw, 53px)`: the headings that use them keep the width they had
+in lowercase. Projects, Experience and The trophy wall keep their own sizes
+and are wider than before.
+
 **HUD micro-scale:** `--text-base` 12.
 
 **Labels: no tracked all-caps sans.** The owner rejected small uppercase,

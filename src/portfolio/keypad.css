@@ -88,7 +88,8 @@
   }
   .keypad-section .keypad-mtitle {
     margin: 0;
-    font-size: var(--hdr-title-mobile, var(--hdr-title, clamp(48px, 13vw, 190px)));
+    text-transform: uppercase;
+    font-size: var(--hdr-title-mobile, var(--hdr-title, clamp(40px, 10.5vw, 154px)));
   }
 
   .keypad-section .keypad-email {

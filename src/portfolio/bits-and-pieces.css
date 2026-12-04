@@ -59,6 +59,7 @@
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 0.9;
+  text-transform: uppercase;
   margin: 0;
   color: var(--hdr-ink, var(--ink));
   min-width: 0;
@@ -67,7 +68,7 @@
   text-wrap: balance;
 }
 .portfolio-bp .bp-title {
-  font-size: var(--hdr-title, clamp(48px, 13vw, 190px));
+  font-size: var(--hdr-title, clamp(40px, 10.5vw, 154px));
 }
 
 .bp-blurb {
@@ -497,7 +498,7 @@
   font-size: clamp(44px, 7.4vw, 120px);
   line-height: 0.9;
   letter-spacing: 0;
-  text-transform: none;
+  text-transform: uppercase;
   color: var(--ink);
 }
 .portfolio-bp.is-podium .bp-stats {

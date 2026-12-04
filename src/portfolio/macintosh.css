@@ -147,6 +147,7 @@
   font-size: clamp(40px, 6.2vw, 92px);
   margin: var(--hdr-num-gap) 0 0;
   line-height: 0.9;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -262,7 +263,7 @@
     font-size: var(--hdr-num-mobile, clamp(13px, 3.4vw, 18px));
   }
   .portfolio-mac h2 {
-    font-size: var(--hdr-title-mobile, clamp(40px, 12.5vw, 64px));
+    font-size: var(--hdr-title-mobile, clamp(34px, 10.4vw, 53px));
     margin-top: var(--hdr-num-gap-mobile);
     white-space: normal;
     overflow-wrap: normal;
