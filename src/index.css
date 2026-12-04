@@ -14,14 +14,14 @@
 }
 @font-face {
   font-family: "Offbit Dot";
-  src: url("/fonts/offbit/OffBit-DotBold.woff2?v=wide") format("woff2");
+  src: url("/fonts/offbit/OffBit-DotBold.woff2?v=dot2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Offbit Dot";
-  src: url("/fonts/offbit/OffBit-Dot.woff2?v=wide") format("woff2");
+  src: url("/fonts/offbit/OffBit-Dot.woff2?v=dot2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;

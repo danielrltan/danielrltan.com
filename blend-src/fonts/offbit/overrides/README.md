@@ -4,6 +4,9 @@
 bitmap given here. Every `*.json` file in this folder is read, in file name order. If two entries name the same face
 and glyph, the later one wins.
 
+`coarse.json` is not a `wide.py` override. It holds the Offbit Dot lattice bitmaps that `coarse.py` reads (described
+in `../README.md`) under a `lattice` key, so `wide.py`, which reads only `glyphs` lists, skips it.
+
 ## File format
 
 A file is either a JSON list of entries or an object with a `glyphs` list:
