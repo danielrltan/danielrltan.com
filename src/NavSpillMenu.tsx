@@ -101,8 +101,9 @@ const MENU_DPR: [number, number] = [1, 1.5];
 const menuDpr = (): number | [number, number] => (matches(MQ.touchPrimary) ? 1 : MENU_DPR);
 
 const BALL_R = 0.6;
-const BALL_FROM = 0.22;
-const BALL_TO = 0.78;
+const BALL_FROM = 0.3;
+const BALL_TO = 0.92;
+const SMEAR_MAX = 0.22;
 const ballGeometry = new THREE.SphereGeometry(1, 40, 28);
 
 const DRIFT_KICK = -1.1;
@@ -256,14 +257,14 @@ function SpillObject({
     posEntry.mesh = m;
 
     const speed = Math.hypot(vx, vy);
-    const smearTarget = reduced ? 0 : Math.min(0.85, speed * 0.1);
+    const smearTarget = reduced ? 0 : Math.min(SMEAR_MAX, speed * 0.06);
     smearRef.current += (smearTarget - smearRef.current) * (1 - Math.exp(-dtc * 18));
     const s = smearRef.current;
     const rt = clamp01((p - 0.35) / 0.65);
     const rightWeight = rt * rt * (3 - 2 * rt);
     sgrp.rotation.z = slotAngle * (1 - rightWeight);
     const sr = s * (1 - round);
-    sgrp.scale.set(1 + sr * 1.7, 1 / (1 + sr * 0.95), 1);
+    sgrp.scale.set(1 + sr, 1 / (1 + sr * 0.5), 1);
 
     const ua = material.uniforms.uActive!;
     const tgt = active ? 1 : armRef.current ? 0.22 : 0;
