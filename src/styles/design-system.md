@@ -79,7 +79,7 @@ Small accent text uses `--accent-text` (accent mixed 66% toward ink,
 | `--font-display` | Zalando Sans SemiExpanded | Headings, the loader count |
 | `--font-body` | Zalando Sans SemiExpanded | Body copy (owner, 2026-12-01) |
 | `--font-mono` | Zalando Sans SemiExpanded (no monospace face; tabular-nums on digit-only runs) | HUD labels, meta, tags |
-| `--font-dot` | Offbit Dot | Hero name, section markers (loud, sparing) |
+| `--font-dot` | Offbit Dot | Section headings, About banner and name, work years (700 only) |
 | `--font-pixel` | Offbit (solid) | Retro feel without dot rendering |
 
 Zalando Sans SemiExpanded is the only sans on the public site. The admin page
@@ -92,10 +92,18 @@ large totals and stat tiles at 700, which the browser synthesises (owner,
 retired the earlier display sans (2026-12-01); no stack names it, not even as
 a fallback.
 
-Offbit and Offbit Dot are served as a wide cut redrawn on a square pixel grid
-(`blend-src/fonts/offbit/wide.py`), so dots stay round and pixels square while
-the proportions sit close to the body face. Glyph bottoms sit 0.07em above the
-baseline and cap tops at 0.63em, the same place as the earlier 80% squash.
+Offbit is served as a wide cut redrawn on a square pixel grid
+(`blend-src/fonts/offbit/wide.py`), so pixels stay square while the proportions
+sit close to the body face. Offbit Dot starts from the same cut and is redrawn
+by `coarse.py` in the same folder on a coarser lattice, so the dots read as
+dots at heading sizes: one round dot per point of an 80-unit lattice (0.08em,
+against 0.043em in the wide cut). At weight 700, the only weight the site
+sets, dots are 0.08em across and touch their neighbours; at 400 they are
+0.0656em on the same centres. In Offbit and in Offbit Dot at 700, glyph
+bottoms sit 0.07em above the baseline and cap tops at 0.63em, the same place as
+the earlier 80% squash, so cap top and baseline placement are unchanged; the
+smaller 400 dots sit 0.007em inside those lines. The Offbit Dot x-height is
+0.47em (0.50em in Offbit) and its descenders reach 0.09em below the baseline.
 Centre Offbit in boxes as before; when bottom-aligning it to a rule or to other
 text, offset it by `.07em` of its own size (see `.ph-ctr` in
 `src/phone/phone.css`).
