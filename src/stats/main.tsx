@@ -261,6 +261,7 @@ function App() {
   const [page, setPage] = useState(() => pageOf(location.hash.slice(1)) || pageOf(lsGet("stats.page")) || "support");
   const [seen, setSeen] = useState<Set<string>>(() => new Set([page]));
   const [counts, setCounts] = useState<SupportCounts | null>(null);
+  const [who, setWho] = useState<{ name: string } | null>(null);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const onKeys = useCallback(() => setKeys(true), []);
 
@@ -341,8 +342,19 @@ function App() {
       </nav>
       <div className="panes">
         {view("support", <Support keyName={KEY} tick={tick} active={page === "support"} onKeys={onKeys} onCounts={setCounts} />)}
-        {view("insights", <Insights tick={tick} keyName={KEY} onKeys={onKeys} />)}
-        {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} />)}
+        {view(
+          "insights",
+          <Insights
+            tick={tick}
+            keyName={KEY}
+            onKeys={onKeys}
+            onPlayer={(name) => {
+              setWho({ name });
+              go("players");
+            }}
+          />,
+        )}
+        {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} who={who} />)}
         {view("payments", <Payments keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("sponsors", <Sponsors keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view(

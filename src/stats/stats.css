@@ -1072,30 +1072,27 @@ h1 {
 }
 .courts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  gap: 10px;
-}
-.court {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
 }
-.court-meta {
-  display: flex;
-  flex-wrap: wrap;
+.court {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto minmax(0, 1fr) 44px 40px;
   align-items: center;
-  gap: 6px 12px;
+  gap: 4px 12px;
+  min-width: 0;
+  padding: 6px 12px;
 }
-.court-time {
-  margin-left: auto;
+.court + .court {
+  border-top: 1px solid var(--border);
+}
+.court > .chip {
+  justify-self: start;
 }
 .court-time,
 .court-watch {
+  justify-self: end;
   font-family: var(--mono);
   font-size: 13px;
   color: var(--muted);
@@ -1104,12 +1101,6 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-.court-match {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
-  gap: 8px;
 }
 .court-vs {
   display: flex;
@@ -1120,7 +1111,7 @@ h1 {
 .court-vs b {
   min-width: 1.3em;
   text-align: center;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -1134,18 +1125,11 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  align-content: center;
-  gap: 4px 6px;
+  gap: 2px 8px;
   min-width: 0;
-  min-height: 42px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: max(var(--radius-xs), calc(var(--radius-md) - 13px));
-  background: var(--hover);
 }
-.seat.b {
-  justify-content: flex-end;
-  text-align: right;
+.seat.a {
+  flex-direction: row-reverse;
 }
 .seat-name {
   min-width: 0;
@@ -1153,45 +1137,66 @@ h1 {
   font-weight: 500;
   color: var(--text);
 }
-.seat.guest .seat-name {
+button.seat-name {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  text-align: inherit;
+  cursor: pointer;
+}
+button.seat-name:hover,
+button.seat-name:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.seat.guest .seat-name,
+.seat.waiting {
   font-weight: 400;
   color: var(--faint);
 }
-.seat.bot {
-  border-color: rgba(255, 179, 71, 0.4);
-  background: rgba(255, 179, 71, 0.07);
+.seat.bot .seat-name {
+  color: #ffb347;
 }
-.seat.ghost {
-  border-color: rgba(201, 167, 255, 0.4);
-  background: rgba(201, 167, 255, 0.07);
+.seat.ghost .seat-name {
+  color: #c9a7ff;
 }
-.seat.empty {
-  justify-content: center;
-  border-style: dashed;
-  background: none;
-  font-size: 13px;
+.seat-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.seat-ctl span {
+  display: inline-flex;
+}
+.seat-ctl .off {
   color: var(--faint);
 }
 @media (max-width: 640px) {
   .court {
-    padding: 10px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "mode time watch" "a vs b";
   }
-  .court-match {
-    gap: 6px;
+  .court > .chip {
+    grid-area: mode;
+  }
+  .court-time {
+    grid-area: time;
+    justify-self: center;
+  }
+  .court-watch {
+    grid-area: watch;
+  }
+  .seat.a {
+    grid-area: a;
   }
   .court-vs {
-    gap: 4px;
+    grid-area: vs;
   }
-  .court-vs b {
-    min-width: 1em;
-    font-size: 16px;
-  }
-  .seat {
-    padding: 6px 8px;
-  }
-  .seat .chip.static {
-    padding: 1px 6px;
-    font-size: 11px;
+  .seat.b {
+    grid-area: b;
   }
 }
 .chip.static {

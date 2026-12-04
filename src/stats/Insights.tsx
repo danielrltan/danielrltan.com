@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Eye, KeyRound } from "lucide-react";
+import { Camera, CameraOff, Eye, Headphones, Keyboard, KeyRound, Smartphone } from "lucide-react";
 import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
 
@@ -271,20 +271,45 @@ export function Seg<T extends string | number>({ value, options, onChange, label
 const MODES: Record<string, string> = { human: "Human", bot: "Matt", ghost: "Ghost", tour: "Tournament", tourbot: "Tournament Matt" };
 const mode = (m: string) => MODES[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
-function Seat({ p, side }: { p?: LivePlayer; side: "a" | "b" }) {
-  if (!p) return <div className={`seat ${side} empty`}>Waiting</div>;
+const CTL = { kb: [Keyboard, "Keyboard"], phone: [Smartphone, "Phone paddle"], airpod: [Headphones, "AirPod paddle"] } as const;
+
+function Seat({ p, side, onPlayer }: { p?: LivePlayer; side: "a" | "b"; onPlayer?: (name: string) => void }) {
+  if (!p) return <div className={`seat ${side} waiting`}>Waiting</div>;
   const kind = p.ghost ? " ghost" : p.bot ? " bot" : p.name ? "" : " guest";
+  const name = p.name;
+  const [Ctl, ctl] = (p.ctl && CTL[p.ctl]) || [];
+  const cam = p.ctl !== "kb" && typeof p.cam === "boolean" ? p.cam : null;
   return (
     <div className={`seat ${side}${kind}`}>
-      <span className="seat-name">{p.name ?? "Guest"}</span>
-      {p.bot && !p.ghost && !/matt/i.test(p.name ?? "") && <span className="chip static bot">Matt</span>}
+      {name && !p.bot && onPlayer ? (
+        <button className="seat-name" onClick={() => onPlayer(name)}>
+          {name}
+        </button>
+      ) : (
+        <span className="seat-name">{name ?? "Guest"}</span>
+      )}
+      {p.bot && !p.ghost && !/matt/i.test(name ?? "") && <span className="chip static bot">Matt</span>}
       {p.ghost && <span className="chip static ghost-seat">Ghost</span>}
       {p.status && <span className={`chip static st-${p.status}`}>{p.status}</span>}
+      {(Ctl || cam != null) && (
+        <span className="seat-ctl">
+          {Ctl && (
+            <span title={ctl} aria-label={ctl} role="img">
+              <Ctl size={14} />
+            </span>
+          )}
+          {cam != null && (
+            <span className={cam ? "" : "off"} title={cam ? "Camera on" : "No camera"} aria-label={cam ? "Camera on" : "No camera"} role="img">
+              {cam ? <Camera size={14} /> : <CameraOff size={14} />}
+            </span>
+          )}
+        </span>
+      )}
     </div>
   );
 }
 
-function LiveTab({ data }: { data: Live }) {
+function LiveTab({ data, onPlayer }: { data: Live; onPlayer?: (name: string) => void }) {
   const courts = data.courts ?? [];
   return (
     <>
@@ -305,23 +330,19 @@ function LiveTab({ data }: { data: Live }) {
           <div className="courts">
             {courts.map((c, i) => (
               <div className="court" key={i}>
-                <div className="court-meta">
-                  <span className="chip static">{mode(c.mode)}</span>
-                  <span className="court-time">{clock(c.secs)}</span>
-                  <span className="court-watch" title="Watching">
-                    <Eye size={13} />
-                    {c.watchers}
-                  </span>
+                <span className="chip static">{mode(c.mode)}</span>
+                <Seat p={c.players[0]} side="a" onPlayer={onPlayer} />
+                <div className="court-vs">
+                  <b>{c.score?.[0] ?? 0}</b>
+                  <i>vs</i>
+                  <b>{c.score?.[1] ?? 0}</b>
                 </div>
-                <div className="court-match">
-                  <Seat p={c.players[0]} side="a" />
-                  <div className="court-vs">
-                    <b>{c.score?.[0] ?? 0}</b>
-                    <i>vs</i>
-                    <b>{c.score?.[1] ?? 0}</b>
-                  </div>
-                  <Seat p={c.players[1]} side="b" />
-                </div>
+                <Seat p={c.players[1]} side="b" onPlayer={onPlayer} />
+                <span className="court-time">{clock(c.secs)}</span>
+                <span className="court-watch" title="Watching">
+                  <Eye size={13} />
+                  {c.watchers}
+                </span>
               </div>
             ))}
           </div>
@@ -733,7 +754,7 @@ function BehaviourTab({ d }: { d: Ins }) {
 
 type Fetch<T> = { status: "loading" } | { status: "error"; key: boolean; msg: string } | { status: "ok"; data: T };
 
-export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: string; onKeys: () => void }) {
+export function Insights({ tick, keyName, onKeys, onPlayer }: { tick: number; keyName: string; onKeys: () => void; onPlayer?: (name: string) => void }) {
   const [tab, setTab] = useState<Tab>(() => {
     const t = lsGet("stats.insTab") as Tab;
     return TABS.includes(t) ? t : "Live";
@@ -824,7 +845,7 @@ export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: str
   } else if (state.status === "ok") {
     const sd = (segIns as { data?: Ins | "small" }).data;
     body = isLive ? (
-      <LiveTab data={(live as { data: Live }).data} />
+      <LiveTab data={(live as { data: Live }).data} onPlayer={onPlayer} />
     ) : useSeg && sd === "small" ? (
       <div className="empty">
         <p>Too few people</p>

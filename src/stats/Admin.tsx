@@ -694,7 +694,7 @@ function Profile({ keyVal, name, items, onGone, onRenamed }: { keyVal: string; n
   );
 }
 
-function PlayersTab({ keyVal, items }: { keyVal: string; items: AdminItem[] }) {
+function PlayersTab({ keyVal, items, who }: { keyVal: string; items: AdminItem[]; who?: { name: string } | null }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<AdminHit[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -744,6 +744,9 @@ function PlayersTab({ keyVal, items }: { keyVal: string; items: AdminItem[] }) {
     setSearching(false);
     setErr("");
   };
+  useEffect(() => {
+    if (who) pick(who.name);
+  }, [who]);
 
   return (
     <>
@@ -995,12 +998,15 @@ function LogTab({ keyVal }: { keyVal: string }) {
   );
 }
 
-export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () => void; tick?: number }) {
+export function Admin({ keyName, onKeys, tick, who }: { keyName: string; onKeys: () => void; tick?: number; who?: { name: string } | null }) {
   const keyVal = lsGet(keyName);
   const [tab, setTab] = useState<Tab>(() => (TABS as readonly string[]).includes(lsGet("stats.adminTab")) ? (lsGet("stats.adminTab") as Tab) : "Players");
   const [items, setItems] = useState<AdminItem[]>([]);
   const [bad, setBad] = useState("");
   const loaded = useRef("");
+  useEffect(() => {
+    if (who) setTab("Players");
+  }, [who]);
   useEffect(() => {
     if (!keyVal) return;
     let live = true;
@@ -1027,7 +1033,7 @@ export function Admin({ keyName, onKeys, tick }: { keyName: string; onKeys: () =
         </button>
       </div>
     );
-  } else if (tab === "Players") body = <PlayersTab keyVal={keyVal} items={items} />;
+  } else if (tab === "Players") body = <PlayersTab keyVal={keyVal} items={items} who={who} />;
   else if (tab === "Codes") body = <CodesTab keyVal={keyVal} items={items} />;
   else body = <LogTab keyVal={keyVal} />;
 
