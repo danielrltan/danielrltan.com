@@ -6,7 +6,7 @@ import { SECTION_REGISTRY } from "./sectionRegistry";
 import { useIsMobile } from "./useIsMobile";
 import { jumpToSection, lockScroll, unlockScroll } from "./scroll";
 import { DUR, MQ, ease, matches, reducedMotion, toMs } from "./motion";
-import { clamp01 } from "./math";
+import { clamp01, smoothstep } from "./math";
 import { MercuryAura, pickTarget, type AuraTarget } from "./MercuryAura";
 import type { CursorState } from "./cursorBlob";
 import { getMenuGeometry, warmMenuGeometries } from "./menuGeometries";
@@ -92,13 +92,18 @@ const SPILL_ORIGIN = new THREE.Vector3(0, 0, 0.6);
 
 const SPILL_LEAD_MS = 160;
 const SPILL_S = 0.45;
-const RETRACT_S = 0.38;
+const RETRACT_S = 0.5;
 const RETRACT_MS = toMs(RETRACT_S);
 const SCRIM_FADE_MS = toMs(DUR.fast);
-const CLOSE_FADE_AT_MS = 280;
+const CLOSE_FADE_AT_MS = 400;
 const UNMOUNT_PAD_MS = 20;
 const MENU_DPR: [number, number] = [1, 1.5];
 const menuDpr = (): number | [number, number] => (matches(MQ.touchPrimary) ? 1 : MENU_DPR);
+
+const BALL_R = 0.6;
+const BALL_FROM = 0.22;
+const BALL_TO = 0.78;
+const ballGeometry = new THREE.SphereGeometry(1, 40, 28);
 
 const DRIFT_KICK = -1.1;
 const DRIFT_DECAY = 9;
@@ -138,6 +143,7 @@ function SpillObject({
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
+  const ballRef = useRef<THREE.Mesh>(null);
   const labelRef = useRef<HTMLButtonElement>(null);
   const armRef = useRef(armed);
   armRef.current = armed;
@@ -176,8 +182,9 @@ function SpillObject({
   useFrame((_, dt) => {
     const g = groupRef.current;
     const m = meshRef.current;
+    const ball = ballRef.current;
     const sgrp = stretchRef.current;
-    if (!g || !m || !sgrp) return;
+    if (!g || !m || !ball || !sgrp) return;
     const now = performance.now();
     const dtc = Math.min(dt, 0.05);
     let p: number;
@@ -189,7 +196,7 @@ function SpillObject({
       const openT = (closeMsRef.current - startMsRef.current) / 1000 / SPILL_S;
       const pAtClose = Number.isFinite(openT) ? ease.outQuart(clamp01(openT)) : 0;
       const ce = (now - closeMsRef.current) / 1000;
-      p = pAtClose * (1 - ease.inCubic(clamp01(ce / RETRACT_S)));
+      p = pAtClose * (1 - ease.inOutCubic(clamp01(ce / RETRACT_S)));
       radFrac = clamp01(p);
     } else {
       const tRaw = clamp01((now - startMsRef.current) / 1000 / SPILL_S);
@@ -234,9 +241,15 @@ function SpillObject({
     m.rotation.set(REST_PITCH + tiltX + swayX, REST_YAW + tiltY + swayY, 0);
     const hoverMul = armRef.current ? 1.54 : 1.0;
     const breath = 1 + Math.sin(tNow * 1.15 + index * 1.7) * 0.035 * idle;
-    const targetScale = ICON_SIZE * objScale * clamp01(p) * hoverMul * breath;
+    const targetScale = ICON_SIZE * objScale * Math.sqrt(clamp01(p)) * hoverMul * breath;
     scaleRef.current += (targetScale - scaleRef.current) * (1 - Math.exp(-dtc * 14));
-    m.scale.setScalar(scaleRef.current);
+    const round = reduced ? 0 : 1 - smoothstep(BALL_FROM, BALL_TO, p);
+    const iconK = 1 - smoothstep(0.35, 1, round);
+    const ballK = smoothstep(0, 0.65, round);
+    m.scale.setScalar(Math.max(1e-4, scaleRef.current * iconK));
+    m.visible = iconK > 0.002;
+    ball.scale.setScalar(Math.max(1e-4, scaleRef.current * BALL_R * ballK));
+    ball.visible = ballK > 0.002;
 
     g.getWorldPosition(posEntry.pos);
     posEntry.r = scaleRef.current;
@@ -249,7 +262,8 @@ function SpillObject({
     const rt = clamp01((p - 0.35) / 0.65);
     const rightWeight = rt * rt * (3 - 2 * rt);
     sgrp.rotation.z = slotAngle * (1 - rightWeight);
-    sgrp.scale.set(1 + s * 1.7, 1 / (1 + s * 0.95), 1);
+    const sr = s * (1 - round);
+    sgrp.scale.set(1 + sr * 1.7, 1 / (1 + sr * 0.95), 1);
 
     const ua = material.uniforms.uActive!;
     const tgt = active ? 1 : armRef.current ? 0.22 : 0;
@@ -277,6 +291,7 @@ function SpillObject({
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         </mesh>
+        <mesh ref={ballRef} geometry={ballGeometry} material={material} visible={false} />
       </group>
       <Html center position={[0, 0, 0]} distanceFactor={labelDistance} zIndexRange={[40, 0]}>
         <button
