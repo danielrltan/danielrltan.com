@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, CameraOff, Eye, Headphones, Keyboard, KeyRound, Smartphone } from "lucide-react";
-import { country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
+import { adminGet, country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
 import type { MapRow } from "./WorldMap";
 import { nav, useRoute, useTab } from "./route";
 
@@ -756,7 +756,7 @@ function BehaviourTab({ d }: { d: Ins }) {
 const INV_HINT = {
   links: "Accounts whose invite link was made: Invite friends, or a phone's Friends view, opened for the first time.",
   copies: "Presses of Copy invite, or of a phone's Invite button.",
-  posts: "Presses of the X post link.",
+  posts: "Presses of the X post link. X never tells Poddle who posted or where.",
   blocked: "Joins refused by the farming rules: the inviter's own browser, device or network.",
   coins: "Gift coins given to both players, claimed or not.",
   opened: "Different people each day who loaded an invite link. Crawlers and link previews are left out.",
@@ -765,7 +765,7 @@ const INV_HINT = {
   waiting: "Joined, first counted match not played yet.",
 };
 
-function InvitesTab({ d }: { d: Ins }) {
+function InvitesTab({ d, keyName, days: range, tick }: { d: Ins; keyName: string; days: number; tick: number }) {
   const v = d.invites;
   if (!v)
     return (
@@ -784,7 +784,6 @@ function InvitesTab({ d }: { d: Ins }) {
           { label: "X posts", value: n0(v.posts), hint: INV_HINT.posts },
           { label: "Blocked", value: n0(v.blocked), hint: INV_HINT.blocked },
           { label: "Coins given", value: n0(v.coins), hint: INV_HINT.coins },
-          { label: "All-time coins", value: n0(v.allTime.coins), hint: INV_HINT.coins },
         ]}
       />
       <div className="ins-cols two">
@@ -810,7 +809,90 @@ function InvitesTab({ d }: { d: Ins }) {
           <DayChart days={days} series={[{ name: "Played", color: "var(--blue)" }]} values={[v.daily.map((x) => x.played)]} />
         </Block>
       </div>
+      <InviteJoins keyName={keyName} days={range} tick={tick} />
     </>
+  );
+}
+
+type InviteJoin = { inviter: string | null; name: string | null; joinedAt: number; decidedAt: number | null; how: "paid" | "capped" | "blocked" | null; inviterCoins: number; coins: number };
+const JOIN_HOW = {
+  paid: ["Paid", "First counted match played: both players got their gift."],
+  capped: ["Capped", "First counted match played, but the inviter was over the invite cap: only the new player got a gift."],
+  blocked: ["Blocked", INV_HINT.blocked],
+  wait: ["To play", INV_HINT.waiting],
+} as const;
+const stamp = (t: number) => new Date(t).toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function Who({ name }: { name: string | null }) {
+  return name ? (
+    <button className="seat-name" onClick={() => nav(["players", name])}>
+      {name}
+    </button>
+  ) : (
+    <span className="dim">Deleted</span>
+  );
+}
+
+function InviteJoins({ keyName, days, tick }: { keyName: string; days: number; tick: number }) {
+  const [rows, setRows] = useState<InviteJoin[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const key = lsGet(keyName);
+    if (!key) return;
+    let alive = true;
+    adminGet(key, `invites?days=${days}`)
+      .then((x: { joins?: InviteJoin[] }) => alive && (setRows(x.joins ?? []), setErr("")))
+      .catch((e) => alive && setErr(e instanceof KeyError ? "Key rejected" : `Couldn’t load (${e?.message ?? e})`));
+    return () => {
+      alive = false;
+    };
+  }, [keyName, days, tick]);
+  return (
+    <Block title="Joins">
+      {err ? (
+        <div className="list-empty">{err}</div>
+      ) : !rows ? (
+        <div className="list-empty">Loading</div>
+      ) : rows.length === 0 ? (
+        <div className="list-empty">None yet</div>
+      ) : (
+        <div className="scroll">
+          <table className="ins-table">
+            <thead>
+              <tr>
+                <th className="l">Inviter</th>
+                <th className="l">New player</th>
+                <th className="l">Joined</th>
+                <th className="l">Status</th>
+                <th>To inviter</th>
+                <th>To new player</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const [label, hint] = JOIN_HOW[r.how ?? "wait"];
+                return (
+                  <tr key={`${r.joinedAt}-${i}`}>
+                    <td className="l">
+                      <Who name={r.inviter} />
+                    </td>
+                    <td className="l">
+                      <Who name={r.name} />
+                    </td>
+                    <td className="l dim">{stamp(r.joinedAt)}</td>
+                    <td className="l">
+                      <Hint text={r.decidedAt ? `${hint} Decided ${stamp(r.decidedAt)}.` : hint}>{label}</Hint>
+                    </td>
+                    <td>{r.inviterCoins ? n0(r.inviterCoins) : <span className="dim">0</span>}</td>
+                    <td>{r.coins ? n0(r.coins) : <span className="dim">0</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Block>
   );
 }
 
@@ -911,7 +993,7 @@ export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: str
         <p>Too few people</p>
       </div>
     ) : (
-      <Static d={useSeg ? (sd as Ins) : (ins as { data: Ins }).data} tab={tab} segments={segments} seg={activeSeg} onPick={pick} />
+      <Static d={useSeg ? (sd as Ins) : (ins as { data: Ins }).data} tab={tab} segments={segments} seg={activeSeg} onPick={pick} keyName={keyName} days={days} tick={tick} />
     );
   } else if (state.status === "loading") {
     body = (
@@ -959,7 +1041,7 @@ export function Insights({ tick, keyName, onKeys }: { tick: number; keyName: str
   );
 }
 
-function Static({ d, tab, segments, seg, onPick }: { d: Ins; tab: Tab; segments: Segment[]; seg: string; onPick: (s: string) => void }) {
+function Static({ d, tab, segments, seg, onPick, keyName, days, tick }: { d: Ins; tab: Tab; segments: Segment[]; seg: string; onPick: (s: string) => void; keyName: string; days: number; tick: number }) {
   return tab === "Players" ? (
     <PlayersTab d={d} />
   ) : tab === "Play" ? (
@@ -967,7 +1049,7 @@ function Static({ d, tab, segments, seg, onPick }: { d: Ins; tab: Tab; segments:
   ) : tab === "Audience" ? (
     <AudienceTab d={d} segments={segments} seg={seg} onPick={onPick} />
   ) : tab === "Invites" ? (
-    <InvitesTab d={d} />
+    <InvitesTab d={d} keyName={keyName} days={days} tick={tick} />
   ) : (
     <BehaviourTab d={d} />
   );
