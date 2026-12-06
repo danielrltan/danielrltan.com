@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { G2_BLOCK_R, G2_PODIUM_R, g2RoundedBox } from "../../g2";
+import { G2_BLOCK_R, G2_PODIUM_R, G2_VOXEL_R, g2RoundedBox } from "../../g2";
 
 export interface PodiumEntry {
   category: string;
@@ -32,7 +31,6 @@ const SHADOW_SPIN_STEP = 0.03;
 const FREE_BOX = { x0: 0.262, x1: 0.99, y0: 0.15, y1: 0.93 };
 
 export const plaqueFont = (px: number) => `600 ${px}px "Zalando Sans SemiExpanded", system-ui, sans-serif`;
-const labelFont = (px: number) => `700 ${px}px Offbit, monospace`;
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   const words = text.split(" ");
@@ -70,30 +68,25 @@ export function createPodiumScene(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.6;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xe4e6ea, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.9);
-  key.position.set(5, 14, 9);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dce2, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  key.position.set(6, 12, 8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
   key.shadow.radius = 6;
   key.shadow.bias = -0.0004;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6);
   fill.position.set(-8, 4, 4);
   scene.add(fill);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(80, 80),
-    new THREE.ShadowMaterial({ color: 0x6b7280, opacity: 0.13 }),
+    new THREE.ShadowMaterial({ color: 0x6b7280, opacity: 0.16 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -101,7 +94,7 @@ export function createPodiumScene(
   const world = new THREE.Group();
   scene.add(world);
 
-  const disposables: Array<{ dispose(): void }> = [envTex];
+  const disposables: Array<{ dispose(): void }> = [];
   const track = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -120,8 +113,8 @@ export function createPodiumScene(
     const ink = onOrange ? "#ffffff" : SLATE;
     const pad = 0.16 * PX;
     g.fillStyle = onOrange ? "rgba(255,255,255,.82)" : DEEP;
-    g.font = labelFont(0.2 * PX);
-    g.fillText(t.category.toLowerCase(), pad, pad + 0.16 * PX);
+    g.font = plaqueFont(0.15 * PX);
+    g.fillText(t.category, pad, pad + 0.15 * PX);
     const metric = t.metric ?? "";
     g.fillStyle = onOrange ? "#ffffff" : "#ff4f00";
     const maxW = c.width - pad * 2;
@@ -156,45 +149,37 @@ export function createPodiumScene(
     c.width = Math.round(w * PX);
     c.height = Math.round(h * PX);
     const g = c.getContext("2d")!;
-    const pad = 0.16 * PX;
+    const pad = 0.14 * PX;
     const mid = c.height / 2;
     g.textBaseline = "middle";
-    const COL = 1.08 * PX;
-    const role = !t.metric && /^VP of /.test(t.title);
-    const metric = t.metric ?? (role ? "VP" : "");
-    const title = role ? t.title.replace(/^VP of /, "") : t.title;
+    const COL = 1.12 * PX;
     g.fillStyle = "#ff4f00";
-    let fs = 0.42 * PX;
+    let fs = 0.46 * PX;
     g.font = `700 ${fs}px Offbit, monospace`;
-    while (metric && g.measureText(metric).width > COL && fs > 12) {
+    while (t.metric && g.measureText(t.metric).width > COL && fs > 12) {
       fs -= 2;
       g.font = `700 ${fs}px Offbit, monospace`;
     }
-    g.fillText(metric, pad, mid + fs * 0.04);
-    const x2 = pad + COL + 0.12 * PX;
-    g.fillStyle = "rgba(13,14,16,0.08)";
-    g.fillRect(x2 - 0.07 * PX, mid - 0.24 * PX, 0.012 * PX, 0.48 * PX);
-    const ts = 0.18 * PX;
+    g.fillText(t.metric ?? "", pad, mid + fs * 0.04);
+    const x2 = pad + (t.metric ? COL + 0.1 * PX : 0);
+    const ts = 0.19 * PX;
     g.font = plaqueFont(ts);
-    const tl = wrapLines(g, title, c.width - x2 - pad).slice(0, 2);
-    const top = mid - (0.19 * PX + tl.length * 0.21 * PX) / 2;
+    const tl = wrapLines(g, t.title, c.width - x2 - pad).slice(0, 2);
+    const top = mid - (0.13 * PX + tl.length * 0.22 * PX) / 2;
     g.fillStyle = MUTED;
-    g.font = labelFont(0.17 * PX);
-    g.fillText(t.category.toLowerCase(), x2, top + 0.07 * PX);
+    g.font = plaqueFont(0.12 * PX);
+    g.fillText(t.category, x2, top + 0.04 * PX);
     g.fillStyle = SLATE;
     g.font = plaqueFont(ts);
-    tl.forEach((l, k) => g.fillText(l, x2, top + 0.3 * PX + k * 0.21 * PX));
+    tl.forEach((l, k) => g.fillText(l, x2, top + 0.24 * PX + k * 0.22 * PX));
     return canvasTex(c);
   }
 
   const clay = (hex: number, r = 0.55) =>
     track(new THREE.MeshStandardMaterial({ color: hex, roughness: r, metalness: 0 }));
-  const gloss = (hex: number) =>
-    track(new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.3, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.18 }));
-  const M_WHITE = clay(0xf7f8fa, 0.6);
-  const M_ORANGE = clay(ORANGE, 0.5);
-  const M_CUP_ORANGE = gloss(ORANGE);
-  const M_CUP_WHITE = gloss(0xffffff);
+  const M_WHITE = clay(0xf6f7f9);
+  const M_ORANGE = clay(ORANGE, 0.45);
+  const M_DEEP = clay(0xc23d00, 0.5);
 
   interface Item {
     i: number;
@@ -209,28 +194,26 @@ export function createPodiumScene(
   const items: Item[] = [];
   const pickables: THREE.Object3D[] = [];
 
-  const CUP_PROFILE: Array<[number, number]> = [
-    [0, 0], [0.36, 0], [0.39, 0.025], [0.39, 0.075], [0.35, 0.105], [0.16, 0.125], [0.1, 0.16], [0.085, 0.3],
-    [0.11, 0.35], [0.26, 0.43], [0.37, 0.56], [0.42, 0.74], [0.43, 0.9], [0.415, 0.925], [0.39, 0.92],
-    [0.38, 0.78], [0.33, 0.62], [0.2, 0.52], [0, 0.5],
-  ];
-  function trophy(mat: THREE.Material, size: number) {
-    const g = new THREE.Group();
-    const lathe = track(new THREE.LatheGeometry(CUP_PROFILE.map(([x, y]) => new THREE.Vector2(x * size, y * size)), 56));
-    const parts: THREE.Mesh[] = [new THREE.Mesh(lathe, mat)];
-    const ear = track(new THREE.TorusGeometry(0.15 * size, 0.036 * size, 14, 36, Math.PI));
-    for (const s of [-1, 1]) {
-      const h = new THREE.Mesh(ear, mat);
-      h.position.set(s * 0.4 * size, 0.7 * size, 0);
-      h.rotation.z = -s * (Math.PI / 2);
-      parts.push(h);
+  function voxelCup(mat: THREE.Material, v: number) {
+    const cells: Array<[number, number, number]> = [];
+    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) cells.push([x, 0, z]);
+    cells.push([0, 1, 0], [0, 2, 0]);
+    for (let y = 3; y <= 6; y++) {
+      const r = y === 3 ? 1 : 2;
+      for (let x = -r; x <= r; x++)
+        for (let z = -r; z <= r; z++) {
+          const edge = Math.max(Math.abs(x), Math.abs(z)) === r;
+          if (edge || y === 3) cells.push([x, y, z]);
+        }
     }
-    for (const m of parts) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      g.add(m);
-    }
-    return g;
+    for (const s of [-1, 1]) cells.push([3 * s, 5, 0], [3 * s, 4, 0], [3 * s, 6, 0]);
+    const geo = track(g2RoundedBox(v * 0.94, v * 0.94, v * 0.94, v * 0.94 * G2_VOXEL_R, { segs: 2 }));
+    const im = new THREE.InstancedMesh(geo, mat, cells.length);
+    const m4 = new THREE.Matrix4();
+    cells.forEach(([x, y, z], k) => im.setMatrixAt(k, m4.makeTranslation(x * v, y * v + v / 2, z * v)));
+    im.castShadow = true;
+    im.receiveShadow = true;
+    return im;
   }
 
   const featured = entries.map((e, i) => ({ e, i })).filter(({ e }) => e.featured).slice(0, 3);
@@ -261,7 +244,7 @@ export function createPodiumScene(
     g.add(face);
     const cupG = new THREE.Group();
     cupG.position.y = h;
-    cupG.add(trophy(onOrange ? M_CUP_WHITE : M_CUP_ORANGE, onOrange ? 1.3 : 1.05));
+    cupG.add(voxelCup(onOrange ? M_DEEP : M_ORANGE, onOrange ? 0.17 : 0.14));
     g.add(cupG);
     for (const m of [body, face]) {
       m.userData.i = f.i;
@@ -277,9 +260,9 @@ export function createPodiumScene(
   const TX = 8.0;
   rest.forEach(({ e, i }, k) => {
     const g = new THREE.Group();
-    const y = k * (BH + 0.05);
-    const yaw = 0;
-    g.position.set(TX, y, -0.15);
+    const y = k * (BH + 0.035);
+    const yaw = (k % 2 ? 1 : -1) * (0.04 + (k % 3) * 0.018);
+    g.position.set(TX + (k % 2 ? 0.07 : -0.07), y, -0.15);
     g.rotation.y = yaw;
     const body = new THREE.Mesh(track(g2RoundedBox(BW, BH, BD, G2_BLOCK_R, { segs: 6 })), M_WHITE);
     body.position.y = BH / 2;
@@ -299,7 +282,7 @@ export function createPodiumScene(
     items.push({ i, group: g, kind: "block", base: g.position.clone(), yaw, start: 560 + k * 105, pull: 0 });
   });
 
-  const towerH = Math.max(1, rest.length) * (BH + 0.05) + 0.05;
+  const towerH = Math.max(1, rest.length) * (BH + 0.035) + 0.05;
   const CONTENT = new THREE.Box3(
     new THREE.Vector3(-5.6, 0, -1.5),
     new THREE.Vector3(TX + BW / 2 + 0.1, Math.max(towerH, 5.6), 1.6),
