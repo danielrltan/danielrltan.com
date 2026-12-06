@@ -109,9 +109,11 @@ text, offset it by `.07em` of its own size (see `.ph-ctr` in
 `src/phone/phone.css`).
 
 Canvas text follows the same faces. The 3D honours plaques use `plaqueFont(px)`
-in `podiumScene.ts` (body face, 600); a podium title steps down to fit one line,
-to no less than 0.23 of the texture unit, and block titles wrap to at most two
-lines. The jump menu label is the body face at 650 15px (13px on the compact
+in `podiumScene.ts` (body face, 600) for titles and Offbit Bold, lowercase, for
+category labels; a podium title steps down to fit one line, to no less than
+0.23 of the texture unit, and block titles wrap to at most two lines. Tower
+blocks keep the metric in a fixed left column, so titles line up down the
+tower; a leadership entry without a metric shows "VP" there. The jump menu label is the body face at 650 15px (13px on the compact
 dial), and every section label fits the dial body's min-width, so the dial does
 not change width between sections. Canvas text that depends on a web font
 redraws on the FontFaceSet `loadingdone` event, so it does not stay on a
@@ -550,17 +552,23 @@ Where it is used:
   every hovered icon overlaps its neighbour. Its bounding sphere stays at
   radius 1, so its hover hit radius matches the other icons.
 - Small icon corners (the house roof, the trophy ears, the camera body) get 3
-  or 4 segments per corner and the edge profile 4, and the cup and phone
-  podium voxels use `g2RoundedBox` with 2 segments. These are G2 by
+  or 4 segments per corner and the edge profile 4, and the phone podium voxels
+  use `g2RoundedBox` with 2 segments. These are G2 by
   construction but sampled below the resolution where the curvature ramp
   could show; at menu and voxel size the ASCII shader and the bead shading
   hide the difference. Raise the segment counts only if a close-up needs it.
-- `src/portfolio/honours/podiumScene.ts`: podiums, tower blocks and the cup
-  voxels use `g2RoundedBox`.
+- `src/portfolio/honours/podiumScene.ts`: podiums and tower blocks use
+  `g2RoundedBox`. The trophies are a lathed cup with two half-torus handles in
+  a glossy clearcoat material (white on the orange podium, orange on the white
+  ones), lit by a `RoomEnvironment` reflection map at 0.6 intensity. Tower
+  blocks stack straight, with no yaw or offset jitter.
 - `src/phone/objects.ts`: the phone podium voxels.
 - `src/hero/sig/props.ts`: the car floor pan and tunnel.
 - `src/macintosh/MacintoshScene.tsx`: the orbiting tech logo cards
-  (`g2PlaneGeometry` plus a `g2RoundRectPath` frame and a concentric L tick).
+  (`g2PlaneGeometry` plus a `g2RoundRectPath` frame). Each is drawn as a
+  classic Mac window: a pinstriped title bar with a close box and the index in
+  orange Offbit Bold, the name in the body face below, and a soft shadow plane
+  behind the card that fades with it.
 - `src/keypad/copiedScreen.ts`: the "copied!" screen clip, nested inside the
   keypad display panel (`panelCorner` scaled to texture units, minus the 5
   unit inset).
