@@ -42,7 +42,7 @@ const SITES: SiteDef[] = [
     id: "poddle",
     name: "playpoddle.com",
     url: "https://playpoddle.com",
-    icon: "https://playpoddle.com/favicon-32.png",
+    icon: "https://playpoddle.com/favicon-32.png?v=3",
     load: loadPoddle,
   },
   {
