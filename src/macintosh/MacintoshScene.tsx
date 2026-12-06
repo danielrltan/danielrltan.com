@@ -239,6 +239,7 @@ function projectTexRect(
 interface OrbitCard {
   mesh: THREE.Mesh | null;
   mat: THREE.MeshBasicMaterial | null;
+  shade: THREE.MeshBasicMaterial | null;
   basePos: THREE.Vector3;
   driftDir: THREE.Vector3;
 }
@@ -268,6 +269,7 @@ function LogoOrbit({
         return {
           mesh: null,
           mat: null,
+          shade: null,
           basePos: new THREE.Vector3(
             Math.sin(baseAngle) * radius,
             yOffset,
@@ -316,6 +318,7 @@ function LogoOrbit({
       );
       m.scale.setScalar(scale);
       if (c.mat) c.mat.opacity = opacity;
+      if (c.shade) c.shade.opacity = opacity;
       m.lookAt(camPos);
     }
   });
@@ -328,9 +331,10 @@ function LogoOrbit({
           logo={logo}
           index={i}
           position={cards[i]!.basePos}
-          register={(mesh, mat) => {
+          register={(mesh, mat, shade) => {
             cards[i]!.mesh = mesh;
             cards[i]!.mat = mat;
+            cards[i]!.shade = shade;
           }}
         />
       ))}
@@ -341,6 +345,32 @@ function LogoOrbit({
 const LOGO_CARD_W = 0.66;
 const LOGO_CARD_H = 0.355;
 const LOGO_CARD_GEO = g2PlaneGeometry(LOGO_CARD_W, LOGO_CARD_H, G2_LOGO_CARD_R);
+const SHADE_SCALE_X = 1.2;
+const SHADE_SCALE_Y = 1.32;
+const LOGO_SHADE_GEO = new THREE.PlaneGeometry(LOGO_CARD_W * SHADE_SCALE_X, LOGO_CARD_H * SHADE_SCALE_Y);
+let logoShadeTex: THREE.CanvasTexture | null = null;
+function logoShadeTexture(): THREE.CanvasTexture {
+  if (logoShadeTex) return logoShadeTex;
+  const w = 512;
+  const h = Math.round((w * LOGO_CARD_H * SHADE_SCALE_Y) / (LOGO_CARD_W * SHADE_SCALE_X));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  const rw = w / SHADE_SCALE_X;
+  const rh = h / SHADE_SCALE_Y;
+  const off = 4000;
+  ctx.shadowColor = "rgba(13, 14, 16, 0.26)";
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = off;
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  g2RoundRectPath(ctx, (w - rw) / 2, (h - rh) / 2 - off, rw, rh, G2_LOGO_CARD_R * (rw / LOGO_CARD_W));
+  ctx.fill();
+  logoShadeTex = new THREE.CanvasTexture(canvas);
+  logoShadeTex.colorSpace = THREE.SRGBColorSpace;
+  return logoShadeTex;
+}
 
 function LogoSprite({
   logo,
@@ -351,10 +381,11 @@ function LogoSprite({
   logo: SkillLogo;
   index: number;
   position: THREE.Vector3;
-  register: (mesh: THREE.Mesh | null, mat: THREE.MeshBasicMaterial | null) => void;
+  register: (mesh: THREE.Mesh | null, mat: THREE.MeshBasicMaterial | null, shade: THREE.MeshBasicMaterial | null) => void;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const shadeRef = useRef<THREE.MeshBasicMaterial>(null);
   const fontReady = useScreenFontReady();
   const texture = useMemo(
     () => makeLogoTexture(logo, index),
@@ -362,9 +393,9 @@ function LogoSprite({
   );
 
   useEffect(() => {
-    register(meshRef.current, matRef.current);
+    register(meshRef.current, matRef.current, shadeRef.current);
     return () => {
-      register(null, null);
+      register(null, null, null);
       texture.dispose();
     };
   }, [texture]);
@@ -379,13 +410,25 @@ function LogoSprite({
         toneMapped={false}
         side={THREE.DoubleSide}
       />
+      <mesh position={[0.014, -0.028, -0.014]} geometry={LOGO_SHADE_GEO}>
+        <meshBasicMaterial
+          ref={shadeRef}
+          map={logoShadeTexture()}
+          transparent
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
     </mesh>
   );
 }
 
 const CARD_INK = "#0d0e10";
-const CARD_INK_FAINT = "rgba(13, 14, 16, 0.34)";
 const CARD_ACCENT = "#ff4f00";
+const CARD_BAR = "#f2f3f5";
+const CARD_RULE = "rgba(13, 14, 16, 0.1)";
+const CARD_STRIPE = "rgba(13, 14, 16, 0.14)";
+const CARD_BOX = "rgba(13, 14, 16, 0.5)";
 
 const SCREEN_FONT =
   "'Zalando Sans SemiExpanded', 'Inter', system-ui, sans-serif";
@@ -399,9 +442,10 @@ function useScreenFontReady(): boolean {
   useEffect(() => {
     if (screenFontLoaded) return;
     let alive = true;
-    Promise.all(
-      SCREEN_FONT_WEIGHTS.map((wt) => document.fonts.load(screenFont(16, wt))),
-    ).then(() => {
+    Promise.all([
+      ...SCREEN_FONT_WEIGHTS.map((wt) => document.fonts.load(screenFont(16, wt))),
+      document.fonts.load("700 32px Offbit"),
+    ]).then(() => {
       screenFontLoaded = true;
       if (alive) setReady(true);
     });
@@ -424,6 +468,39 @@ function makeLogoTexture(logo: SkillLogo, index: number): THREE.CanvasTexture {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
 
+  const BAR = 84;
+  ctx.fillStyle = CARD_BAR;
+  ctx.fillRect(0, 0, w, BAR);
+  ctx.fillStyle = CARD_RULE;
+  ctx.fillRect(0, BAR - 3, w, 3);
+
+  const idx = String(index + 1).padStart(2, "0");
+  ctx.font = "700 34px Offbit, monospace";
+  const idxW = ctx.measureText(idx).width;
+  const BOX = 30;
+  const boxX = PAD - 10;
+  const boxY = (BAR - 3 - BOX) / 2;
+  const right = w - PAD + 26;
+  const gaps: Array<[number, number]> = [
+    [boxX + BOX + 14, w / 2 - idxW / 2 - 20],
+    [w / 2 + idxW / 2 + 20, right],
+  ];
+  ctx.fillStyle = CARD_STRIPE;
+  for (let y = 24; y <= BAR - 28; y += 8) {
+    for (const [a, b] of gaps) if (b > a) ctx.fillRect(a, y, b - a, 3);
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = CARD_BOX;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  g2RoundRectPath(ctx, boxX, boxY, BOX, BOX, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = CARD_ACCENT;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(idx, w / 2, (BAR - 3) / 2 + 2);
+
   const FRAME = 3;
   const CARD_R = G2_LOGO_CARD_R * (w / LOGO_CARD_W);
   ctx.strokeStyle = "rgba(13, 14, 16, 0.13)";
@@ -432,37 +509,14 @@ function makeLogoTexture(logo: SkillLogo, index: number): THREE.CanvasTexture {
   g2RoundRectPath(ctx, FRAME / 2, FRAME / 2, w - FRAME, h - FRAME, CARD_R - FRAME / 2);
   ctx.stroke();
 
-  const TICK = 6;
-  const ARM_X = Math.round(w * 0.13);
-  const ARM_Y = Math.round(h * 0.19);
-  const TICK_INSET = 22;
-  const TICK_C = TICK_INSET + TICK / 2;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, TICK_INSET + ARM_X, TICK_INSET + ARM_Y);
-  ctx.clip();
-  ctx.strokeStyle = CARD_ACCENT;
-  ctx.lineWidth = TICK;
-  ctx.beginPath();
-  g2RoundRectPath(ctx, TICK_C, TICK_C, w - 2 * TICK_C, h - 2 * TICK_C, CARD_R - TICK_C);
-  ctx.stroke();
-  ctx.restore();
-
-  const idx = String(index + 1).padStart(2, "0");
-  ctx.fillStyle = CARD_INK_FAINT;
-  ctx.font = screenFont(20, 500);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  drawTracked(ctx, idx, PAD, PAD + Math.round(h * 0.029), 2);
-
   const maxNameW = w - PAD * 2;
-  let nameSize = 112;
+  let nameSize = 104;
   ctx.font = screenFont(nameSize, 600);
   while (ctx.measureText(logo.label).width > maxNameW && nameSize > 40) {
     nameSize -= 2;
     ctx.font = screenFont(nameSize, 600);
   }
-  const nameBaseline = h / 2 + nameSize * 0.42;
+  const nameBaseline = BAR + (h - BAR) / 2 + nameSize * 0.36;
   ctx.fillStyle = CARD_INK;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
