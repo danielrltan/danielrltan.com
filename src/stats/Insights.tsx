@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, CameraOff, Eye, Headphones, Keyboard, KeyRound, Smartphone } from "lucide-react";
-import { adminGet, country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment } from "./data";
+import { adminGet, country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment, type GA } from "./data";
 import type { MapRow } from "./WorldMap";
 import { nav, useRoute, useTab } from "./route";
 
@@ -405,6 +405,67 @@ function Cohorts({ rows }: { rows: Ins["retention"] }) {
   );
 }
 
+function Returns({ cols, rows }: { cols: string[]; rows: { key: string; label: string; n: GA; cells: (GA | null)[] }[] }) {
+  if (!rows.length) return <div className="list-empty">None yet</div>;
+  return (
+    <div className="scroll">
+      <table className="ins-table cohorts">
+        <thead>
+          <tr>
+            <th>First seen</th>
+            <th>New</th>
+            <th>Guests</th>
+            {cols.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <td>{r.label}</td>
+              <td>{n0(r.n.n)}</td>
+              <td>{r.n.g == null ? "–" : `${pct(r.n.g, r.n.n)}%`}</td>
+              {r.cells.map((v, i) => {
+                if (v == null) return <td key={i} className="heat">–</td>;
+                const p = pct(v.n, r.n.n);
+                return (
+                  <td key={i} className="heat" style={{ background: `rgba(82,168,255,${Math.min(0.75, (p / 100) * 1.4)})` }}>
+                    {p}%{v.g != null && <span className="heat-split">{n0(v.g)} · {n0(v.a)}</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const RET_HINT =
+  "Browsers new since this count began, guests or signed in. A cell is the share of the cohort that came back; under it, how many were guests · signed in on that day (hidden when either is under 5). Opted-out browsers are never counted; cohorts under 5 are hidden.";
+function GuestReturns({ r }: { r: NonNullable<Ins["returns"]> }) {
+  const t = r.total, split = (x: GA) => (x.g == null ? undefined : `${n0(x.g)} guests · ${n0(x.a)} signed in`);
+  return (
+    <Block title="Guest returns" right={<Hint text={RET_HINT}>How it is counted</Hint>}>
+      {t && (
+        <Tiles
+          items={[
+            { label: "New browsers", value: n0(t.new.n) },
+            { label: "Guests when new", value: t.new.g == null ? "–" : `${pct(t.new.g, t.new.n)}%` },
+            { label: "Back next day", value: t.d1.of ? `${pct(t.d1.n, t.d1.of)}%` : "–", sub: t.d1.of ? split(t.d1) : undefined },
+            { label: "Back in week 1", value: t.w1.of ? `${pct(t.w1.n, t.w1.of)}%` : "–", sub: t.w1.of ? split(t.w1) : undefined },
+          ]}
+        />
+      )}
+      <div className="ins-cols two">
+        <Returns cols={["W1", "W2", "W3", "W4"]} rows={r.weekly.map((w) => ({ key: w.week, label: fmtDay(w.week), n: w.new, cells: [w.w1, w.w2, w.w3, w.w4] }))} />
+        <Returns cols={["Day 1", "Day 7"]} rows={[...r.daily].reverse().slice(0, 14).map((x) => ({ key: x.day, label: fmtDay(x.day), n: x.new, cells: [x.d1, x.d7] }))} />
+      </div>
+    </Block>
+  );
+}
+
 function PlayersTab({ d }: { d: Ins }) {
   const days = d.daily.map((x) => x.day);
   const a = d.active;
@@ -431,6 +492,7 @@ function PlayersTab({ d }: { d: Ins }) {
       <Block title="Retention">
         <Cohorts rows={d.retention} />
       </Block>
+      {d.returns && <GuestReturns r={d.returns} />}
       <Block title="Top players">
         {d.top.length === 0 ? (
           <div className="list-empty">None yet</div>
@@ -473,7 +535,62 @@ const KINDS: { k: string; name: string; color: string }[] = [
   { k: "tour", name: "Tournament", color: "#ffb347" },
   { k: "tourbot", name: "Tournament Matt", color: "#a78bfa" },
 ];
-const ENDINGS: Record<string, string> = { won: "Played out", forfeit: "Forfeit", left: "Left", dropped: "Dropped" };
+const ENDINGS: Record<string, string> = { won: "Played out", forfeit: "Forfeit" };
+const WHO: [string, string][] = [["matt", "Matt"], ["ghost", "Ghost"], ["person", "Person"], ["tour", "Tournament"]];
+const AT: [string, string][] = [["start", "Before 1st point"], ["behind", "Behind"], ["level", "Level"], ["ahead", "Ahead"], ["card", "Result card"]];
+const MODE: Record<string, string> = { classic: "Classic", twist: "Court Chaos", super: "Superpowers", mayhem: "Mayhem" };
+const LEAVES_HINT = "Every seat that left a court with an opponent or a result card up, guests included, from tabs that send usage totals. Dropped = the tab closed or lost its connection.";
+function Leaving({ l }: { l: NonNullable<Ins["leaves"]> }) {
+  const cell = (w: string, a: string) => l.grid[w]?.[a] ?? 0;
+  const whoT = (w: string) => AT.reduce((n, [a]) => n + cell(w, a), 0), atT = (a: string) => WHO.reduce((n, [w]) => n + cell(w, a), 0);
+  const total = l.left + l.dropped, max = Math.max(1, ...WHO.flatMap(([w]) => AT.map(([a]) => cell(w, a))));
+  return (
+    <>
+      <Tiles
+        items={[
+          { label: "Matches left", value: n0(total), hint: LEAVES_HINT },
+          { label: "Pressed Leave", value: n0(l.left) },
+          { label: "Dropped", value: n0(l.dropped) },
+          { label: "From result card", value: `${pct(atT("card"), total)}%` },
+          { label: "While behind", value: `${pct(atT("behind"), total)}%` },
+        ]}
+      />
+      <div className="scroll">
+        <table className="ins-table cohorts">
+          <thead>
+            <tr>
+              <th className="l">Against</th>
+              {AT.map(([, n]) => (
+                <th key={n}>{n}</th>
+              ))}
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {WHO.map(([w, n]) => (
+              <tr key={w}>
+                <td className="l">{n}</td>
+                {AT.map(([a]) => (
+                  <td key={a} className="heat" style={{ background: `rgba(82,168,255,${Math.min(0.75, (cell(w, a) / max) * 0.75)})` }}>
+                    {n0(cell(w, a))}
+                  </td>
+                ))}
+                <td>{n0(whoT(w))}</td>
+              </tr>
+            ))}
+            <tr>
+              <td className="l dim">Total</td>
+              {AT.map(([a]) => (
+                <td key={a}>{n0(atT(a))}</td>
+              ))}
+              <td>{n0(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 export function HourOfDay({ hours }: { hours: number[] }) {
   const [local, setLocal] = useState(false);
@@ -497,7 +614,7 @@ function PlayTab({ d }: { d: Ins }) {
   const days = d.daily.map((x) => x.day);
   const total = d.daily.reduce((a, x) => a + x.matches, 0);
   const kinds = KINDS.filter((k) => d.daily.some((x) => (x.byKind?.[k.k] ?? 0) > 0));
-  const endings = Object.entries(d.match.endings ?? {}).sort((a, b) => b[1] - a[1]);
+  const endings = Object.entries(d.match.endings ?? {}).filter(([k]) => k in ENDINGS).sort((a, b) => b[1] - a[1]);
   const endTotal = endings.reduce((a, [, v]) => a + v, 0);
   return (
     <>
@@ -521,10 +638,20 @@ function PlayTab({ d }: { d: Ins }) {
       )}
       <div className="ins-cols two">
         <HourOfDay hours={d.hours} />
-        <Block title="Endings">
+        <Block title="Endings, signed in" right={<Hint text="From the match log: signed-in players only. Forfeit mixes leaving a person or tournament match, a dropped seat let go, an agreed forfeit and conceding to Matt; leaving Matt or a ghost is never logged (see Leaving matches).">Why no Left</Hint>}>
           <BarList rows={endings.map(([k, v]) => ({ key: k, label: ENDINGS[k] ?? k, value: v, sub: `${pct(v, endTotal)}%` }))} />
         </Block>
       </div>
+      {d.leaves && (
+        <>
+          <Block title="Leaving matches">
+            <Leaving l={d.leaves} />
+          </Block>
+          <Block title="Left by mode">
+            <BarList rows={Object.entries(d.leaves.mode).sort((a, b) => b[1] - a[1]).map(([k, v], _, all) => ({ key: k, label: MODE[k] ?? k, value: v, sub: `${pct(v, all.reduce((n, [, x]) => n + x, 0))}%` }))} />
+          </Block>
+        </>
+      )}
     </>
   );
 }
@@ -1075,5 +1202,7 @@ function normalise(d: Partial<Ins>): Ins {
     screens: d.screens ?? [],
     presses: d.presses ?? [],
     invites: d.invites,
+    returns: d.returns,
+    leaves: d.leaves,
   };
 }

@@ -158,7 +158,16 @@ export type Insights = {
   screens: { screen: string; opens: number; ms: number }[];
   presses: { key: string; n: number }[];
   invites?: Invites;
+  returns?: Returns;
+  leaves?: Leaves;
 };
+export type GA = { g: number | null; a: number | null; n: number };
+export type Returns = {
+  daily: { day: string; new: GA; d1: GA | null; d7: GA | null }[];
+  weekly: { week: string; new: GA; w1: GA | null; w2: GA | null; w3: GA | null; w4: GA | null }[];
+  total?: { new: GA; d1: GA & { of: number }; w1: GA & { of: number } };
+};
+export type Leaves = { left: number; dropped: number; grid: Record<string, Record<string, number>>; mode: Record<string, number> };
 export type Invites = {
   links: number;
   copies: number;
