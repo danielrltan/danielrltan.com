@@ -167,7 +167,18 @@ export type Returns = {
   weekly: { week: string; new: GA; w1: GA | null; w2: GA | null; w3: GA | null; w4: GA | null }[];
   total?: { new: GA; d1: GA & { of: number }; w1: GA & { of: number } };
 };
-export type Leaves = { left: number; dropped: number; grid: Record<string, Record<string, number>>; mode: Record<string, number> };
+export type Cells = Record<string, Record<string, number | null>>;
+export type Leaves = {
+  left: number | null;
+  dropped: number | null;
+  grid: Cells;
+  mode: Record<string, number | null>;
+  preServe?: Record<string, number | null>;
+  when?: Cells;
+  ctl?: Cells;
+  first?: Cells;
+  why?: Cells;
+};
 export type Invites = {
   links: number;
   copies: number;

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, CameraOff, Eye, Headphones, Keyboard, KeyRound, Smartphone } from "lucide-react";
-import { adminGet, country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment, type GA } from "./data";
+import { adminGet, country, KeyError, loadInsights, loadLive, lsGet, lsSet, type InsResult, type Insights as Ins, type Live, type LivePlayer, type Segment, type GA, type Cells, type Leaves } from "./data";
 import type { MapRow } from "./WorldMap";
 import { nav, useRoute, useTab } from "./route";
 
@@ -539,18 +539,18 @@ const ENDINGS: Record<string, string> = { won: "Played out", forfeit: "Forfeit" 
 const WHO: [string, string][] = [["matt", "Matt"], ["ghost", "Ghost"], ["person", "Person"], ["tour", "Tournament"]];
 const AT: [string, string][] = [["start", "Before 1st point"], ["behind", "Behind"], ["level", "Level"], ["ahead", "Ahead"], ["card", "Result card"]];
 const MODE: Record<string, string> = { classic: "Classic", twist: "Court Chaos", super: "Superpowers", mayhem: "Mayhem" };
-const LEAVES_HINT = "Every seat that left a court with an opponent or a result card up, guests included, from tabs that send usage totals. Dropped = the tab closed or lost its connection.";
+const LEAVES_HINT = "Every seat that left a court with an opponent or a result card up, guests included, from tabs that send usage totals. Dropped = the tab closed or lost its connection and did not come back within 15 s (Matt and ghost courts too since Dec 12).";
 function Leaving({ l }: { l: NonNullable<Ins["leaves"]> }) {
   const cell = (w: string, a: string) => l.grid[w]?.[a] ?? 0;
   const whoT = (w: string) => AT.reduce((n, [a]) => n + cell(w, a), 0), atT = (a: string) => WHO.reduce((n, [w]) => n + cell(w, a), 0);
-  const total = l.left + l.dropped, max = Math.max(1, ...WHO.flatMap(([w]) => AT.map(([a]) => cell(w, a))));
+  const total = (l.left ?? 0) + (l.dropped ?? 0), max = Math.max(1, ...WHO.flatMap(([w]) => AT.map(([a]) => cell(w, a))));
   return (
     <>
       <Tiles
         items={[
           { label: "Matches left", value: n0(total), hint: LEAVES_HINT },
-          { label: "Pressed Leave", value: n0(l.left) },
-          { label: "Dropped", value: n0(l.dropped) },
+          { label: "Pressed Leave", value: l.left === null ? "under 5" : n0(l.left) },
+          { label: "Dropped", value: l.dropped === null ? "under 5" : n0(l.dropped) },
           { label: "From result card", value: `${pct(atT("card"), total)}%` },
           { label: "While behind", value: `${pct(atT("behind"), total)}%` },
         ]}
@@ -588,6 +588,77 @@ function Leaving({ l }: { l: NonNullable<Ins["leaves"]> }) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+const WHEN: [string, string][] = [["<10s", "Under 10 s"], ["10-30s", "10 to 30 s"], ["30-60s", "30 to 60 s"], ["60s+", "Over 60 s"]];
+const SETUP: [string, string][] = [
+  ["wait", "Nothing set up"],
+  ["wait-phone", "Phone joined, not ready"],
+  ["wait-airpod", "AirPod, not ready"],
+  ["kb", "Keyboard"],
+  ["phone-body", "Phone, camera"],
+  ["phone-auto", "Phone, Auto"],
+  ["airpod-body", "AirPod, camera"],
+  ["airpod-auto", "AirPod, Auto"],
+];
+const FIRST: [string, string][] = [["first", "First match"], ["again", "Played before"], ["unknown", "Unknown"]];
+const WHY: [string, string][] = [["away", "Page closed"], ["lost", "Connection lost"], ["nopong", "No answer"], ["slow", "Too slow"], ["other", "Other"]];
+function Split({ cells, cols }: { cells?: Cells; cols: [string, string][] }) {
+  const rows = WHO.flatMap(([w, wn]) => AT.filter(([a]) => cells?.[`${w}.${a}`]).map(([a, an]) => ({ k: `${w}.${a}`, label: `${wn}, ${an.toLowerCase()}`, c: cells![`${w}.${a}`] })));
+  const shown = cols.filter(([c]) => rows.some((r) => c in r.c));
+  if (!rows.length) return <div className="list-empty">None yet</div>;
+  return (
+    <div className="scroll">
+      <table className="ins-table cohorts">
+        <thead>
+          <tr>
+            <th className="l">Leaving</th>
+            {shown.map(([c, n]) => (
+              <th key={c}>{n}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const sum = Math.max(1, shown.reduce((n, [c]) => n + (r.c[c] ?? 0), 0));
+            return (
+              <tr key={r.k}>
+                <td className="l">{r.label}</td>
+                {shown.map(([c]) => {
+                  const v = r.c[c];
+                  return (
+                    <td key={c} className="heat" style={{ background: `rgba(82,168,255,${Math.min(0.75, ((v ?? 0) / sum) * 0.75)})` }}>
+                      {v === null ? <span className="dim">under 5</span> : n0(v)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function WhyLeave({ l }: { l: Leaves }) {
+  const pre = WHO.filter(([w]) => l.preServe?.[w] !== undefined);
+  return (
+    <>
+      <Block title="Seconds into the match" right={<Hint text="From the moment both seats were filled. A seat let go after a drop counts at the moment it dropped.">How</Hint>}>
+        {pre.length > 0 && <Tiles items={pre.map(([w, n]) => ({ label: `${n}, before any serve`, value: l.preServe![w] === null ? "under 5" : n0(l.preServe![w]), hint: "Left at 0-0 before a ball was struck." }))} />}
+        <Split cells={l.when} cols={WHEN} />
+      </Block>
+      <Block title="Controls set up" right={<Hint text="What the leaver's seat had when they left. Not ready: no paddle movement had reached the court yet, so the serve countdown never started. AirPod is a seat moving without a phone joined.">How</Hint>}>
+        <Split cells={l.ctl} cols={SETUP} />
+      </Block>
+      <Block title="First match" right={<Hint text="Signed in: the account had no counted match before this one. Guest: this browser was first seen today and it is the first match since the page opened. Unknown: a guest whose page did not say its first day (an older browser, or a second page load that day).">How</Hint>}>
+        <Split cells={l.first} cols={FIRST} />
+      </Block>
+      <Block title="Why the connection closed" right={<Hint text="Dropped seats only. Page closed: the browser closed the page or went to another one. Connection lost: no goodbye from the browser (a crash, sleep or the network). No answer and Too slow: our server cut a connection that stopped answering pings or could not keep up.">How</Hint>}>
+        <Split cells={l.why} cols={WHY} />
+      </Block>
     </>
   );
 }
@@ -648,8 +719,9 @@ function PlayTab({ d }: { d: Ins }) {
             <Leaving l={d.leaves} />
           </Block>
           <Block title="Left by mode">
-            <BarList rows={Object.entries(d.leaves.mode).sort((a, b) => b[1] - a[1]).map(([k, v], _, all) => ({ key: k, label: MODE[k] ?? k, value: v, sub: `${pct(v, all.reduce((n, [, x]) => n + x, 0))}%` }))} />
+            <BarList rows={Object.entries(d.leaves.mode).map(([k, v]) => [k, v ?? 0] as const).sort((a, b) => b[1] - a[1]).map(([k, v], _, all) => ({ key: k, label: MODE[k] ?? k, value: v, sub: `${pct(v, all.reduce((n, [, x]) => n + x, 0))}%` }))} />
           </Block>
+          <WhyLeave l={d.leaves} />
         </>
       )}
     </>
