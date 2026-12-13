@@ -127,6 +127,7 @@ export type InsDay = {
   avgSessionS: number;
   visitors: number;
   gameHours?: number;
+  motionHours?: number | null;
 };
 export type Segment = {
   seg: string;
@@ -141,6 +142,9 @@ export type Segment = {
 };
 export type Insights = {
   gameHours?: number;
+  motionHours?: number | null;
+  keyboardHours?: number | null;
+  playBy?: Record<string, number | null>;
   siteHours?: number;
   segments?: Segment[];
   totals: { accounts: number; players: number; matches: number; gameHoursAllTime?: number };

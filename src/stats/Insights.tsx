@@ -33,6 +33,8 @@ const HINT = {
   matches: "Finished or abandoned matches, Matt included.",
   gameHours: "Time on court summed over every player: a 10-minute match between two people is 20 minutes.",
   siteHours: "Total time the game was open, menus included.",
+  motionHours: "Time on court with a phone or AirPod paddle, Body camera or Auto, by the controls at the end of each match. Counted since Dec 12, 2026.",
+  keyboardHours: "Time on court playing with the keyboard. Counted since Dec 12, 2026.",
   sessions: "Each time the game was open, from opening to closing the tab.",
   avgSession: "Mean time the game stayed open per session.",
   visitors: "Different people each day: one person counts once per day, however many pages they load. Summed over the days shown.",
@@ -691,10 +693,12 @@ function PlayTab({ d }: { d: Ins }) {
     <>
       <Tiles
         items={[
+          ...(d.motionHours !== undefined ? [{ label: "Motion hours", value: d.motionHours === null ? "under 5" : `${hrs(d.motionHours)}h`, hint: HINT.motionHours }] : []),
+          ...(d.gameHours != null ? [{ label: "Game hours", value: `${hrs(d.gameHours)}h`, hint: HINT.gameHours }] : []),
+          ...(d.keyboardHours !== undefined ? [{ label: "Keyboard hours", value: d.keyboardHours === null ? "under 5" : `${hrs(d.keyboardHours)}h`, hint: HINT.keyboardHours }] : []),
           { label: "Matches", value: n0(total), hint: HINT.matches },
           { label: "Average length", value: dur(d.match.avgS) },
           { label: "Median length", value: dur(d.match.medianS) },
-          ...(d.gameHours != null ? [{ label: "Game hours", value: `${hrs(d.gameHours)}h`, hint: HINT.gameHours }] : []),
           ...(d.totals.gameHoursAllTime != null ? [{ label: "All-time game hours", value: `${hrs(d.totals.gameHoursAllTime)}h`, hint: HINT.gameHours }] : []),
         ]}
       />
@@ -702,11 +706,18 @@ function PlayTab({ d }: { d: Ins }) {
         <DayChart days={days} series={kinds.map((k) => ({ name: k.name, color: k.color }))} values={kinds.map((k) => d.daily.map((x) => x.byKind?.[k.k] ?? 0))} />
         <Legend series={kinds} />
       </Block>
-      {d.daily.some((x) => x.gameHours != null) && (
-        <Block title="Game hours">
-          <DayChart days={days} series={[{ name: "Game hours", color: "#3fb950" }]} values={[d.daily.map((x) => x.gameHours ?? 0)]} dec={1} />
-        </Block>
-      )}
+      <div className="ins-cols two">
+        {d.daily.some((x) => x.motionHours != null) && (
+          <Block title="Motion hours">
+            <DayChart days={days} series={[{ name: "Motion hours", color: "var(--blue)" }]} values={[d.daily.map((x) => x.motionHours ?? 0)]} dec={1} />
+          </Block>
+        )}
+        {d.daily.some((x) => x.gameHours != null) && (
+          <Block title="Game hours">
+            <DayChart days={days} series={[{ name: "Game hours", color: "#3fb950" }]} values={[d.daily.map((x) => x.gameHours ?? 0)]} dec={1} />
+          </Block>
+        )}
+      </div>
       <div className="ins-cols two">
         <HourOfDay hours={d.hours} />
         <Block title="Endings, signed in" right={<Hint text="From the match log: signed-in players only. Forfeit mixes leaving a person or tournament match, a dropped seat let go, an agreed forfeit and conceding to Matt; leaving Matt or a ghost is never logged (see Leaving matches).">Why no Left</Hint>}>
@@ -1257,6 +1268,9 @@ function Static({ d, tab, segments, seg, onPick, keyName, days, tick }: { d: Ins
 function normalise(d: Partial<Ins>): Ins {
   return {
     gameHours: d.gameHours,
+    motionHours: d.motionHours,
+    keyboardHours: d.keyboardHours,
+    playBy: d.playBy,
     siteHours: d.siteHours,
     segments: d.segments,
     totals: d.totals ?? { accounts: 0, players: 0, matches: 0 },
