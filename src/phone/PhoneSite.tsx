@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { MAC_PROJECTS, liveLinkLabel, type MacProject } from "../macintosh/projects";
+import { MAC_PROJECTS, liveLinkLabel, usePlayed, type MacProject } from "../macintosh/projects";
 import { ProjectFileList } from "../macintosh/ProjectFiles";
 import { ProjectTheater } from "../portfolio/ProjectTheater";
 import { STINTS } from "../portfolio/workData";
@@ -54,6 +54,7 @@ const FEATURED = ENTRIES.filter((e) => e.featured);
 const OTHERS = ENTRIES.filter((e) => !e.featured);
 
 export default function PhoneSite() {
+  usePlayed();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [theaterProject, setTheaterProject] = useState<MacProject | null>(null);
 

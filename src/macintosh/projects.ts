@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { PODDLE } from "../stats/poddle";
 import firewatchVideo from "./media/firewatch.mp4?url";
 import firewatchLoop from "./media/firewatch-loop.mp4?url";
 import firewatchPoster from "./media/firewatch-poster.webp?url";
@@ -29,6 +31,28 @@ export interface MacProject {
   files: ProjectFile[];
 }
 
+let played = { players: 11000, hours: 2000 };
+let asked = false;
+const listeners = new Set<() => void>();
+const over = (n: number) => (Math.floor(n / 100) * 100).toLocaleString("en");
+
+function onPlayed(fn: () => void) {
+  listeners.add(fn);
+  if (!asked) {
+    asked = true;
+    fetch(`${PODDLE}/api/played`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!Number.isFinite(j?.players) || !Number.isFinite(j?.hours)) return;
+        played = { players: Math.max(played.players, j.players), hours: Math.max(played.hours, j.hours) };
+        listeners.forEach((l) => l());
+      })
+      .catch(() => {});
+  }
+  return () => void listeners.delete(fn);
+}
+export const usePlayed = () => useSyncExternalStore(onPlayed, () => played);
+
 export function liveLinkLabel(liveHref: string): string {
   return /devpost\.com/i.test(liveHref) ? "View dev post" : "View live";
 }
@@ -38,10 +62,12 @@ export const MAC_PROJECTS: MacProject[] = [
     id: "poddle",
     title: "Poddle",
     meta: "Sep 2026 · Three.js, Node, WebSockets, Swift",
-    blurb:
-      "Wii Sports-style pickleball in the browser, with your phone or one AirPod as the paddle. I started it at Hack the North 2026 and kept going after the weekend. Scan a QR code and your phone is the paddle, with nothing to install. More than 11,000 people have played for over 2,000 hours, and it reached #25 on Product Hunt. I built all of it.",
-    short:
-      "Wii Sports-style pickleball in the browser, with your phone or one AirPod as the paddle. More than 11,000 people have played. I started it at Hack the North 2026 and built all of it.",
+    get blurb() {
+      return `Wii Sports-style pickleball in the browser, with your phone or one AirPod as the paddle. I started it at Hack the North 2026 and kept going after the weekend. Scan a QR code and your phone is the paddle, with nothing to install. More than ${over(played.players)} people have played for over ${over(played.hours)} hours, and it reached #25 on Product Hunt. I built all of it.`;
+    },
+    get short() {
+      return `Wii Sports-style pickleball in the browser, with your phone or one AirPod as the paddle. More than ${over(played.players)} people have played. I started it at Hack the North 2026 and built all of it.`;
+    },
     tags: ["Three.js", "Node.js", "WebSockets", "Swift", "CoreMotion", "MediaPipe"],
     liveHref: "https://playpoddle.com",
     image: "/images/projects/poddle.webp",

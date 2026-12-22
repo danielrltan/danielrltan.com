@@ -3,7 +3,7 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { SKILL_LOGOS, type MacProject, type SkillLogo } from "./projects";
+import { SKILL_LOGOS, usePlayed, type MacProject, type SkillLogo } from "./projects";
 import macSpec from "./macSpec.json";
 import macGlbUrl from "./mac.glb?url";
 import { clamp01 } from "../math";
@@ -1759,6 +1759,7 @@ function Scene({
   }, []);
 
   const imageVersion = useProjectImages(projects);
+  usePlayed();
 
   const screenTexture = useScreenTexture(
     projects,

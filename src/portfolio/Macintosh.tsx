@@ -15,7 +15,7 @@ const MacintoshScene = lazy(() =>
   })),
 );
 import { TechStackTicker } from "../macintosh/TechStackTicker";
-import { MAC_PROJECTS, type MacProject } from "../macintosh/projects";
+import { MAC_PROJECTS, usePlayed, type MacProject } from "../macintosh/projects";
 import { track } from "../analytics";
 import { ProjectLinks, ProjectTheater } from "./ProjectTheater";
 import { CrtProject, ProjectFileList } from "../macintosh/ProjectFiles";
@@ -58,6 +58,7 @@ const PIN_FREEZE: number | null = (() => {
 })();
 
 export function Macintosh() {
+  usePlayed();
   const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const macMounted = useSectionCanvasMount(sectionRef, {
