@@ -1033,7 +1033,6 @@ const CRT_ACCENT_INK = "#0a0806";
 const CRT_PAPER = "#f4e6d0";
 
 let DETAIL_VIDEO_RECT: { x: number; y: number; w: number; h: number } | null = null;
-let DETAIL_VIDEO_FRAC: { x: number; y: number; w: number; h: number } | null = null;
 let DETAIL_VIDEO_ALPHA = 1;
 let DETAIL_VIDEO_HOT = false;
 let DETAIL_VIDEO_PILL = false;
@@ -1245,7 +1244,6 @@ function drawProjectDetail(
     h: Math.round(mediaW * (9 / 16)),
   };
   DETAIL_VIDEO_RECT = rect;
-  DETAIL_VIDEO_FRAC = { x: rect.x / w, y: rect.y / h, w: rect.w / w, h: rect.h / h };
   DETAIL_VIDEO_ALPHA = clamp01(r / 0.35);
   DETAIL_VIDEO_PILL = !!project.video;
   DETAIL_VIDEO_HOT = hovered === "video" && DETAIL_VIDEO_PILL;
@@ -2000,8 +1998,10 @@ function Scene({
         const backH = Math.round(bar * CRT_LAYOUT.backHFrac);
         const rectOf = (x: number, y: number, w: number, h: number) =>
           projectTexRect(ov, camera, size, hW, hH, x, y, w, h);
-        const vf = selected.video ? DETAIL_VIDEO_FRAC : null;
-        const video = vf ? rectOf(vf.x, vf.y, vf.w, vf.h) : null;
+        const mediaW = Math.round(TW * CRT_LAYOUT.mediaWFrac);
+        const video = selected.video
+          ? rectOf(pad / TW, CRT_LAYOUT.contentTopFrac, mediaW / TW, (mediaW * 9) / 16 / TH)
+          : null;
         onScreenRect({
           vis: ease.inOutCubic(clamp01(dz)),
           back: rectOf(
@@ -2016,8 +2016,7 @@ function Scene({
             (TW - 2 * pad) / TW,
             CRT_LAYOUT.contentBottomFrac - CRT_LAYOUT.contentTopFrac,
           ),
-          video:
-            video && vf ? { ...video, r: (CRT_RADII.panel * video.w) / (vf.w * TW) } : null,
+          video: video && { ...video, r: (CRT_RADII.panel * video.w) / mediaW },
         });
       } else {
         onScreenRect(null);

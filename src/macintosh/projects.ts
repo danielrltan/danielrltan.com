@@ -2,6 +2,8 @@ import firewatchVideo from "./media/firewatch.mp4?url";
 import firewatchLoop from "./media/firewatch-loop.mp4?url";
 import firewatchPoster from "./media/firewatch-poster.webp?url";
 import revampVideo from "./media/revamp.mp4?url";
+import poddleLoop from "./media/poddle-loop.mp4?url";
+import motrackLoop from "./media/motrack-loop.mp4?url";
 import revampLoop from "./media/revamp-loop.mp4?url";
 import revampPoster from "./media/revamp-poster.webp?url";
 
@@ -43,6 +45,7 @@ export const MAC_PROJECTS: MacProject[] = [
     tags: ["Three.js", "Node.js", "WebSockets", "Swift", "CoreMotion", "MediaPipe"],
     liveHref: "https://playpoddle.com",
     image: "/images/projects/poddle.webp",
+    loop: poddleLoop,
     color: "#3a8fd8",
     files: [
       {
@@ -206,6 +209,7 @@ export const MAC_PROJECTS: MacProject[] = [
     tags: ["React", "TypeScript", "Node.js", "MongoDB", "Three.js", "R3F"],
     liveHref: "https://motrack.co",
     image: "/images/projects/motrack.webp",
+    loop: motrackLoop,
     color: "#080828",
     files: [
       {

@@ -6,6 +6,7 @@ const PORT = process.env.PORT || 5310;
 const URL = process.env.URL || `http://localhost:${PORT}/`;
 const SHOTS = process.env.SHOTS || "";
 const TIER = process.env.TIER || "";
+const ONLY = process.env.ONLY || "";
 const LOADER_TIMEOUT_MS = 45_000;
 
 const SECTIONS = [
@@ -810,9 +811,9 @@ const browser = await chromium.launch({
 });
 try {
   const q = TIER ? `tier=${TIER}` : "";
-  await runScenario(browser, "desktop", { viewport: { width: 1440, height: 900 }, query: q });
-  await runPhoneScenario(browser, "mobile", { viewport: { width: 390, height: 844 }, query: q });
-  await runAdminScenario(browser);
+  if (!ONLY || ONLY === "desktop") await runScenario(browser, "desktop", { viewport: { width: 1440, height: 900 }, query: q });
+  if (!ONLY || ONLY === "mobile") await runPhoneScenario(browser, "mobile", { viewport: { width: 390, height: 844 }, query: q });
+  if (!ONLY || ONLY === "admin") await runAdminScenario(browser);
 } finally {
   await browser.close();
   preview?.kill();

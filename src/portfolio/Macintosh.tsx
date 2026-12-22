@@ -100,14 +100,18 @@ export function Macintosh() {
     });
   };
 
-  const openProject = (p: MacProject) => {
-    if (!staticLanded && pastPowerOff()) return;
+  const openProject = async (p: MacProject) => {
+    const opener = document.activeElement as HTMLElement | null;
+    if (!staticLanded && !landed()) {
+      await landRef.current?.();
+      if (!landed()) return;
+    }
     track("project_open", { project: p.title });
     if (narrow) {
       setOpenMobileId(p.id);
       return;
     }
-    openerFocusRef.current = document.activeElement as HTMLElement | null;
+    openerFocusRef.current = opener;
     setSelected(p);
     if (staticLanded) {
       const stage = sectionRef.current?.querySelector<HTMLElement>(".mac-stage");
@@ -133,6 +137,10 @@ export function Macintosh() {
   selectedRef.current = selected;
   const closeRef = useRef(closeProject);
   closeRef.current = closeProject;
+  const landRef = useRef<(() => Promise<void>) | null>(null);
+  function landed() {
+    return cineRef.current.c >= MAC_BEATS.bootEnd - MAC_BEATS.canOpenEps && !pastPowerOff();
+  }
   function pastPowerOff() {
     const { c, end } = cineRef.current;
     return c >= end - MAC_BEATS.powerOffLead;
@@ -235,14 +243,16 @@ export function Macintosh() {
       },
     });
 
-    const onMacZoom = () => {
+    const land = () => {
       const vh = window.innerHeight;
-      void scrollToY(hold.st.start + (macLandedC(cine.end) - 1) * vh, {
+      return scrollToY(hold.st.start + (macLandedC(cine.end) - 1) * vh, {
         preset: "glide",
         mode: "smooth",
         maxDuration: CTA_MAX_DURATION_S,
       });
     };
+    landRef.current = land;
+    const onMacZoom = () => void land();
     window.addEventListener("mac-zoom-request", onMacZoom);
 
     const stage = el.querySelector(".mac-stage") as HTMLElement | null;
@@ -276,6 +286,7 @@ export function Macintosh() {
       hold.kill();
       cine.live = true;
       headerRef.current?.style.removeProperty("--mac-head-fade");
+      landRef.current = null;
       window.removeEventListener("mac-zoom-request", onMacZoom);
     };
   }, [staticLanded]);
