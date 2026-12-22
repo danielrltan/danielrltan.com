@@ -1,11 +1,12 @@
 import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, ArrowUpRight, BarChart3, DollarSign, Gauge, Inbox, KeyRound, Megaphone, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, BarChart3, DollarSign, Gauge, Inbox, KeyRound, Megaphone, Pencil, RefreshCw, Users, type LucideIcon } from "lucide-react";
 import { KeyError, loadPoddle, loadSite, lsGet, lsSet, type Day, type Row, type SiteStats } from "./data";
 import { Loading } from "./Loading";
 import { Admin } from "./Admin";
 import { Sponsors } from "./Sponsors";
 import { Payments } from "./Payments";
+import { Doodles } from "./Doodles";
 import { Support, type SupportCounts } from "./Support";
 import { PODDLE, PODDLE_LOCAL } from "./poddle";
 import { Hint, Insights, Seg, VIEWS_HINT, VISITORS_HINT } from "./Insights";
@@ -21,6 +22,7 @@ const PAGES: { id: string; name: string; icon: LucideIcon; range?: boolean }[] =
   { id: "players", name: "Players", icon: Users },
   { id: "payments", name: "Payments", icon: DollarSign },
   { id: "sponsors", name: "Sponsors", icon: Megaphone },
+  { id: "doodles", name: "Doodles", icon: Pencil },
   { id: "traffic", name: "Traffic", icon: BarChart3, range: true },
   { id: "load", name: "Load", icon: Gauge, range: true },
 ];
@@ -266,6 +268,7 @@ function App() {
   const last = useRef<Record<string, string[]>>({});
   const [seen, setSeen] = useState<Set<string>>(() => new Set([page]));
   const [counts, setCounts] = useState<SupportCounts | null>(null);
+  const [waiting, setWaiting] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const onKeys = useCallback(() => setKeys(true), []);
 
@@ -285,7 +288,7 @@ function App() {
 
   const cur = PAGES.find((p) => p.id === page)!;
   const view = (id: string, node: ReactNode) =>
-    seen.has(id) || id === "support" ? (
+    seen.has(id) || id === "support" || id === "doodles" ? (
       <div className="pane" hidden={page !== id} key={id}>
         {node}
       </div>
@@ -319,7 +322,7 @@ function App() {
       <nav className="side" aria-label="Sections">
         {PAGES.map((p) => {
           const Icon = p.icon;
-          const n = p.id === "support" && counts ? counts.unread : 0;
+          const n = p.id === "support" && counts ? counts.unread : p.id === "doodles" ? waiting : 0;
           return (
             <a
               key={p.id}
@@ -344,6 +347,7 @@ function App() {
         {view("players", <Admin keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("payments", <Payments keyName={KEY} tick={tick} onKeys={onKeys} />)}
         {view("sponsors", <Sponsors keyName={KEY} tick={tick} onKeys={onKeys} />)}
+        {view("doodles", <Doodles keyName={KEY} tick={tick} onKeys={onKeys} onWaiting={setWaiting} />)}
         {view(
           "traffic",
           <div className="grid sites">

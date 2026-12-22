@@ -16,7 +16,8 @@ export type AnalyticsEvent =
   | "work_expand"
   | "outbound_link"
   | "contact_email"
-  | "resume_download";
+  | "resume_download"
+  | "doodle_post";
 
 export function track(
   event: AnalyticsEvent,

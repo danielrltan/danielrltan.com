@@ -13,6 +13,7 @@ import {
 import { HOBBIES } from "../other/hobbies";
 import { SOCIALS } from "../socials";
 import { ensureLenis } from "../scroll";
+import { DoodleWall } from "../wall/DoodleWall";
 import { track } from "../analytics";
 import "./phone.css";
 
@@ -318,6 +319,10 @@ export default function PhoneSite() {
         <section id="s06" className="ph-sec" data-sec="6" data-ground="light">
           <Head n={6} />
           <div className="ph-photos" />
+          <div className="ph-sheet ph-dz">
+            <h3 className="wall-title">Leave a doodle</h3>
+            <DoodleWall />
+          </div>
         </section>
 
         <section id="s07" className="ph-sec" data-sec="7" data-ground="orange">

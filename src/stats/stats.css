@@ -3179,3 +3179,46 @@ textarea.adm-in {
 .pay-err {
   margin-bottom: 10px;
 }
+
+@font-face {
+  font-family: "Offbit";
+  src: url("/fonts/offbit/OffBit-Bold.woff2?v=wide") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+.doodles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 24px 16px;
+  margin: 0;
+  padding: 20px;
+  list-style: none;
+}
+.doodles canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-xs);
+}
+.doodles .off canvas {
+  opacity: 0.35;
+}
+.doodles p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.doodles .doodles-by {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.doodles li > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.doodles .chip {
+  margin-right: auto;
+}

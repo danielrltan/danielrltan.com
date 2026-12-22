@@ -98,6 +98,37 @@ function dialStateInPage() {
   return { label, aria: m ? m[1].trim() : "" };
 }
 
+const DOODLE = { id: 1, art: "3".repeat(48 * 36), text: "hi", tx: 0.5, ty: 0.5, tc: 0, ts: 2, name: "Ada", at: 1_760_000_000_000 };
+async function stubWall(context, posts = []) {
+  await context.route(/\/api\/wall(\/all)?(\?|$)/, (route) => {
+    const req = route.request();
+    const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" };
+    if (req.method() === "POST") posts.push(JSON.parse(req.postData()));
+    return route.fulfill({ status: req.method() === "POST" ? 201 : 200, headers, json: { notes: [DOODLE], note: DOODLE } });
+  });
+  return posts;
+}
+
+async function checkWall(page, posts) {
+  const paper = page.locator(".wall-paper canvas");
+  await paper.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90));
+  await settleScroll(page);
+  const b = await paper.boundingBox();
+  await page.mouse.move(b.x + b.width * 0.1, b.y + b.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.9, b.y + b.height * 0.2);
+  await page.mouse.up();
+  await page.fill('.wall-input[placeholder="Text"]', "hello");
+  await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.7);
+  await page.click(".wall-post");
+  await waitFor(page, () => document.querySelector(".wall-said")?.textContent.startsWith("Sent"));
+  const p = posts[0];
+  const row = p?.art.slice(7 * 48, 8 * 48) ?? "";
+  check(posts.length === 1 && p.art.length === 1728 && /0{38}/.test(row), `doodle: one drag draws one unbroken line (${row.replace(/\./g, "").length} cells)`);
+  check(p?.text === "hello" && Math.abs(p.ty - 0.7) < 0.03, `doodle: the text goes where it is placed (${p?.ty?.toFixed(2)})`);
+  check(await page.evaluate(() => document.querySelectorAll(".wall-grid canvas").length === 1), "doodle: approved doodles are on the wall");
+}
+
 async function runScenario(browser, name, { viewport, query }) {
   console.log(`\n== ${name} (${viewport.width}x${viewport.height}) ==`);
   const context = await browser.newContext({
@@ -105,6 +136,7 @@ async function runScenario(browser, name, { viewport, query }) {
     deviceScaleFactor: 1,
   });
   const page = await context.newPage();
+  const posts = await stubWall(context);
   const pageErrors = [];
   const consoleErrors = [];
   const failedRequests = [];
@@ -552,8 +584,10 @@ async function runScenario(browser, name, { viewport, query }) {
   check(photoFails === 0, `all ${manifest.length} manifest photos resolve`);
   check(staleMacGlb === 0, `no request for the old unhashed /mac.glb (${staleMacGlb})`);
 
+  await checkWall(page, posts);
+
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
-  for (const ev of ["section_view", "nav_open", "nav_jump", "work_expand", "jump_to_top"]) {
+  for (const ev of ["section_view", "nav_open", "nav_jump", "work_expand", "jump_to_top", "doodle_post"]) {
     check(events.includes(ev), `analytics event fired: ${ev}`);
   }
 
@@ -570,6 +604,7 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
   console.log(`\n== ${name} (${viewport.width}x${viewport.height}, phone site) ==`);
   const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  const posts = await stubWall(context);
   const pageErrors = [];
   const consoleErrors = [];
   const failedRequests = [];
@@ -747,8 +782,10 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
     check(r.ok() && !html, `asset 200: /${path}`);
   }
 
+  await checkWall(page, posts);
+
   const events = await page.evaluate(() => (window.__events || []).map((e) => e[0]));
-  for (const ev of ["section_view", "nav_jump"]) check(events.includes(ev), `analytics event fired: ${ev}`);
+  for (const ev of ["section_view", "nav_jump", "doodle_post"]) check(events.includes(ev), `analytics event fired: ${ev}`);
 
   check(pageErrors.length === 0, `no page errors${pageErrors.length ? ": " + pageErrors.join(" | ") : ""}`);
   const realConsoleErrors = consoleErrors.filter((t) => !/GL Driver Message|WebGL-/.test(t));
@@ -761,13 +798,14 @@ async function runAdminScenario(browser) {
   console.log("\n[admin]");
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
+  await stubWall(context);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   const base = new globalThis.URL(URL);
   const old = await page.request.get(new globalThis.URL("/stats?x=1", base).toString(), { maxRedirects: 0 });
   check([301, 308].includes(old.status()) && old.headers().location === "/admin?x=1", `/stats redirects to /admin (${old.status()} ${old.headers().location})`);
   await page.goto(new globalThis.URL("/admin", base).toString(), { waitUntil: "load" });
-  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 7);
+  const ok = await waitFor(page, () => document.querySelector("h1")?.textContent === "Admin" && document.querySelectorAll("nav.side .side-item").length === 8);
   check(ok, "/admin mounts the panel with its section menu");
   await page.evaluate(() => document.querySelector('nav.side a[href="/admin/sponsors"]').click());
   const sp = await waitFor(page, () => !!document.querySelector("#sponsors") && location.pathname === "/admin/sponsors" && !document.querySelector("#sponsors")?.closest(".pane")?.hidden);
