@@ -1,27 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { lockScroll, unlockScroll } from "../scroll";
-import { DoodleCanvas } from "./DoodleCanvas";
+import { DoodleBoard } from "./DoodleBoard";
 import { DoodleEditor } from "./DoodleEditor";
-import { fetchWall, placed, type Posted } from "./doodle";
+import type { Posted } from "./doodle";
 import "./wall.css";
 
 export function DoodleWall() {
-  const [wall, setWall] = useState<Posted[]>([]);
   const [mine, setMine] = useState<Posted[]>([]);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const mineIds = new Set(mine.map((n) => n.id));
-
-  useEffect(() => {
-    let live = true;
-    void fetchWall().then((w) => live && setWall(w));
-    return () => {
-      live = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -59,18 +49,7 @@ export function DoodleWall() {
       >
         add a doodle
       </button>
-      <ul className="wall-board" aria-label="Doodles">
-        {placed([...mine, ...wall.filter((n) => !mineIds.has(n.id))]).map((n, i) =>
-          n ? (
-            <li key={i} data-mine={mineIds.has(n.id) || undefined}>
-              <DoodleCanvas doodle={n} />
-              {n.name && <span aria-hidden>{n.name}</span>}
-            </li>
-          ) : (
-            <li key={i} aria-hidden />
-          ),
-        )}
-      </ul>
+      <DoodleBoard mine={mine} />
       <p className="wall-said" role="status">
         {mine.length > 0 && "Sent. Only you can see yours until I approve it."}
       </p>

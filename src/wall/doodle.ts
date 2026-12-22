@@ -97,17 +97,6 @@ export function paintDoodle(canvas: HTMLCanvasElement, d: Doodle): TextBox | nul
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
-export const SLOTS = 40;
-export function placed(notes: Posted[]) {
-  const board: (Posted | null)[] = Array(SLOTS).fill(null);
-  for (const n of notes.slice(0, SLOTS)) {
-    let at = (n.id * 17) % SLOTS;
-    while (board[at]) at = (at + 1) % SLOTS;
-    board[at] = n;
-  }
-  return board;
-}
-
 export function useFontTick() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -122,9 +111,9 @@ export function useFontTick() {
 export const describe = (d: Doodle, name: string) =>
   [tidy(d.text) || "Drawing", name && `by ${name}`].filter(Boolean).join(", ");
 
-export async function fetchWall(): Promise<Posted[]> {
+export async function fetchWall(before?: number): Promise<Posted[]> {
   try {
-    const r = await fetch(API);
+    const r = await fetch(before ? `${API}?before=${before}` : API);
     const j = r.ok ? await r.json() : null;
     return Array.isArray(j?.notes) ? j.notes : [];
   } catch {

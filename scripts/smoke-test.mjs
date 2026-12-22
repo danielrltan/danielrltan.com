@@ -99,12 +99,16 @@ function dialStateInPage() {
 }
 
 const DOODLE = { id: 1, art: "3".repeat(48 * 36), text: "hi", tx: 0.5, ty: 0.5, tc: 0, ts: 2, name: "Ada", at: 1_760_000_000_000 };
+const wallPage = (url) => {
+  const before = Number(new globalThis.URL(url).searchParams.get("before")) || 101;
+  return Array.from({ length: Math.min(40, before - 1) }, (_, i) => ({ ...DOODLE, id: before - 1 - i }));
+};
 async function stubWall(context, posts = []) {
   await context.route(/\/api\/wall(\/all)?(\?|$)/, (route) => {
     const req = route.request();
     const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" };
     if (req.method() === "POST") posts.push(JSON.parse(req.postData()));
-    return route.fulfill({ status: req.method() === "POST" ? 201 : 200, headers, json: { notes: [DOODLE], note: DOODLE } });
+    return route.fulfill({ status: req.method() === "POST" ? 201 : 200, headers, json: { notes: wallPage(req.url()), note: { ...DOODLE, id: 101 } } });
   });
   return posts;
 }
@@ -113,7 +117,20 @@ async function checkWall(page, posts) {
   const paper = page.locator(".wall-paper canvas");
   await page.locator(".wall-add").evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90));
   await settleScroll(page);
-  check(await page.evaluate(() => document.querySelectorAll(".wall-board canvas").length === 1 && !document.querySelector(".wall-paper")), "doodle: the board comes first, with the approved doodles on it");
+  check(await page.evaluate(() => document.querySelectorAll(".wall-board canvas").length >= 12 && !document.querySelector(".wall-paper")), "doodle: the board comes first, with the approved doodles on it");
+  const far = await page.evaluate(async () => {
+    const v = document.querySelector(".wall-view");
+    const y = window.scrollY;
+    let most = 0;
+    for (let i = 0; i < 40 && !(v.scrollLeft + v.clientWidth > v.scrollWidth - 2 && i > 8); i++) {
+      v.scrollLeft = v.scrollWidth;
+      await new Promise((r) => setTimeout(r, 100));
+      most = Math.max(most, v.querySelectorAll("canvas").length);
+    }
+    const rows = Math.round(v.clientHeight / v.querySelector("li").offsetHeight);
+    return { cols: Math.round(v.scrollWidth / v.querySelector("li").offsetWidth), rows, most, moved: window.scrollY - y };
+  });
+  check(far.cols === Math.ceil(100 / far.rows) && far.most < 90 && far.moved === 0, `doodle: the wall keeps loading to its oldest doodle and draws only what is near (${JSON.stringify(far)})`);
   const tall = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.click(".wall-add");
   await sleep(400);
@@ -130,6 +147,7 @@ async function checkWall(page, posts) {
   const row = p?.art.slice(7 * 48, 8 * 48) ?? "";
   check(posts.length === 1 && p.art.length === 1728 && /0{38}/.test(row), `doodle: one drag draws one unbroken line (${row.replace(/\./g, "").length} cells)`);
   check(p?.text === "hello" && Math.abs(p.ty - 0.7) < 0.03, `doodle: the text goes where it is placed (${p?.ty?.toFixed(2)})`);
+  await waitFor(page, () => !!document.querySelector(".wall-board li[data-mine] canvas"), { timeout: 3000 });
   const end = await page.evaluate(() => ({
     mine: document.querySelectorAll(".wall-board li[data-mine] canvas").length,
     inert: document.getElementById("root").inert,
