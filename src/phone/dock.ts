@@ -7,6 +7,7 @@ export function installDock(root: HTMLElement): () => void {
   const cur = root.querySelector<HTMLElement>(".ph-dock-cur")!;
   const prog = root.querySelector<HTMLElement>(".ph-dock-prog")!;
   const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
+  const name = root.querySelector<HTMLElement>(".ph-dock-name")!;
   let active = -1;
 
   function setActive(i: number) {
@@ -18,6 +19,7 @@ export function installDock(root: HTMLElement): () => void {
       else k.removeAttribute("aria-current");
     });
     cur.style.setProperty("--i", String(i));
+    name.textContent = i > 0 ? keys[i].getAttribute("aria-label") : "";
     if (i > 0) track("section_view", { section: keys[i].getAttribute("aria-label") });
   }
   function onScroll() {

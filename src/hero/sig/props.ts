@@ -44,6 +44,13 @@ interface Body {
   inner: THREE.Group;
 }
 
+export interface Keepout {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 interface Spark {
   x: number;
   y: number;
@@ -114,6 +121,7 @@ export class HeroProps {
   private H = 1;
   private pxToWorld = 1;
   private R = 50;
+  private keepout: Keepout | null = null;
   private disposed = false;
   private readonly tmpQ = new THREE.Quaternion();
   private readonly tmpN = new THREE.Vector3();
@@ -433,6 +441,35 @@ export class HeroProps {
     }
   }
 
+  setKeepout(k: Keepout): void {
+    this.keepout = k;
+  }
+
+  private stayOffText(b: Body, dt: number): void {
+    const k = this.keepout;
+    if (!k || b.held) return;
+    const { W, H } = this;
+    const r = this.R * b.pop;
+    if (b.x <= k.left - r || b.x >= k.right + r || b.y <= k.top - r || b.y >= k.bottom + r) return;
+    const exits: Array<[number, number, number]> = [];
+    if (k.left >= 2 * r) exits.push([b.x - (k.left - r), -1, 0]);
+    if (W - k.right >= 2 * r) exits.push([k.right + r - b.x, 1, 0]);
+    if (k.top >= 2 * r) exits.push([b.y - (k.top - r), 0, -1]);
+    if (H - k.bottom >= 2 * r) exits.push([k.bottom + r - b.y, 0, 1]);
+    if (!exits.length) return;
+    const [depth, nx, ny] = exits.reduce((a, c) => (c[0] < a[0] ? c : a));
+    const grazing = depth < 4 + Math.hypot(b.vx, b.vy) * dt;
+    const step = grazing ? depth : depth * (1 - Math.exp(-dt * 7));
+    b.x += nx * step;
+    b.y += ny * step;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      b.vx -= (1 + RESTITUTION) * vn * nx;
+      b.vy -= (1 + RESTITUTION) * vn * ny;
+      b.wobV += Math.min(8, -vn / 120);
+    }
+  }
+
   private place(): void {
     const n = this.bodies.length;
     this.bodies.forEach((b, i) => {
@@ -486,6 +523,7 @@ export class HeroProps {
         b.vy += (ty - b.vy) * k;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+        this.stayOffText(b, dt);
         const r = R * b.pop;
         if (b.x < r) { this.spark(0, b.y, -1, 0, Math.abs(b.vx)); b.x = r; b.vx = Math.abs(b.vx) * RESTITUTION; b.wobV += Math.min(8, Math.abs(b.vx) / 120); }
         if (b.x > W - r) { this.spark(W, b.y, 1, 0, Math.abs(b.vx)); b.x = W - r; b.vx = -Math.abs(b.vx) * RESTITUTION; b.wobV += Math.min(8, Math.abs(b.vx) / 120); }

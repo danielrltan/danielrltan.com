@@ -23,7 +23,7 @@ const SECTIONS = [
   ["Hero", ".portfolio-section--hero"],
   ["About", ".portfolio-about"],
   ["Projects", ".portfolio-mac"],
-  ["Work", ".portfolio-work"],
+  ["Experience", ".portfolio-work"],
   ["Play", ".other-pin-wrap"],
   ["Honours", ".portfolio-bp"],
   ["Recents", ".portfolio-photos"],

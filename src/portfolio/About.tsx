@@ -271,7 +271,7 @@ export function About() {
                 Daniel <span>Tan</span>
               </p>
               <p className="about-lede">
-                I&rsquo;m Daniel, a{" "}
+                I&rsquo;m a{" "}
                 <span className="accent">software developer</span> in Toronto
                 who likes building the parts of products that{" "}
                 <span className="accent">feel alive</span>. Right now that&rsquo;s{" "}
@@ -301,7 +301,6 @@ export function About() {
                 decoding="async"
               />
               <div className="portrait-info" aria-hidden="true">
-                <span className="n">Daniel Tan</span>
                 <span className="r">Software Engineer / Designer</span>
               </div>
             </div>
@@ -369,15 +368,13 @@ export function About() {
               <dd className="c-info-body">
                 <span className="study-split">
                   <span className="study-col">
-                    <span className="mini">Degree</span>
                     <span className="val">Computer Science</span>
                   </span>
                   <span className="study-col">
-                    <span className="mini">+ Business</span>
-                    <span className="val">Ivey Business School</span>
+                    <span className="val">Business</span>
                   </span>
                 </span>
-                <span className="sub">Western University / dual degree </span>
+                <span className="sub">Western University / dual degree</span>
               </dd>
             </div>
           </dl>

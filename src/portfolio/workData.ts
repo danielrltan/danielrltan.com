@@ -46,7 +46,6 @@ export const STINTS: Stint[] = [
     bullets: [
       "Engineered a ticket automation extension that **resolved 30% of support load autonomously**, **cutting response times by 50%** and improving SLA compliance at scale for **89M users**.",
       "Built and deployed an **internal Slackbot “Demerzel”** with thread-based context, TOML-configured endpoints, Prometheus metrics, and Notion-integrated memory prompts, grounded in **650+ internal articles**.",
-      "Integrated **OpenAI API** for ticket automation, reducing manual triage from **90s to 20s** per average ticket.",
     ],
   },
   {
@@ -63,7 +62,6 @@ export const STINTS: Stint[] = [
     },
     bullets: [
       "Implemented **Gmail OAuth** for user authentication, replacing MFA entry with a secure flow that contributed to a launch driving **600+ users in the first week**.",
-      "Automated hiring email verification with a Firebase script cross-referencing **250+ applicant emails** against the user DB. **33 minutes of manual work down to 5 seconds**.",
     ],
   },
 ];

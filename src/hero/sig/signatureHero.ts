@@ -296,7 +296,19 @@ export class SignatureHero {
     this.group.scale.setScalar(sigHeightFrac(W, H, this.aspect) * visH);
     this.baseY = SIG_CENTER_Y * visH;
     this.o.onLayout(signatureBox(W, H, this.aspect));
+    this.keepPropsOffText();
   };
+
+  private keepPropsOffText(): void {
+    const host = this.o.host.getBoundingClientRect();
+    const rects = [...document.querySelectorAll(".hero-say, .hero-name-box")].map((el) => el.getBoundingClientRect());
+    this.props.setKeepout({
+      left: Math.min(...rects.map((r) => r.left)) - host.left,
+      right: Math.max(...rects.map((r) => r.right)) - host.left,
+      top: Math.min(...rects.map((r) => r.top)) - host.top,
+      bottom: Math.max(...rects.map((r) => r.bottom)) - host.top,
+    });
+  }
 
   private listen(): void {
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void, opt?: AddEventListenerOptions) => {
@@ -406,6 +418,7 @@ export class SignatureHero {
 
   start(): void {
     if (this.t0 >= 0) return;
+    this.keepPropsOffText();
     this.t0 = performance.now();
     this.prev = this.t0;
     this.raf = requestAnimationFrame(this.frame);

@@ -105,7 +105,7 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-wc-meta span:last-child { padding-bottom: 0; }
 .ph-after { padding-top: 28px; padding-bottom: 32px; }
 
-.ph-win.ph-play { height: 550svh; }
+.ph-win.ph-play { height: 300svh; }
 .ph-play-pin { position: sticky; top: 0; height: 100svh; pointer-events: none; isolation: isolate; }
 .ph-play-name {
   position: absolute; left: var(--pad-l); right: var(--pad-r); bottom: calc(var(--dock-clear) + 22px); z-index: 1;
@@ -144,6 +144,8 @@ html[data-phone] { color-scheme: light; scroll-padding-bottom: calc(52px + 10px 
 .ph-foot { padding: calc(var(--dz) * 3 + 22px) var(--pad-r) calc(var(--dock-clear) + 26px) var(--pad-l); font: 500 13px/1 var(--font-body); color: var(--ink); }
 
 .ph-dock { position: fixed; z-index: 40; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); bottom: var(--dock-b); max-width: 440px; margin: 0 auto; }
+.ph-dock-name { position: absolute; left: 50%; bottom: calc(100% - 1px); translate: -50% 0; padding: 7px 14px 5px; background: var(--ink); color: #fff; border-radius: 10px 10px 0 0; font: 700 14px/1 var(--font-pixel); white-space: nowrap; pointer-events: none; }
+.ph-dock-name:empty { display: none; }
 .ph-dock-keys { --dock-pad: 4px; --dock-pad-y: calc((var(--dock-h) - 44px) / 2); position: relative; display: grid; grid-template-columns: repeat(8, 1fr); height: var(--dock-h); padding: var(--dock-pad-y) var(--dock-pad); background: var(--ink); border-radius: var(--radius-pill); corner-shape: var(--corner-pill); overflow: clip; }
 .ph-dock-keys a { position: relative; z-index: 1; display: grid; place-items: center; font: 700 16px/1 var(--font-pixel); color: rgba(255,255,255,.5); transition: color .2s steps(2, end); -webkit-tap-highlight-color: transparent; }
 .ph-dock-keys a.ph-on { color: var(--ink); transition: color 0s linear .32s; }

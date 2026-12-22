@@ -263,7 +263,7 @@
 .work-acc.is-stepped > .work-acc-item:not(.is-focus) .work-acc-side,
 .work-acc.is-stepped > .work-acc-item:not(.is-focus) .work-acc-year,
 .work-acc.is-stepped > .work-acc-item:not(.is-focus) .work-acc-panel-body {
-  opacity: 0.32;
+  opacity: 0.72;
 }
 .work-acc-item.is-lit .work-acc-dot {
   background: var(--accent);
