@@ -97,6 +97,17 @@ export function paintDoodle(canvas: HTMLCanvasElement, d: Doodle): TextBox | nul
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
+export const SLOTS = 40;
+export function placed(notes: Posted[]) {
+  const board: (Posted | null)[] = Array(SLOTS).fill(null);
+  for (const n of notes.slice(0, SLOTS)) {
+    let at = (n.id * 17) % SLOTS;
+    while (board[at]) at = (at + 1) % SLOTS;
+    board[at] = n;
+  }
+  return board;
+}
+
 export function useFontTick() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -121,16 +132,15 @@ export async function fetchWall(): Promise<Posted[]> {
   }
 }
 
-export async function postDoodle(d: Doodle, name: string): Promise<string> {
+export async function postDoodle(d: Doodle, name: string): Promise<Posted | string> {
   try {
     const r = await fetch(API, {
       method: "POST",
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ ...d, text: tidy(d.text), name: tidy(name) }),
     });
-    if (r.ok) return "";
     const j = await r.json().catch(() => null);
-    return String(j?.error ?? "off");
+    return r.ok && j?.note ? j.note : String(j?.error ?? "off");
   } catch {
     return "off";
   }

@@ -111,8 +111,12 @@ async function stubWall(context, posts = []) {
 
 async function checkWall(page, posts) {
   const paper = page.locator(".wall-paper canvas");
-  await paper.evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90));
+  await page.locator(".wall-add").evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90));
   await settleScroll(page);
+  check(await page.evaluate(() => document.querySelectorAll(".wall-board canvas").length === 1 && !document.querySelector(".wall-paper")), "doodle: the board comes first, with the approved doodles on it");
+  const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.click(".wall-add");
+  await sleep(400);
   const b = await paper.boundingBox();
   await page.mouse.move(b.x + b.width * 0.1, b.y + b.height * 0.2);
   await page.mouse.down();
@@ -120,13 +124,18 @@ async function checkWall(page, posts) {
   await page.mouse.up();
   await page.fill('.wall-input[placeholder="Text"]', "hello");
   await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.7);
-  await page.click(".wall-post");
-  await waitFor(page, () => document.querySelector(".wall-said")?.textContent.startsWith("Sent"));
+  await page.click(".wall-over .wall-post");
+  await waitFor(page, () => document.querySelector(".wall-said")?.textContent.startsWith("Sent") && !document.querySelector(".wall-over.is-open"));
   const p = posts[0];
   const row = p?.art.slice(7 * 48, 8 * 48) ?? "";
   check(posts.length === 1 && p.art.length === 1728 && /0{38}/.test(row), `doodle: one drag draws one unbroken line (${row.replace(/\./g, "").length} cells)`);
   check(p?.text === "hello" && Math.abs(p.ty - 0.7) < 0.03, `doodle: the text goes where it is placed (${p?.ty?.toFixed(2)})`);
-  check(await page.evaluate(() => document.querySelectorAll(".wall-grid canvas").length === 1), "doodle: approved doodles are on the wall");
+  const end = await page.evaluate(() => ({
+    mine: document.querySelectorAll(".wall-board li[data-mine] canvas").length,
+    inert: document.getElementById("root").inert,
+    tall: document.documentElement.scrollHeight,
+  }));
+  check(end.mine === 1 && !end.inert && end.tall === tall, `doodle: yours lands on the board and the page is usable again (${JSON.stringify(end)})`);
 }
 
 async function runScenario(browser, name, { viewport, query }) {

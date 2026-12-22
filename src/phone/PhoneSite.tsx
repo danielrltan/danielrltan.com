@@ -320,7 +320,7 @@ export default function PhoneSite() {
           <Head n={6} />
           <div className="ph-photos" />
           <div className="ph-sheet ph-dz">
-            <h3 className="wall-title">Leave a doodle</h3>
+            <h3 className="wall-title">Doodle wall</h3>
             <DoodleWall />
           </div>
         </section>
