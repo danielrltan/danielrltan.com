@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { MAC_PROJECTS, liveLinkLabel, type MacProject } from "../macintosh/projects";
+import { ProjectFileList } from "../macintosh/ProjectFiles";
 import { ProjectTheater } from "../portfolio/ProjectTheater";
 import { STINTS } from "../portfolio/workData";
 import {
@@ -105,7 +106,7 @@ export default function PhoneSite() {
               </figcaption>
             </figure>
             <p className="ph-lede">
-              I&rsquo;m Daniel, a <em>software developer</em> in Toronto who likes building the parts of products that{" "}
+              I&rsquo;m a <em>software developer</em> in Toronto who likes building the parts of products that{" "}
               <em>feel alive</em>. Right now that&rsquo;s <em>AI tooling</em>, agentic systems, and interactive 3D on the web.
             </p>
           </div>
@@ -147,7 +148,7 @@ export default function PhoneSite() {
               <div className="ph-spec-row">
                 <dt className="ph-label-sm">studying</dt>
                 <dd>
-                  <b>Computer Science + Ivey Business School</b>
+                  <b>Computer Science + Business</b>
                   <span className="ph-meta ph-muted">Western University / dual degree</span>
                 </dd>
               </div>
@@ -176,6 +177,7 @@ export default function PhoneSite() {
                   <h3>{p.title}</h3>
                   <p className="ph-stack">{stack}</p>
                   <p className="ph-body">{p.short}</p>
+                  <ProjectFileList project={p} />
                   <p className="ph-links">
                     {p.video && (
                       <button className="ph-btn ph-btn-ink" type="button" onClick={() => setTheaterProject(p)}>
@@ -350,6 +352,7 @@ export default function PhoneSite() {
       </main>
 
       <nav className="ph-dock" aria-label="Sections">
+        <span className="ph-dock-name" aria-hidden />
         <div className="ph-dock-keys">
           {SECTIONS.map((label, i) => (
             <a key={label} href={`#s${pad2(i)}`} aria-label={label}>

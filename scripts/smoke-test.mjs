@@ -12,7 +12,7 @@ const SECTIONS = [
   "Hero",
   "About",
   "Projects",
-  "Work",
+  "Experience",
   "Play",
   "Honours",
   "Recents",
@@ -23,7 +23,7 @@ const SECTION_SEL = {
   Hero: ".portfolio-section--hero",
   About: ".portfolio-about",
   Projects: ".portfolio-mac",
-  Work: ".portfolio-work",
+  Experience: ".portfolio-work",
   Play: ".other-pin-wrap",
   Honours: ".portfolio-bp",
   Recents: ".portfolio-photos",
@@ -406,7 +406,24 @@ async function runScenario(browser, name, { viewport, query }) {
       if ((await fw.count()) > 0) {
         await fw.evaluate((b) => b.click());
         await waitFor(page, () => !!document.querySelector(".mac-col.is-detail-open"), { timeout: 4000 });
-        const watch = page.locator(".mac-detail-a11y button", { hasText: "Watch demo" }).first();
+        const layer = await waitFor(page, () => !!document.querySelector(".crt-project"), { timeout: 8000 });
+        check(layer, "project files open on the Mac screen");
+        if (layer) {
+          const heading = () => page.evaluate(() => document.querySelector(".crt-page h3")?.textContent ?? "");
+          const nFiles = await page.locator(".crt-files button").count();
+          check(nFiles === 5, `Firewatch lists its files (${nFiles})`);
+          await page.locator(".crt-files button").nth(1).evaluate((b) => b.click());
+          const h1 = await heading();
+          await page.keyboard.press("ArrowRight");
+          const h2 = await heading();
+          check(h1 === "Dropping the helmet camera" && h2 !== h1, `files switch by click and arrow key (${h1} -> ${h2})`);
+          const spill = await page.evaluate(() => {
+            const p = document.querySelector(".crt-page");
+            return p ? p.scrollHeight - p.clientHeight : 999;
+          });
+          check(spill <= 1, `project file fits the screen (${spill}px over)`);
+        }
+        const watch = page.getByRole("button", { name: "Watch the Firewatch demo" }).first();
         check((await watch.count()) > 0, "project detail offers Watch demo");
         if ((await watch.count()) > 0) {
           await watch.evaluate((b) => b.click());
@@ -693,7 +710,7 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
     mail: document.querySelector(".ph-mail")?.getAttribute("href"),
     socials: [...document.querySelectorAll(".ph-clist a")].map((a) => a.getAttribute("href")),
   }));
-  check(links.proj.length === 7 && links.proj.some((l) => l.startsWith("View live") && l.endsWith("playpoddle.com")) && links.proj.some((l) => l.startsWith("View dev post")), `project links (${links.proj.length})`);
+  check(links.proj.length === 6 && links.proj.some((l) => l.startsWith("View live") && l.endsWith("playpoddle.com")) && links.proj.some((l) => l.startsWith("View dev post")), `project links (${links.proj.length})`);
   check(links.mail === "mailto:hello@danielrltan.com", "contact mailto");
   const nWatch = await page.locator(".ph-proj .ph-links button", { hasText: "Watch demo" }).count();
   check(nWatch === 2, `phone "Watch demo" buttons (${nWatch})`);
@@ -705,6 +722,14 @@ async function runPhoneScenario(browser, name, { viewport, query }) {
     const down = await waitFor(page, () => !document.querySelector(".theater"), { timeout: 3000 });
     check(down, "phone theater closes on Escape");
   }
+  const nStories = await page.locator(".ph-proj .pf-list details").count();
+  check(nStories === 17, `phone project files (${nStories})`);
+  const storyOpens = await page.evaluate(() => {
+    const d = document.querySelector(".ph-proj .pf-list details");
+    d.querySelector("summary").click();
+    return d.open && d.querySelector(".pf-body").getBoundingClientRect().height > 40;
+  });
+  check(storyOpens, "phone project file opens");
   check(links.socials.length === 5 && links.socials.includes("/resume/Daniel_Tan_Resume.pdf"), `contact links (${links.socials.length})`);
 
   const manifest = await (await page.request.get(new globalThis.URL("photos/manifest.json", URL).toString())).json();

@@ -1,34 +1,36 @@
 export const MAC_BEATS = {
   entryEnd: 0.24,
   orbitStart: 0,
-  orbitEnd: 1.765,
-  dissolveStart: 1.35,
-  dissolveEnd: 1.7,
-  headFadeStart: 1.35,
-  headFadeEnd: 1.55,
-  floatClickEnd: 1.4,
-  spinSettleStart: 1.4,
-  spinSettleEnd: 1.62,
-  dollyStart: 1.4,
-  dollyEnd: 2.1,
-  descentStart: 1.44,
-  descentEnd: 2.04,
-  bootStart: 1.98,
-  bootEnd: 2.25,
+  orbitEnd: 1.4,
+  dissolveStart: 1.18,
+  dissolveEnd: 1.37,
+  headFadeStart: 1.18,
+  headFadeEnd: 1.29,
+  floatClickEnd: 1.2,
+  spinSettleStart: 1.2,
+  spinSettleEnd: 1.32,
+  dollyStart: 1.2,
+  dollyEnd: 1.57,
+  descentStart: 1.22,
+  descentEnd: 1.54,
+  bootStart: 1.5,
+  bootEnd: 1.65,
   canOpenEps: 0.005,
   powerOffLead: 0.18,
   powerOffTail: 0.02,
   dotFadeLead: 0.06,
 } as const;
 
-export const MAC_CINE_END_DEFAULT = 3.4;
+export const MAC_CINE_END_DEFAULT = 2.8;
 
 export const CRT_LAYOUT = {
   titleBarFrac: 0.135,
   padFrac: 0.06,
   backWFrac: 0.16,
   backHFrac: 0.56,
-  btnHFrac: 0.085,
+  mediaWFrac: 0.37,
+  contentTopFrac: 0.225,
+  contentBottomFrac: 0.915,
 } as const;
 
 export const CRT_TEX_H = 640;

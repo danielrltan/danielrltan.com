@@ -12,6 +12,7 @@ export type AnalyticsEvent =
   | "project_open"
   | "project_link"
   | "project_video"
+  | "project_file"
   | "work_expand"
   | "outbound_link"
   | "contact_email"

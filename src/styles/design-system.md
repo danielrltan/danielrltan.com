@@ -371,8 +371,7 @@ so any link with its own radius (the pill links, the About reach rows) keeps
 its shape when focused. Do not put a `border-radius` on a broad
 `:focus-visible` selector.
 
-The Mac's screen-reader-only controls (the project nav and the
-`.mac-detail-a11y` region with "Watch demo" and the project link) pop up as
+The Mac's screen-reader-only project nav pops up as
 fixed pills when they get keyboard focus. They sit at
 `top: var(--top-strip-clear)`, below the HUD, because `main` is its own
 stacking context under the HUD and a popup at the top edge hides behind the
@@ -399,9 +398,7 @@ with `g2PillPath`, so it matches the DOM around it.
   pixel is about 1.14 CSS px at the landed close-up, so the values are the CSS
   tokens divided by 1.14: the `.rec` frame 26 (`--radius-lg`), the video
   panel and project image 19 (`--radius-md`), the list hover row 13
-  (`--radius-sm`), list thumbnails 13 (`--radius-sm`, the same token as the
-  Recents photos). BACK, the CTA, WATCH
-  and OPEN are pills (`g2PillPath`). Corner ticks are drawn with
+  (`--radius-sm`). BACK and WATCH are pills (`g2PillPath`). Corner ticks are drawn with
   `g2CornerTicks`, which strokes the rounded outline inside each corner box,
   so they bend with the corner like the theater ticks.
 - The CRT picture itself is masked with `g2RoundRect` in the screen shader
@@ -431,9 +428,9 @@ with `g2PillPath`, so it matches the DOM around it.
 - The shader bends the picture with a barrel term (`CRT_BARREL`, 0.12).
   `crtQuadToTex` and `crtTexToQuad` in `macBeats.ts` apply and invert it:
   the list hover test maps the pointer through it, and the DOM hotspots over
-  the drawn buttons (`.mac-crt-close`, `.mac-crt-link`, `.mac-crt-video`)
+  the drawn buttons (`.mac-crt-close`, `.mac-crt-video`)
   are placed through it, so hover, click and focus rings land on the drawn
-  shapes. The close and link hotspots are pills with a `::before` that keeps
+  shapes. The close hotspot is a pill with a `::before` that keeps
   the tap area at least 44 x 44 px.
 - At detail zoom, `Scene` places each hotspot from that control's own
   texture rect (`projectTexRect`): the midpoint of each edge goes through

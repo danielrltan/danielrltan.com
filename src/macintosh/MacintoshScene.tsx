@@ -3,7 +3,7 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { SKILL_LOGOS, liveLinkLabel, type MacProject, type SkillLogo } from "./projects";
+import { SKILL_LOGOS, type MacProject, type SkillLogo } from "./projects";
 import macSpec from "./macSpec.json";
 import macGlbUrl from "./mac.glb?url";
 import { clamp01 } from "../math";
@@ -38,7 +38,7 @@ interface Props {
   onSelectProject: (p: MacProject) => void;
   selected: MacProject | null;
   onScreenRect?: (rect: ScreenRect | null) => void;
-  hoveredControl?: "back" | "link" | "video" | null;
+  hoveredControl?: "back" | "video" | null;
 }
 
 export interface PxRect {
@@ -51,7 +51,7 @@ export interface PxRect {
 export interface ScreenRect {
   vis: number;
   back: PxRect;
-  link: PxRect;
+  content: PxRect;
   video: (PxRect & { r: number }) | null;
 }
 
@@ -914,12 +914,6 @@ function useProjectImages(projects: MacProject[]): number {
   return version;
 }
 
-function fillG2(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  g2RoundRectPath(ctx, x, y, w, h, r);
-  ctx.fill();
-}
-
 function strokeG2(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   g2RoundRectPath(ctx, x, y, w, h, r);
@@ -982,35 +976,16 @@ function drawTuiFrame(
   ctx.textBaseline = "alphabetic";
 }
 
-function drawProjectThumbCover(
-  ctx: CanvasRenderingContext2D,
-  src: string,
-  dx: number,
-  dy: number,
-  dw: number,
-  dh: number,
-  r: number,
-): boolean {
-  const img = getProjectImage(src);
-  if (!imageReady(img)) return false;
-  ctx.save();
-  ctx.beginPath();
-  g2RoundRectPath(ctx, dx, dy, dw, dh, r);
-  ctx.clip();
-  drawCover(ctx, img, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
-  ctx.restore();
-  return true;
-}
-
 function useScreenTexture(
   projects: MacProject[],
   bootProgress: number,
   hoverIndex: number | null,
+  previewIndex: number,
   selected: MacProject | null,
   detailReveal: number,
   floatActive: boolean,
   cursorOn: boolean,
-  hovered: "back" | "link" | "video" | null,
+  hovered: "back" | "video" | null,
 ): THREE.CanvasTexture {
 
   const h = CRT_TEX_H;
@@ -1037,9 +1012,10 @@ function useScreenTexture(
   if (selected && detailReveal > 0.04) {
     drawProjectDetail(ctx, w, h, selected, detailReveal, cursorOn, hovered);
   } else if (floatActive) {
+    DETAIL_VIDEO_RECT = null;
     drawAsciiSphere(ctx, w, h, performance.now() / 1000, true);
   } else {
-    drawScreen(ctx, w, h, projects, bootProgress, hoverIndex, cursorOn);
+    drawScreen(ctx, w, h, projects, bootProgress, hoverIndex, previewIndex, cursorOn);
   }
   if (!floatActive || (selected && detailReveal > 0.04)) sphereSig.delete(ctx);
   texture.needsUpdate = true;
@@ -1056,12 +1032,11 @@ const CRT_ACCENT = "#ff4f00";
 const CRT_ACCENT_INK = "#0a0806";
 const CRT_PAPER = "#f4e6d0";
 
-let DETAIL_CTA_WFRAC = 0;
-
 let DETAIL_VIDEO_RECT: { x: number; y: number; w: number; h: number } | null = null;
 let DETAIL_VIDEO_FRAC: { x: number; y: number; w: number; h: number } | null = null;
 let DETAIL_VIDEO_ALPHA = 1;
 let DETAIL_VIDEO_HOT = false;
+let DETAIL_VIDEO_PILL = false;
 
 let crtVideoEl: HTMLVideoElement | null = null;
 
@@ -1092,7 +1067,7 @@ function releaseCrtVideo() {
 
 function crtVideoReady(project: MacProject): HTMLVideoElement | null {
   const v = crtVideoEl;
-  if (!v || !project.video || v.dataset.src !== project.video.loop) return null;
+  if (!v || !project.loop || v.dataset.src !== project.loop) return null;
   return v.readyState >= 2 && v.videoWidth > 0 ? v : null;
 }
 
@@ -1128,6 +1103,7 @@ function drawVideoPanel(
   rect: { x: number; y: number; w: number; h: number },
   alpha: number,
   hot: boolean,
+  pill: boolean,
 ) {
   const { x, y, w, h } = rect;
   const r = CRT_RADII.panel;
@@ -1155,6 +1131,10 @@ function drawVideoPanel(
   strokeG2(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5);
   ctx.fillStyle = CRT_ACCENT;
   g2CornerTicks(ctx, x, y, w, h, r + 10, 2, r);
+  if (!pill) {
+    ctx.restore();
+    return;
+  }
   ctx.font = screenFont(14, 600);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -1175,7 +1155,7 @@ function drawVideoPanel(
 
 function paintCrtVideoFrame(ctx: CanvasRenderingContext2D, project: MacProject): boolean {
   if (!DETAIL_VIDEO_RECT || !crtVideoReady(project)) return false;
-  drawVideoPanel(ctx, project, DETAIL_VIDEO_RECT, DETAIL_VIDEO_ALPHA, DETAIL_VIDEO_HOT);
+  drawVideoPanel(ctx, project, DETAIL_VIDEO_RECT, DETAIL_VIDEO_ALPHA, DETAIL_VIDEO_HOT, DETAIL_VIDEO_PILL);
   return true;
 }
 
@@ -1186,7 +1166,7 @@ function drawProjectDetail(
   project: MacProject,
   reveal: number,
   cursorOn: boolean,
-  hovered: "back" | "link" | "video" | null,
+  hovered: "back" | "video" | null,
 ) {
   const r = clamp01(reveal);
   const PAD = Math.round(w * CRT_LAYOUT.padFrac);
@@ -1257,233 +1237,28 @@ function drawProjectDetail(
     label: `${project.id}.rec`,
   });
 
-  const headReveal = clamp01(r / 0.35);
-  const bodyReveal = clamp01((r - 0.3) / 0.55);
-
-  const cX = PAD;
-  const hasVideo = !!project.video;
-  const hasImage =
-    hasVideo || (!!project.image && imageReady(getProjectImage(project.image)));
-  const colGap = Math.round(w * 0.04);
-  const imgW = hasImage ? Math.round(w * (hasVideo ? 0.37 : 0.27)) : 0;
-  const imgRight = frameX + frameW - Math.round(w * 0.025);
-  const imgX = imgRight - imgW;
-  const textRight = hasImage ? imgX - colGap : imgRight;
-  const textMaxW = textRight - cX;
-
-  let y = frameTop + Math.round(h * 0.06);
-
-  ctx.globalAlpha = headReveal;
-  ctx.textBaseline = "alphabetic";
-  ctx.textAlign = "left";
-  ctx.fillStyle = CRT_TEXT_DIM;
-  const meta = project.meta.toUpperCase();
-  const metaTrack = 0.8;
-  let metaSize = 12;
-  ctx.font = screenFont(metaSize, 500);
-  while (
-    ctx.measureText(meta).width + meta.length * metaTrack > textMaxW &&
-    metaSize > 9
-  ) {
-    metaSize -= 1;
-    ctx.font = screenFont(metaSize, 500);
-  }
-  drawTracked(ctx, meta, cX, y, metaTrack);
-  y += Math.round(h * 0.05);
-
-  let titleSize = Math.round(h * 0.053);
-  ctx.font = screenFont(titleSize, 600);
-  const maxTitleW = textMaxW;
-  while (ctx.measureText(project.title).width > maxTitleW && titleSize > 18) {
-    titleSize -= 2;
-    ctx.font = screenFont(titleSize, 600);
-  }
-  ctx.save();
-  ctx.fillStyle = "#ff8a3d";
-  ctx.shadowColor = "rgba(255, 79, 0, 0.5)";
-  ctx.shadowBlur = Math.round(titleSize * 0.7);
-  ctx.fillText(project.title, cX, y);
-  ctx.shadowColor = "rgba(255, 210, 170, 0.5)";
-  ctx.shadowBlur = Math.round(titleSize * 0.32);
-  ctx.fillText(project.title, cX, y);
-  ctx.restore();
-  const titleW = Math.min(ctx.measureText(project.title).width, maxTitleW);
-  y += Math.round(titleSize * 0.5);
-
-  ctx.save();
-  ctx.shadowColor = CRT_ACCENT;
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = CRT_ACCENT;
-  ctx.fillRect(cX, y, Math.round(titleW), 4);
-  ctx.restore();
-  y += 4;
-  ctx.globalAlpha = 1;
-
-  if (hasVideo) {
-    const vidH = Math.round(imgW * (9 / 16));
-    const panelTop = frameTop + Math.round(h * 0.06);
-    const panelBottom = frameTop + frameH - Math.round(h * 0.05);
-    const vidTop = Math.round(panelTop + (panelBottom - panelTop - vidH) / 2);
-    const rect = { x: imgX, y: vidTop, w: imgW, h: vidH };
-    DETAIL_VIDEO_RECT = rect;
-    DETAIL_VIDEO_FRAC = { x: rect.x / w, y: rect.y / h, w: rect.w / w, h: rect.h / h };
-    DETAIL_VIDEO_ALPHA = headReveal;
-    DETAIL_VIDEO_HOT = hovered === "video";
-    if (DETAIL_VIDEO_HOT && headReveal > 0.5) {
-      ctx.save();
-      ctx.shadowColor = "rgba(255, 79, 0, 0.75)";
-      ctx.shadowBlur = 18;
-      ctx.strokeStyle = CRT_ACCENT;
-      ctx.lineWidth = 2;
-      strokeG2(ctx, rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6, CRT_RADII.panel + 3);
-      ctx.restore();
-    }
-    drawVideoPanel(ctx, project, rect, headReveal, DETAIL_VIDEO_HOT);
-  } else {
-    DETAIL_VIDEO_RECT = null;
-    DETAIL_VIDEO_FRAC = null;
-  }
-  if (hasImage && !hasVideo) {
-    const imgH = Math.round(imgW * (537 / 806));
-    const panelTop = frameTop + Math.round(h * 0.06);
-    const panelBottom = frameTop + frameH - Math.round(h * 0.05);
-    const imgTop = Math.round(panelTop + (panelBottom - panelTop - imgH) / 2);
-    ctx.globalAlpha = headReveal;
-    const pr = CRT_RADII.panel;
-    const drew = drawProjectThumbCover(ctx, project.image!, imgX, imgTop, imgW, imgH, pr);
-    if (!drew) {
-      ctx.fillStyle = CRT_BAR;
-      fillG2(ctx, imgX, imgTop, imgW, imgH, pr);
-    }
-    ctx.strokeStyle = CRT_HAIRLINE;
-    ctx.lineWidth = 1;
-    strokeG2(ctx, imgX + 0.5, imgTop + 0.5, imgW - 1, imgH - 1, pr - 0.5);
-    ctx.fillStyle = CRT_ACCENT;
-    g2CornerTicks(ctx, imgX, imgTop, imgW, imgH, pr + 10, 2, pr);
-    ctx.globalAlpha = 1;
-  }
-
-  const btnH = Math.round(h * CRT_LAYOUT.btnHFrac);
-  const btnY = h - PAD - btnH;
-  const hasLink = !!(project.liveHref || project.repoHref);
-
-  const tagFont = screenFont(12, 500);
-  const rowH = Math.round(h * 0.042);
-  const tagGapX = 10;
-  const tagGapY = 8;
-  ctx.font = tagFont;
-  type Tok = { label: string; openW: number; labW: number; tw: number };
-  const tagRows: Tok[][] = [];
-  if (project.tags.length > 0) {
-    let rowArr: Tok[] = [];
-    let rowW = 0;
-    for (const tag of project.tags) {
-      const label = tag.toUpperCase();
-      const openW = ctx.measureText("[ ").width;
-      const labW = ctx.measureText(label).width;
-      const tw = Math.round(openW + labW + ctx.measureText(" ]").width);
-      if (rowArr.length && rowW + tw > textMaxW) {
-        tagRows.push(rowArr);
-        rowArr = [];
-        rowW = 0;
-        if (tagRows.length >= 2) break;
-      }
-      rowArr.push({ label, openW, labW, tw });
-      rowW += tw + tagGapX;
-    }
-    if (rowArr.length && tagRows.length < 2) tagRows.push(rowArr);
-  }
-  const numTagRows = tagRows.length;
-  const tagBlockBottom = btnY - Math.round(h * 0.035);
-  const tagBlockH =
-    numTagRows > 0 ? numTagRows * rowH + (numTagRows - 1) * tagGapY : 0;
-  const tagBlockTop = tagBlockBottom - tagBlockH;
-
-  ctx.globalAlpha = bodyReveal;
-  ctx.fillStyle = CRT_PAPER;
-  ctx.textBaseline = "top";
-  const by0 = y + Math.round(h * 0.022);
-  const blurbBottom = (numTagRows > 0 ? tagBlockTop : btnY) - 12;
-  const availH = Math.max(0, blurbBottom - by0);
-
-  let bodySize = Math.round(h * 0.027);
-  const minBodySize = Math.max(13, Math.round(h * 0.0185));
-  let lineH = Math.round(bodySize * 1.45);
-  let blurbLines: string[] = [];
-  for (;;) {
-    ctx.font = screenFont(bodySize);
-    blurbLines = wrapText(ctx, project.blurb, textMaxW);
-    lineH = Math.round(bodySize * 1.45);
-    if (blurbLines.length * lineH <= availH || bodySize <= minBodySize) break;
-    bodySize -= 1;
-  }
-
-  const charsToShow = Math.floor(bodyReveal * project.blurb.length);
-  let shown = 0;
-  const blockH = Math.min(availH, blurbLines.length * lineH);
-  let by = by0 + Math.max(0, Math.round((availH - blockH) / 2));
-  const blockBottom = by + blockH;
-  if (bodyReveal > 0.02 && blockH > 0) {
-    ctx.fillStyle = CRT_HAIRLINE;
-    ctx.fillRect(cX - 14, by, 2, blockH);
-    ctx.fillStyle = CRT_PAPER;
-  }
-  for (let li = 0; li < blurbLines.length; li++) {
-    const line = blurbLines[li]!;
-    if (by + lineH > blockBottom + 1) break;
-    const remain = charsToShow - shown;
-    if (remain <= 0) break;
-    ctx.fillText(line.slice(0, Math.max(0, remain)), cX, by);
-    shown += line.length + 1;
-    by += lineH;
-  }
-  ctx.globalAlpha = 1;
-
-  if (r > 0.55 && numTagRows > 0) {
-    ctx.globalAlpha = clamp01((r - 0.55) / 0.35);
-    ctx.font = tagFont;
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    for (let ri = 0; ri < numTagRows; ri++) {
-      const rowArr = tagRows[ri]!;
-      const cy = tagBlockTop + ri * (rowH + tagGapY) + rowH / 2;
-      let tx = cX;
-      for (const tok of rowArr) {
-        ctx.fillStyle = CRT_ACCENT;
-        ctx.fillText("[ ", tx, cy);
-        ctx.fillStyle = CRT_TEXT_DIM;
-        ctx.fillText(tok.label, tx + tok.openW, cy);
-        ctx.fillStyle = CRT_ACCENT;
-        ctx.fillText(" ]", tx + tok.openW + tok.labW, cy);
-        tx += tok.tw + tagGapX;
-      }
-    }
-    ctx.globalAlpha = 1;
-    ctx.textBaseline = "alphabetic";
-  }
-
-  if (hasLink) {
-    const raw = project.liveHref ? liveLinkLabel(project.liveHref) : "Source";
-    const label = raw.toUpperCase();
-    ctx.font = screenFont(14, 600);
-    ctx.textBaseline = "middle";
-    const arrow = "  →";
-    const btnW = Math.round(ctx.measureText(label + arrow).width + btnH);
-    DETAIL_CTA_WFRAC = btnW / w;
-    const bx = PAD;
-    const linkHot = hovered === "link";
+  const mediaW = Math.round(w * CRT_LAYOUT.mediaWFrac);
+  const rect = {
+    x: PAD,
+    y: Math.round(h * CRT_LAYOUT.contentTopFrac),
+    w: mediaW,
+    h: Math.round(mediaW * (9 / 16)),
+  };
+  DETAIL_VIDEO_RECT = rect;
+  DETAIL_VIDEO_FRAC = { x: rect.x / w, y: rect.y / h, w: rect.w / w, h: rect.h / h };
+  DETAIL_VIDEO_ALPHA = clamp01(r / 0.35);
+  DETAIL_VIDEO_PILL = !!project.video;
+  DETAIL_VIDEO_HOT = hovered === "video" && DETAIL_VIDEO_PILL;
+  if (DETAIL_VIDEO_HOT) {
     ctx.save();
-    ctx.shadowColor = CRT_ACCENT;
-    ctx.shadowBlur = linkHot ? 26 : 16;
-    ctx.fillStyle = CRT_ACCENT;
-    fillPill(ctx, bx, btnY, btnW, btnH);
+    ctx.shadowColor = "rgba(255, 79, 0, 0.75)";
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = CRT_ACCENT;
+    ctx.lineWidth = 2;
+    strokeG2(ctx, rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6, CRT_RADII.panel + 3);
     ctx.restore();
-    ctx.fillStyle = CRT_ACCENT_INK;
-    ctx.textAlign = "center";
-    ctx.fillText(label + arrow, bx + btnW / 2, btnY + btnH / 2 + 1);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
   }
+  drawVideoPanel(ctx, project, rect, DETAIL_VIDEO_ALPHA, DETAIL_VIDEO_HOT, DETAIL_VIDEO_PILL);
 }
 
 function wrapText(
@@ -1667,7 +1442,9 @@ interface CrtListLayout {
   frameW: number;
   frameH: number;
   inX: number;
-  inRight: number;
+  rowRight: number;
+  panelX: number;
+  panelW: number;
   shellY: number;
   rowsTop: number;
   rowH: number;
@@ -1681,17 +1458,20 @@ function crtListLayout(w: number, h: number, n: number): CrtListLayout {
   const frameH = h - frameY * 2;
   const inX = frameX + Math.round(w * 0.03);
   const inRight = frameX + frameW - Math.round(w * 0.03);
+  const panelW = Math.round(w * CRT_LAYOUT.mediaWFrac);
+  const panelX = inRight - panelW;
+  const rowRight = panelX - Math.round(w * 0.022);
   const shellY = frameY + Math.round(h * 0.068);
   const rowsTop = shellY + Math.round(h * 0.03);
   const rowsBottom = frameY + frameH - Math.round(h * 0.042);
   const rowGap = Math.round(h * 0.012);
   const count = Math.max(1, n);
   const rowH = (rowsBottom - rowsTop - rowGap * (count - 1)) / count;
-  return { frameX, frameY, frameW, frameH, inX, inRight, shellY, rowsTop, rowH, rowGap };
+  return { frameX, frameY, frameW, frameH, inX, rowRight, panelX, panelW, shellY, rowsTop, rowH, rowGap };
 }
 
 function crtListRowAt(L: CrtListLayout, n: number, tx: number, ty: number): number | null {
-  if (tx < L.frameX || tx > L.frameX + L.frameW) return null;
+  if (tx < L.frameX || tx > L.rowRight) return null;
   const pitch = L.rowH + L.rowGap;
   const t = ty - L.rowsTop + L.rowGap / 2;
   if (t < 0 || t >= pitch * n) return null;
@@ -1706,8 +1486,10 @@ function drawScreen(
   projects: MacProject[],
   bootProgress: number,
   hoverIndex: number | null,
+  previewIndex: number,
   cursorOn: boolean,
 ) {
+  DETAIL_VIDEO_RECT = null;
   ctx.fillStyle = CRT_BASE;
   ctx.fillRect(0, 0, w, h);
 
@@ -1751,7 +1533,7 @@ function drawScreen(
 
   const n = projects.length;
   const L = crtListLayout(w, h, n);
-  const { frameX, frameY, frameW, frameH, inX, inRight, rowH, rowGap } = L;
+  const { frameX, frameY, frameW, frameH, inX, rowH, rowGap, rowRight, panelX, panelW } = L;
   drawTuiFrame(ctx, frameX, frameY, frameW, frameH, {
     label: "projects.dir",
     labelHot: true,
@@ -1771,24 +1553,16 @@ function drawScreen(
     ctx.fillRect(inX + sw + 7, L.shellY - 15, 10, 19);
   }
 
-  const dateSize = Math.round(rowH * 0.195);
-  ctx.font = screenFont(dateSize, 500);
-  let dateColW = 0;
-  for (const p of projects) {
-    const d = p.meta.split(" · ")[0]!.toUpperCase();
-    dateColW = Math.max(dateColW, ctx.measureText(d).width);
-  }
-  dateColW = Math.round(dateColW + w * 0.03);
-
   projects.forEach((p, i) => {
     const ry = L.rowsTop + i * (rowH + rowGap);
     const hovered = hoverIndex === i;
+    const lit = hovered || previewIndex === i;
 
-    if (hovered) {
+    if (lit) {
       ctx.save();
-      ctx.fillStyle = "rgba(255, 79, 0, 0.10)";
+      ctx.fillStyle = hovered ? "rgba(255, 79, 0, 0.16)" : "rgba(255, 79, 0, 0.07)";
       ctx.beginPath();
-      g2RoundRectPath(ctx, frameX + 8, ry, frameW - 16, rowH, CRT_RADII.row);
+      g2RoundRectPath(ctx, frameX + 8, ry, rowRight - frameX - 8, rowH, CRT_RADII.row);
       ctx.fill();
       ctx.clip();
       ctx.fillStyle = CRT_ACCENT;
@@ -1796,86 +1570,42 @@ function drawScreen(
       ctx.restore();
     }
 
-    const indent = hovered ? 12 : 0;
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.font = screenFont(Math.round(rowH * 0.27), 500);
-    ctx.fillStyle = hovered ? CRT_ACCENT : CRT_TEXT_DIM;
-    const idx = String(i + 1).padStart(2, "0");
-    const idxX = inX + indent;
-    ctx.fillText(idx, idxX, ry + rowH / 2);
-    const idxW = ctx.measureText("00").width;
-
-    const thumbH = Math.round(rowH * 0.8);
-    const thumbW = Math.round(thumbH * 1.5);
-    const thumbX = idxX + idxW + 20;
-    const thumbY = ry + Math.round((rowH - thumbH) / 2);
-    const tr = CRT_RADII.thumb;
-    const drew = p.image
-      ? drawProjectThumbCover(ctx, p.image, thumbX, thumbY, thumbW, thumbH, tr)
-      : false;
-    if (!drew) {
-      ctx.fillStyle = CRT_BAR;
-      fillG2(ctx, thumbX, thumbY, thumbW, thumbH, tr);
-    }
-    ctx.strokeStyle = hovered ? CRT_ACCENT : CRT_HAIRLINE;
-    ctx.lineWidth = 1;
-    strokeG2(ctx, thumbX + 0.5, thumbY + 0.5, thumbW - 1, thumbH - 1, tr - 0.5);
-
-    const titleY = ry + rowH * 0.47;
-    const date = p.meta.split(" · ")[0]!.toUpperCase();
-    ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
-    ctx.font = screenFont(dateSize, 500);
-    ctx.fillStyle = hovered ? CRT_TEXT : CRT_TEXT_DIM;
-    ctx.fillText(date, inRight, titleY);
-
-    const tx = thumbX + thumbW + 24;
-    const nameMaxW = inRight - dateColW - tx;
-    let nameSize = Math.round(rowH * 0.4);
-    ctx.font = screenFont(nameSize, 600);
-    while (ctx.measureText(p.title).width > nameMaxW && nameSize > 16) {
-      nameSize -= 2;
-      ctx.font = screenFont(nameSize, 600);
-    }
     ctx.textAlign = "left";
-    ctx.fillStyle = hovered ? CRT_HOT : CRT_TEXT;
-    ctx.fillText(p.title, tx, titleY);
-
-    const openH = Math.round(rowH * 0.32);
-    const openText = "OPEN ↵";
-    ctx.font = screenFont(Math.round(rowH * 0.17), 600);
-    const openW = Math.round(ctx.measureText(openText).width + openH * 1.1);
-
-    const stackRaw = p.meta.split(" · ")[1] ?? "";
-    if (stackRaw) {
-      const stackMaxW = inRight - tx - (hovered ? openW + Math.round(w * 0.02) : 0);
-      let stackSize = Math.round(rowH * 0.19);
-      ctx.font = screenFont(stackSize, 500);
-      const stack = stackRaw.toUpperCase();
-      while (ctx.measureText(stack).width > stackMaxW && stackSize > 10) {
-        stackSize -= 1;
-        ctx.font = screenFont(stackSize, 500);
-      }
-      ctx.fillStyle = hovered ? CRT_TEXT : CRT_TEXT_DIM;
-      ctx.fillText(stack, tx, ry + rowH * 0.8);
-    }
-
-    if (hovered) {
-      ctx.font = screenFont(Math.round(rowH * 0.17), 600);
-      const ox = inRight - openW;
-      const oy = ry + rowH - openH - Math.round(rowH * 0.1);
-      ctx.fillStyle = CRT_ACCENT;
-      fillPill(ctx, ox, oy, openW, openH);
-      ctx.fillStyle = CRT_ACCENT_INK;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(openText, ox + openW / 2, oy + openH / 2 + 1);
-    }
-
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
+    ctx.font = screenFont(Math.round(rowH * 0.24), 500);
+    ctx.fillStyle = lit ? CRT_ACCENT : CRT_TEXT_DIM;
+    const titleY = ry + rowH * 0.48;
+    ctx.fillText(String(i + 1).padStart(2, "0"), inX, titleY);
+    const tx = inX + Math.round(rowH * 0.52);
+    const maxW = rowRight - tx - Math.round(w * 0.016);
+    ctx.font = screenFont(Math.round(rowH * 0.38), 600);
+    ctx.fillStyle = lit ? CRT_HOT : CRT_TEXT;
+    ctx.fillText(p.title, tx, titleY, maxW);
+    ctx.font = screenFont(Math.round(rowH * 0.18), 500);
+    ctx.fillStyle = lit ? CRT_TEXT : CRT_TEXT_DIM;
+    ctx.fillText(p.meta.split(" · ")[0]!, tx, ry + rowH * 0.8, maxW);
   });
+
+  const pv = projects[previewIndex];
+  if (pv) {
+    const rect = { x: panelX, y: Math.round(L.rowsTop), w: panelW, h: Math.round(panelW * (9 / 16)) };
+    DETAIL_VIDEO_RECT = rect;
+    DETAIL_VIDEO_ALPHA = 1;
+    DETAIL_VIDEO_HOT = false;
+    DETAIL_VIDEO_PILL = false;
+    drawVideoPanel(ctx, pv, rect, 1, false, false);
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.font = screenFont(17);
+    ctx.fillStyle = CRT_PAPER;
+    const lineH = 25;
+    let ly = rect.y + rect.h + 22;
+    for (const line of wrapText(ctx, pv.short, panelW - 6)) {
+      ctx.fillText(line, panelX, ly);
+      ly += lineH;
+    }
+    ctx.textBaseline = "alphabetic";
+  }
 
   ctx.font = screenFont(15, 500);
   ctx.textBaseline = "middle";
@@ -1896,11 +1626,13 @@ function ScreenInteractionPlane({
   onSelect,
   clickEnabled,
   onHoverChange,
+  previewIndex,
 }: {
   projects: MacProject[];
   onSelect: (p: MacProject) => void;
   clickEnabled: boolean;
   onHoverChange: (i: number | null) => void;
+  previewIndex: number;
 }) {
   useEffect(() => {
     if (!clickEnabled) {
@@ -1917,7 +1649,10 @@ function ScreenInteractionPlane({
     const [tu, tv] = crtQuadToTex(uv.x, 1 - uv.y);
     const n = projects.length;
     const L = crtListLayout(CRT_TEX_W, CRT_TEX_H, n);
-    return crtListRowAt(L, n, tu * CRT_TEX_W, tv * CRT_TEX_H);
+    const x = tu * CRT_TEX_W;
+    const y = tv * CRT_TEX_H;
+    if (x >= L.panelX && x <= L.panelX + L.panelW && y >= L.rowsTop && y <= L.frameY + L.frameH) return previewIndex;
+    return crtListRowAt(L, n, x, y);
   };
 
   const hitGeometry = useMemo(
@@ -1998,6 +1733,20 @@ function Scene({
 
   const [bootProgress, setBootProgress] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const [previewLive, setPreviewLive] = useState(false);
+  useEffect(() => {
+    if (hoverIndex == null) return;
+    const t = window.setTimeout(() => {
+      setPreviewIndex(hoverIndex);
+      setPreviewLive(true);
+    }, 90);
+    return () => window.clearTimeout(t);
+  }, [hoverIndex]);
+  const selectedIndex = selected ? projects.indexOf(selected) : -1;
+  useEffect(() => {
+    if (selectedIndex >= 0) setPreviewIndex(selectedIndex);
+  }, [selectedIndex]);
   const [detailReveal, setDetailReveal] = useState(0);
   const [floatActive, setFloatActive] = useState(false);
   const [cursorOn, setCursorOn] = useState(true);
@@ -2018,6 +1767,7 @@ function Scene({
     projects,
     bootProgress,
     hoverIndex,
+    previewIndex,
     selected,
     detailReveal,
     floatActive,
@@ -2034,11 +1784,12 @@ function Scene({
     invalidate();
   }, [imageVersion, invalidate]);
 
-  const videoSrc = !narrow && selected?.video ? selected.video.loop : null;
+  const playing = selected ?? (previewLive && bootProgress >= 0.95 ? projects[previewIndex] : null) ?? null;
+  const videoSrc = (!narrow && playing?.loop) || null;
   useEffect(() => {
-    if (!videoSrc || !selected) return;
+    if (!videoSrc || !playing) return;
     if (reducedMotion.value) return;
-    const project = selected;
+    const project = playing;
     const v = crtVideoFor(videoSrc);
     let alive = true;
     let handle = 0;
@@ -2247,7 +1998,6 @@ function Scene({
         const pad = Math.round(TW * CRT_LAYOUT.padFrac);
         const bar = Math.round(TH * CRT_LAYOUT.titleBarFrac);
         const backH = Math.round(bar * CRT_LAYOUT.backHFrac);
-        const btnH = Math.round(TH * CRT_LAYOUT.btnHFrac);
         const rectOf = (x: number, y: number, w: number, h: number) =>
           projectTexRect(ov, camera, size, hW, hH, x, y, w, h);
         const vf = selected.video ? DETAIL_VIDEO_FRAC : null;
@@ -2260,11 +2010,11 @@ function Scene({
             Math.round(TW * CRT_LAYOUT.backWFrac) / TW,
             backH / TH,
           ),
-          link: rectOf(
+          content: rectOf(
             pad / TW,
-            (TH - pad - btnH) / TH,
-            DETAIL_CTA_WFRAC > 0 ? DETAIL_CTA_WFRAC : 0.26,
-            btnH / TH,
+            CRT_LAYOUT.contentTopFrac,
+            (TW - 2 * pad) / TW,
+            CRT_LAYOUT.contentBottomFrac - CRT_LAYOUT.contentTopFrac,
           ),
           video:
             video && vf ? { ...video, r: (CRT_RADII.panel * video.w) / (vf.w * TW) } : null,
@@ -2451,6 +2201,7 @@ function Scene({
           onSelect={onSelectProject}
           clickEnabled={showDesktop && !selected && !narrow}
           onHoverChange={setHoverIndex}
+          previewIndex={previewIndex}
         />
       </group>
 

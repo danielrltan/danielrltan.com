@@ -15,9 +15,10 @@ const MacintoshScene = lazy(() =>
   })),
 );
 import { TechStackTicker } from "../macintosh/TechStackTicker";
-import { MAC_PROJECTS, liveLinkLabel, type MacProject } from "../macintosh/projects";
+import { MAC_PROJECTS, type MacProject } from "../macintosh/projects";
 import { track } from "../analytics";
 import { ProjectLinks, ProjectTheater } from "./ProjectTheater";
+import { CrtProject, ProjectFileList } from "../macintosh/ProjectFiles";
 import { useMedia } from "../useMedia";
 import { useSectionCanvasMount } from "../useSectionCanvasMount";
 import { useReveal } from "./useReveal";
@@ -71,7 +72,7 @@ export function Macintosh() {
   });
   const [selected, setSelected] = useState<MacProject | null>(null);
   const [hoveredControl, setHoveredControl] = useState<
-    "back" | "link" | "video" | null
+    "back" | "video" | null
   >(null);
   const [theaterProject, setTheaterProject] = useState<MacProject | null>(null);
   const [openMobileId, setOpenMobileId] = useState<string | null>(
@@ -90,7 +91,7 @@ export function Macintosh() {
         prev &&
         Math.abs(prev.vis - next.vis) < 0.01 &&
         nearRect(prev.back, next.back) &&
-        nearRect(prev.link, next.link) &&
+        nearRect(prev.content, next.content) &&
         nearRect(prev.video, next.video)
       ) {
         return prev;
@@ -102,6 +103,10 @@ export function Macintosh() {
   const openProject = (p: MacProject) => {
     if (!staticLanded && pastPowerOff()) return;
     track("project_open", { project: p.title });
+    if (narrow) {
+      setOpenMobileId(p.id);
+      return;
+    }
     openerFocusRef.current = document.activeElement as HTMLElement | null;
     setSelected(p);
     if (staticLanded) {
@@ -340,7 +345,6 @@ export function Macintosh() {
             height: r.h,
           });
           const closeStyle = toScreen(screenRect.back);
-          const linkStyle = toScreen(screenRect.link);
           return (
             <div className="mac-crt-controls">
               <button
@@ -367,24 +371,13 @@ export function Macintosh() {
                   />
                 );
               })()}
-              {(selected.liveHref || selected.repoHref) && (
-                <a
-                  className="mac-crt-link"
-                  style={linkStyle}
-                  href={(selected.liveHref || selected.repoHref)!}
-                  target="_blank"
-                  rel="noreferrer"
-                  onPointerEnter={() => setHoveredControl("link")}
-                  onPointerLeave={() => setHoveredControl(null)}
-                  onClick={() =>
-                    track("project_link", {
-                      project: selected.title,
-                      type: selected.liveHref ? "live" : "repo",
-                    })
-                  }
-                >
-                  {selected.liveHref ? liveLinkLabel(selected.liveHref) : "Source"}
-                </a>
+              {screenRect.vis > 0.97 && (
+                <CrtProject
+                  key={selected.id}
+                  project={selected}
+                  rect={screenRect.content}
+                  paused={!!theaterProject}
+                />
               )}
             </div>
           );
@@ -470,6 +463,7 @@ export function Macintosh() {
                         ))}
                       </ul>
                     )}
+                    <ProjectFileList project={p} />
                     <ProjectLinks p={p} className="mac-acc-link" />
                   </div>
                 </div>
@@ -502,46 +496,6 @@ export function Macintosh() {
           })}
         </ul>
       </nav>
-      <div
-        className="mac-detail-a11y"
-        role="region"
-        aria-live="polite"
-        aria-label={selected ? `${selected.title}: project detail` : undefined}
-      >
-        {selected && (
-          <article>
-            {selected.image && (
-              <img
-                className="mac-detail-thumb"
-                src={selected.image}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-              />
-            )}
-            <p className="mac-detail-meta">{selected.meta}</p>
-            <h3>{selected.title}</h3>
-            <p className="mac-detail-blurb">{selected.blurb}</p>
-            {selected.tags.length > 0 && (
-              <ul className="mac-detail-tags">
-                {selected.tags.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-            )}
-            {selected.video && (
-              <button
-                type="button"
-                className="mac-detail-link"
-                onClick={() => setTheaterProject(selected)}
-              >
-                Watch demo
-              </button>
-            )}
-            <ProjectLinks p={selected} className="mac-detail-link" />
-          </article>
-        )}
-      </div>
       <ProjectTheater project={theaterProject} onClose={() => setTheaterProject(null)} />
     </section>
   );
