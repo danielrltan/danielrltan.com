@@ -3,7 +3,7 @@
   z-index: 55;
   pointer-events: none;
   font-family: var(--font-body);
-  color: #f4e6d0;
+  color: transparent;
 }
 .crt-files {
   position: absolute;
@@ -15,38 +15,14 @@
   pointer-events: auto;
 }
 .crt-files button {
-  position: relative;
   min-height: 2.8em;
   padding: 0.4em 0.6em 0.4em 1.1em;
   background: none;
   border: 0;
-  border-top: 1px solid rgba(255, 96, 30, 0.2);
-  color: #e07b34;
+  color: inherit;
   font: 500 0.9em/1.2 var(--font-body);
   text-align: left;
   cursor: pointer;
-}
-.crt-files button::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: #ff4f00;
-  opacity: 0;
-}
-.crt-files button[aria-current="true"] {
-  color: #ffd6a0;
-  background: rgba(255, 79, 0, 0.14);
-}
-.crt-files button[aria-current="true"]::before {
-  opacity: 1;
-}
-@media (hover: hover) {
-  .crt-files button:hover {
-    color: #ffd6a0;
-  }
 }
 .crt-page {
   position: absolute;
@@ -55,33 +31,26 @@
   top: 0;
   bottom: 0;
   pointer-events: auto;
-  animation: crt-page-in 0.24s steps(6, end);
-}
-@keyframes crt-page-in {
-  from { clip-path: inset(0 0 100% 0); }
-  to { clip-path: inset(0); }
 }
 .portfolio-mac .crt-page h3 {
   margin: 0;
   font: 600 1.75em/1.12 var(--font-body);
   letter-spacing: -0.01em;
   text-transform: none;
-  color: #ff8a3d;
-  text-shadow: 0 0 0.7em rgba(255, 79, 0, 0.5);
+  color: inherit;
   text-wrap: balance;
 }
 .portfolio-mac .crt-page p {
   margin: 0.85em 0 0;
   max-width: none;
-  font: 400 1em/1.55 var(--font-body);
-  color: #f4e6d0;
+  font: 500 1em/1.55 var(--font-body);
+  color: inherit;
   opacity: 1;
   text-wrap: pretty;
 }
 .portfolio-mac .crt-page .crt-meta {
   margin-top: 0.6em;
   font-size: 0.8em;
-  color: #e07b34;
 }
 .crt-links {
   display: flex;
@@ -95,17 +64,12 @@
   gap: 0.5em;
   min-height: 2.75em;
   padding: 0 1.3em;
-  border-radius: var(--radius-pill);
-  corner-shape: var(--corner-pill);
-  background: #ff4f00;
-  color: #0a0806;
+  color: inherit;
   font: 600 0.93em/1 var(--font-body);
   text-decoration: none;
 }
-@media (hover: hover) {
-  .portfolio-mac .crt-link:hover {
-    background: #ffd6a0;
-  }
+.crt-project .pf-jitter svg {
+  opacity: 0;
 }
 .crt-files button:focus-visible,
 .crt-link:focus-visible {
@@ -187,9 +151,4 @@
 }
 .pf-body p + p {
   margin-top: 12px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .crt-page {
-    animation: none;
-  }
 }

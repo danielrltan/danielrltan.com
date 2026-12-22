@@ -102,12 +102,12 @@ export default function PhoneSite() {
                 <b>
                   Daniel <span>Tan</span>
                 </b>
-                <span className="ph-meta ph-muted">Software Engineer / Designer</span>
+                <span className="ph-meta ph-muted">Software and design engineer</span>
               </figcaption>
             </figure>
             <p className="ph-lede">
-              I&rsquo;m a <em>software developer</em> in Toronto who likes building the parts of products that{" "}
-              <em>feel alive</em>. Right now that&rsquo;s <em>AI tooling</em>, agentic systems, and interactive 3D on the web.
+              I&rsquo;m a <em>software and design engineer</em> in Toronto who likes building the parts of products that{" "}
+              <em>feel alive</em>. Right now that&rsquo;s <em>AI tooling</em>, agentic systems, and 3D on the web.
             </p>
           </div>
           <div className="ph-sheet ph-facts">

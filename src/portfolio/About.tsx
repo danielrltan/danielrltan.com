@@ -265,18 +265,18 @@ export function About() {
           <div className="card c-name">
             <div className="pad">
               <div className="c-name-top">
-                <span className="label">Software developer / Toronto</span>
+                <span className="label">Toronto</span>
               </div>
               <p className="about-name-h" aria-hidden="true">
                 Daniel <span>Tan</span>
               </p>
               <p className="about-lede">
                 I&rsquo;m a{" "}
-                <span className="accent">software developer</span> in Toronto
+                <span className="accent">software and design engineer</span> in Toronto
                 who likes building the parts of products that{" "}
                 <span className="accent">feel alive</span>. Right now that&rsquo;s{" "}
                 <span className="accent">AI tooling</span>, agentic systems,
-                and interactive 3D on the web.
+                and 3D on the web.
               </p>
             </div>
           </div>
@@ -301,7 +301,7 @@ export function About() {
                 decoding="async"
               />
               <div className="portrait-info" aria-hidden="true">
-                <span className="r">Software Engineer / Designer</span>
+                <span className="r">Software and design engineer</span>
               </div>
             </div>
           </div>

@@ -28,6 +28,7 @@ import {
   macLandedC,
   type MacCine,
 } from "./macBeats";
+import { drawCrtPage, onCrtPageRepaint } from "./crtPage";
 import { G2_GLSL, G2_LOGO_CARD_R, g2CornerTicks, g2PillPath, g2PlaneGeometry, g2RoundRect, g2RoundRectPath } from "../g2";
 
 const TUNE_MODE = isTuneMode("mac");
@@ -572,12 +573,11 @@ const CRT_GLASS_GLSL = `
 `;
 
 function makeCrtScreenMaterial(map: THREE.Texture): THREE.ShaderMaterial {
-  const img = map.image as { width?: number; height?: number } | undefined;
   return new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: map },
       uTexel: {
-        value: new THREE.Vector2(1 / (img?.width || 900), 1 / (img?.height || 640)),
+        value: new THREE.Vector2(1 / CRT_TEX_W, 1 / CRT_TEX_H),
       },
       uPicInGlass: {
         value: new THREE.Vector2(
@@ -845,10 +845,6 @@ function MacBody({
     if (!overlay) return;
     const mat = overlay.material as THREE.ShaderMaterial;
     mat.uniforms.uMap!.value = screenTexture;
-    const img = screenTexture.image as { width?: number; height?: number } | undefined;
-    if (img?.width && img.height) {
-      (mat.uniforms.uTexel!.value as THREE.Vector2).set(1 / img.width, 1 / img.height);
-    }
   }, [screenTexture]);
 
   if (!clone) return null;
@@ -995,9 +991,10 @@ function useScreenTexture(
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   if (!canvasRef.current) {
     canvasRef.current = document.createElement("canvas");
-    canvasRef.current.width = w;
-    canvasRef.current.height = h;
+    canvasRef.current.width = w * CRT_SS;
+    canvasRef.current.height = h * CRT_SS;
     ctxRef.current = canvasRef.current.getContext("2d")!;
+    ctxRef.current.scale(CRT_SS, CRT_SS);
   }
 
   const texture = useMemo(() => {
@@ -1022,6 +1019,7 @@ function useScreenTexture(
   return texture;
 }
 
+const CRT_SS = 2;
 const CRT_BASE = "#0a0806";
 const CRT_BAR = "#15100a";
 const CRT_TEXT = "#ff8f44";
@@ -1257,6 +1255,7 @@ function drawProjectDetail(
     ctx.restore();
   }
   drawVideoPanel(ctx, project, rect, DETAIL_VIDEO_ALPHA, DETAIL_VIDEO_HOT, DETAIL_VIDEO_PILL);
+  drawCrtPage(ctx);
 }
 
 function wrapText(
@@ -1773,6 +1772,17 @@ function Scene({
     selected ? hoveredControl ?? null : null,
   );
   const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!selected) return;
+    onCrtPageRepaint(() => {
+      const ctx = (screenTexture.image as HTMLCanvasElement).getContext("2d");
+      if (!ctx) return;
+      drawCrtPage(ctx);
+      screenTexture.needsUpdate = true;
+      invalidate();
+    });
+    return () => onCrtPageRepaint(null);
+  }, [selected, screenTexture, invalidate]);
   const camera = useThree((s) => s.camera);
   const sizeW = useThree((s) => s.size.width);
   const sizeH = useThree((s) => s.size.height);
@@ -1930,7 +1940,7 @@ function Scene({
     if (fa && floatActive) {
       const cv = screenTexture.image as HTMLCanvasElement;
       const sctx = cv.getContext("2d");
-      if (sctx && drawAsciiSphere(sctx, cv.width, cv.height, now / 1000)) {
+      if (sctx && drawAsciiSphere(sctx, CRT_TEX_W, CRT_TEX_H, now / 1000)) {
         screenTexture.needsUpdate = true;
       }
     }

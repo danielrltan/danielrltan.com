@@ -86,7 +86,7 @@ export function HeroSignature() {
         className={`hero-composition${compositionVisible ? " is-visible" : ""}${phase === "settled" ? " is-settled" : ""}`}
         aria-hidden={!compositionVisible}
       >
-        <h1 className="hero-sr-heading">Daniel Tan, Software Engineer and Designer</h1>
+        <h1 className="hero-sr-heading">Daniel Tan, Software and Design Engineer</h1>
 
         {staticHero ? (
           staticBox && (
@@ -116,8 +116,8 @@ export function HeroSignature() {
           I&rsquo;m Daniel Tan
         </p>
         <p className="hero-say hero-say--role" aria-hidden>
-          <span>software engineer</span>
-          <span>&amp; designer</span>
+          <span>software &amp;</span>
+          <span>design engineer</span>
         </p>
         <div className="hero-name-box" aria-hidden />
       </div>
