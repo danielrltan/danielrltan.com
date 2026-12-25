@@ -6,6 +6,27 @@ import { DoodleEditor } from "./DoodleEditor";
 import type { Posted } from "./doodle";
 import "./wall.css";
 
+const PENCIL = [
+  ".....kk",
+  "....okk",
+  "...ooo.",
+  "..ooo..",
+  ".ooo...",
+  ".ko....",
+  "k......",
+];
+const PENCIL_FILL: Record<string, string> = { k: "var(--ink)", o: "var(--accent)" };
+
+function Pencil() {
+  return (
+    <svg viewBox="0 0 7 7" width="28" height="28" shapeRendering="crispEdges" aria-hidden="true">
+      {PENCIL.flatMap((row, y) =>
+        [...row].map((c, x) => PENCIL_FILL[c] && <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={PENCIL_FILL[c]} />),
+      )}
+    </svg>
+  );
+}
+
 export function DoodleWall() {
   const [mine, setMine] = useState<Posted[]>([]);
   const [open, setOpen] = useState(false);
@@ -47,6 +68,9 @@ export function DoodleWall() {
           setOpen(true);
         }}
       >
+        <i>
+          <Pencil />
+        </i>
         add a doodle
       </button>
       <DoodleBoard mine={mine} />

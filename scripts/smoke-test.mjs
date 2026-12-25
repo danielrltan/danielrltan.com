@@ -45,10 +45,10 @@ function check(cond, msg) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function waitFor(page, fn, { timeout = 10_000, step = 100 } = {}) {
+async function waitFor(page, fn, { timeout = 10_000, step = 100, arg } = {}) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
-    if (await page.evaluate(fn)) return true;
+    if (await page.evaluate(fn, arg)) return true;
     await sleep(step);
   }
   return false;
@@ -117,20 +117,28 @@ async function checkWall(page, posts) {
   const paper = page.locator(".wall-paper canvas");
   await page.locator(".wall-add").evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90));
   await settleScroll(page);
-  check(await page.evaluate(() => document.querySelectorAll(".wall-board canvas").length >= 12 && !document.querySelector(".wall-paper")), "doodle: the board comes first, with the approved doodles on it");
-  const far = await page.evaluate(async () => {
-    const v = document.querySelector(".wall-view");
-    const y = window.scrollY;
-    let most = 0;
-    for (let i = 0; i < 40 && !(v.scrollLeft + v.clientWidth > v.scrollWidth - 2 && i > 8); i++) {
-      v.scrollLeft = v.scrollWidth;
-      await new Promise((r) => setTimeout(r, 100));
-      most = Math.max(most, v.querySelectorAll("canvas").length);
-    }
-    const rows = Math.round(v.clientHeight / v.querySelector("li").offsetHeight);
-    return { cols: Math.round(v.scrollWidth / v.querySelector("li").offsetWidth), rows, most, moved: window.scrollY - y };
+  const board = () => page.evaluate(() => {
+    const { drawn, loaded, at } = document.querySelector(".wall-view").dataset;
+    return { drawn: +drawn, loaded: +loaded, at: at.split(",").map(Number), y: window.scrollY };
   });
-  check(far.cols === Math.ceil(100 / far.rows) && far.most < 90 && far.moved === 0, `doodle: the wall keeps loading to its oldest doodle and draws only what is near (${JSON.stringify(far)})`);
+  await waitFor(page, () => +document.querySelector(".wall-view").dataset.drawn >= 12, { timeout: 5000 });
+  const first = await board();
+  check(first.drawn >= 12 && !(await paper.count()), `doodle: the board comes first, with the approved doodles on it (${first.drawn})`);
+  const v = await page.locator(".wall-view").boundingBox();
+  await page.mouse.move(v.x + v.width * 0.7, v.y + v.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(v.x + v.width * 0.3, v.y + v.height * 0.3, { steps: 6 });
+  await page.mouse.up();
+  await sleep(300);
+  const dragged = await board();
+  check(dragged.at[0] > 0.5 && dragged.at[1] > 0.5 && dragged.y === first.y, `doodle: a drag moves the board both ways and not the page (${dragged.at})`);
+  await page.click('.wall-steps [aria-label="Zoom out"]');
+  await page.locator(".wall-view").focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight");
+  await waitFor(page, () => +document.querySelector(".wall-view").dataset.loaded === 100, { timeout: 8000 });
+  await waitFor(page, (x) => parseFloat(document.querySelector(".wall-view").dataset.at) > x + 19.9, { timeout: 8000, arg: dragged.at[0] });
+  const far = await board();
+  check(far.loaded === 100 && far.drawn >= 30 && far.at[0] > dragged.at[0] + 19.9, `doodle: every page loads and the board is still full far out (${JSON.stringify(far)})`);
   const tall = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.click(".wall-add");
   await sleep(400);
@@ -147,13 +155,14 @@ async function checkWall(page, posts) {
   const row = p?.art.slice(7 * 48, 8 * 48) ?? "";
   check(posts.length === 1 && p.art.length === 1728 && /0{38}/.test(row), `doodle: one drag draws one unbroken line (${row.replace(/\./g, "").length} cells)`);
   check(p?.text === "hello" && Math.abs(p.ty - 0.7) < 0.03, `doodle: the text goes where it is placed (${p?.ty?.toFixed(2)})`);
-  await waitFor(page, () => !!document.querySelector(".wall-board li[data-mine] canvas"), { timeout: 3000 });
+  await waitFor(page, () => +document.querySelector(".wall-view").dataset.loaded === 101 && document.querySelector(".wall-view").dataset.at === "0.00,0.00", { timeout: 5000 });
   const end = await page.evaluate(() => ({
-    mine: document.querySelectorAll(".wall-board li[data-mine] canvas").length,
+    loaded: +document.querySelector(".wall-view").dataset.loaded,
+    at: document.querySelector(".wall-view").dataset.at,
     inert: document.getElementById("root").inert,
     tall: document.documentElement.scrollHeight,
   }));
-  check(end.mine === 1 && !end.inert && end.tall === tall, `doodle: yours lands on the board and the page is usable again (${JSON.stringify(end)})`);
+  check(end.loaded === 101 && end.at === "0.00,0.00" && !end.inert && end.tall === tall, `doodle: yours lands on the board and the page is usable again (${JSON.stringify(end)})`);
 }
 
 async function runScenario(browser, name, { viewport, query }) {

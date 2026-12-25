@@ -12,8 +12,33 @@
   text-transform: uppercase;
 }
 
-.wall-add {
+.wall-btn.wall-add {
+  gap: 14px;
+  height: 60px;
   margin-bottom: var(--space-5);
+  padding: 0 26px 0 7px;
+  font-size: 22px;
+}
+.wall-add i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -2px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-pill);
+  corner-shape: var(--corner-pill);
+}
+@keyframes wall-scribble {
+  0%, 100% { transform: none; }
+  25% { transform: translate(-3px, 2px) rotate(-8deg); }
+  50% { transform: translate(2px, -1px) rotate(6deg); }
+  75% { transform: translate(-1px, 2px) rotate(-6deg); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .wall-add:hover svg {
+    animation: wall-scribble 0.5s steps(2, end) 2;
+  }
 }
 .wall-board {
   position: relative;
@@ -21,71 +46,31 @@
 .wall-steps {
   position: absolute;
   right: 0;
-  bottom: calc(100% + var(--space-5));
+  bottom: calc(100% + var(--space-5) + 8px);
   display: flex;
   gap: var(--space-2);
 }
 .wall-view {
-  position: relative;
-  box-sizing: content-box;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(420px, 72svh, 780px);
+  background: var(--bg-surface);
   border: 1px solid var(--ink-hairline);
   border-radius: var(--radius-md);
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   cursor: grab;
+}
+.wall-view:active {
+  cursor: grabbing;
 }
 .wall-view:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-.wall-view ul {
-  position: relative;
-  min-width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background:
-    linear-gradient(var(--ink-hairline) 1px, transparent 0) 0 0 / var(--cell) calc(var(--cell) * 0.75),
-    linear-gradient(90deg, var(--ink-hairline) 1px, transparent 0) 0 0 / var(--cell) calc(var(--cell) * 0.75),
-    var(--bg-surface);
-}
-.wall-board li {
-  position: absolute;
-  width: var(--cell);
-  height: calc(var(--cell) * 0.75);
-  box-shadow: 0 0 0 0.5px var(--ink-hairline);
-}
-.wall-board canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.wall-board li[data-mine] {
-  z-index: 1;
-  outline: 3px solid var(--accent);
-  outline-offset: -3px;
-}
-.wall-board span {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  max-width: calc(100% - 12px);
-  padding: 4px 6px 2px;
-  font: 700 var(--fs-label-sm) / 1 var(--font-pixel);
-  color: #fff;
-  background: var(--ink);
-  border-radius: var(--radius-2xs);
-  overflow-wrap: anywhere;
-  opacity: 0;
-  transition: opacity 0.16s steps(2, end);
-}
-.wall-board li:hover span {
-  opacity: 1;
 }
 .wall > .wall-said {
   margin-top: var(--space-3);
@@ -220,7 +205,8 @@ html:has(.wall-paper canvas:not([data-tool="text"]):hover) .moveable-cursor {
   margin-left: auto;
 }
 .wall-post {
-  color: var(--ink);
+  font-size: 20px;
+  color: #fff;
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -295,6 +281,9 @@ html:has(.wall-paper canvas:not([data-tool="text"]):hover) .moveable-cursor {
   font: 700 34px / 0.9 var(--font-pixel);
 }
 @media (max-width: 768px) {
+  .wall-view {
+    height: 460px;
+  }
   .wall-over {
     padding: 12px 10px;
   }

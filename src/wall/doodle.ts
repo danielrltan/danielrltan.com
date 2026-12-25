@@ -66,11 +66,11 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, w: number) {
 
 export type TextBox = { x: number; y: number; w: number; h: number };
 
-export function paintDoodle(canvas: HTMLCanvasElement, d: Doodle): TextBox | null {
+export function paintDoodle(canvas: HTMLCanvasElement, d: Doodle, paper = true): TextBox | null {
   const ctx = canvas.getContext("2d")!;
   const u = canvas.width / COLS;
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (paper) ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < d.art.length; i++) {
     const c = PALETTE[Number(d.art[i])];
     if (!c) continue;
